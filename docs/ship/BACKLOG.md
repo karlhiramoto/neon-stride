@@ -4,13 +4,23 @@
 
 ---
 
-## P0 — Wave 5: Pushing All 8 Dimensions Over Commercial Ship Gates (Merges 21–25 → FA#5)
+## P0 — Wave 6: Closing Commercial Launch Gates (Post-FA#5)
 
-- [x] **Iter 21 (`PR #22`, `Audit 019`):** Stall-break pivot — kept tall `3.6m` streetlamps, cut unanchored Figure cone → crisp concentric bullseye + low floating 3D `holoRing` (`y=0.72`), zero-glare `64`-seg matte Garage dais (`0` vs `1,112` glare px) + wide `stridePhase: Math.PI * 0.5` pose (`updateTrails=false`), wider contact AO, `waitForFunction` 3rd-arg fix. **Unanimous HIGH-CONFIDENCE blind win over `018`** (Dais `7 vs 5`, Arena `7 vs 5`, `coldLoad -159.3ms`).
-- [x] **Iter 22 (`PR #23`, `Audit 020`):** Audio commercial mastering — `280 Hz -2.5 dB` mud cut, `3100 Hz +3.5 dB` presence, `6500 Hz +4.5 dB` air shelf, `ceilingGain 0.56` → **`-13.9 / -13.9 LUFS`**, **`lowmid -2.11 / -0.03 dB`**, **`+0.987/+0.984` mono corr**, **all-time record `coldLoad=1664.8ms`**. **Blind Audio HIGH-CONFIDENCE win (`8.0 vs 7.0`)**, Graphics/Playability High-Confidence Tie (zero regressions), Software Critic `PASS WITH NITS` (`[P4][S4]` fixed).
-- [x] **Iter 23 (`PR #24`, `Audit 021`):** Shared `FIGURE_GRADE_THRESHOLDS` / `getFigureGrade()` / `formatNextRank()`, `gitSha` stamped at launch in `soak-release.ts`, widened Figure mastery ceiling (`15 / 24 / 27`, `SkillSep 17.5→20.7–21.0`, no `STYLE 10.0` saturation on `A`!), Cardio `pro` **`100%` survival (`0.5` wipes)**, **`95.2/100` composite**, **`45/45` tests**, **record `coldLoad=1599.7ms`**. **Unanimous Blind WIN** (Playability `8.5 vs 7.3` High, Perf `6.5 vs 6.0`). Software Critic Loop 2 **`PASS WITH NITS`** (all `[P3]` fixed).
+- [ ] **Owner Real-Device HTTPS Playtest & GPU Perf Gate (`p95 <= 16.6 ms`):** Test `v1.0.0` on physical iOS/Android + desktop GPU (Tilt-to-Carve permission, haptics, subjective fun/feel sign-off).
+- [ ] **Audio Loop Seam & Intensity Escalation** *(Targets: Audio `6.5→8.0`)*: Fix `groove` L-channel wrap discontinuity (`seamDelta 0.02515`, equal-power tail fold) and boost `overdrive` (Layer 4) sub/bus `+1.5 dB` so Groove→Overdrive escalates instead of dropping `-0.67 LU`.
+- [ ] **Tapered Sparks & Cohesive Synthwave Obstacle Styling** *(Targets: Visuals `5.5→7.0+`, Lighting `6.0→8.0`)*: Replace thick rectangular spark bars with thin tapered additive streaks; upgrade plain cones/construction barriers & Figure Rink monoliths; add subtle cyan Fresnel rim to faded Figure ghost.
+- [ ] **QA / UX Polish & RC Soak Artifact** *(Targets: UI `6.5→7.5`, Core `7.0→8.0`, Tech `7.5→8.5`)*:
+  - Rename `"Hub Background Motion"` → `"Reduced Motion"` in Pause modal; add touch-pad clearance above bottom telemetry cards on `390×844`.
+  - Add Downhill mercy DNF / max-wipeout cutoff & remove Figure `10/30` chaos floor padding.
+  - Stamp `gitSha` into `manifest.json`, add CI `dist/` debug-hook leak check, copy `release-soak.json` into `perf/`, and retain a fresh `300s` full soak artifact on `HEAD`.
+
+## Completed (Wave 5: Merges 21–25)
+
+- [x] **Iter 25 (`PR #26`, `Full Audit #5` / `Audit 023` vs FA#4 `018`):** Full 5-critic blind panel + `gitSha: "8a43b4c"` `25s` smoke soak PASS (`debugHooksExposed: false`, `0` errors). **Unanimous `5–0` Blind Win vs FA#4 (`018`):** Art `5.5 vs 5.0`, Graphics `6.0 vs 5.0`, Playability `7.0 vs 6.0` (`95.2 vs 93.7`), Audio `6.5 vs 5.5` (`Tonal 6.5 vs 4.5`), Software/QA `7.5/10 PASS WITH NITS`. `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md` saved.
 - [x] **Iter 24 (`PR #25`, `Audit 022`):** Commercial audio air (`-14.1 LUFS`, `+2.51/+2.18 dB` air lift, `-2.54/-0.40 dB` low-mid, `+0.989/+0.986` mono), Figure ghost proximity fade, upward `^` pass-through `beat_gate` chevrons + solid ground threshold bar + stronger `aoTex`, `60 Hz` `sparkAccum` (`2.35×` gold spark px!), centered `.hud-top` CSS Grid + compact single-row Landscape `SCORE` & `WARMUP` pills. **Unanimous HIGH-CONFIDENCE 2–0 Blind Win** (`coldLoad=1598.8ms`, `p95=100ms`, `fps=12.4`).
-- [ ] **Iter 25:** **Full Audit #5** (compare `023` vs FA#4 `018`, full 5-critic blind panel, Release soak with `gitSha`).
+- [x] **Iter 23 (`PR #24`, `Audit 021`):** Shared `FIGURE_GRADE_THRESHOLDS` / `getFigureGrade()` / `formatNextRank()`, `gitSha` stamped at launch in `soak-release.ts`, widened Figure mastery ceiling (`15 / 24 / 27`, `SkillSep 17.5→20.7–21.0`, no `STYLE 10.0` saturation on `A`!), Cardio `pro` **`100%` survival (`0.5` wipes)**, **`95.2/100` composite**, **`45/45` tests**, **record `coldLoad=1599.7ms`**. **Unanimous Blind WIN** (Playability `8.5 vs 7.3` High, Perf `6.5 vs 6.0`). Software Critic Loop 2 **`PASS WITH NITS`** (all `[P3]` fixed).
+- [x] **Iter 22 (`PR #23`, `Audit 020`):** Audio commercial mastering — `280 Hz -2.5 dB` mud cut, `3100 Hz +3.5 dB` presence, `6500 Hz +4.5 dB` air shelf, `ceilingGain 0.56` → **`-13.9 / -13.9 LUFS`**, **`lowmid -2.11 / -0.03 dB`**, **`+0.987/+0.984` mono corr**, **all-time record `coldLoad=1664.8ms`**. **Blind Audio HIGH-CONFIDENCE win (`8.0 vs 7.0`)**, Graphics/Playability High-Confidence Tie (zero regressions), Software Critic `PASS WITH NITS` (`[P4][S4]` fixed).
+- [x] **Iter 21 (`PR #22`, `Audit 019`):** Stall-break pivot — kept tall `3.6m` streetlamps, cut unanchored Figure cone → crisp concentric bullseye + low floating 3D `holoRing` (`y=0.72`), zero-glare `64`-seg matte Garage dais (`0` vs `1,112` glare px) + wide `stridePhase: Math.PI * 0.5` pose (`updateTrails=false`), wider contact AO, `waitForFunction` 3rd-arg fix. **Unanimous HIGH-CONFIDENCE blind win over `018`** (Dais `7 vs 5`, Arena `7 vs 5`, `coldLoad -159.3ms`).
 
 ## Completed (Wave 4: Merges 16–20)
 
