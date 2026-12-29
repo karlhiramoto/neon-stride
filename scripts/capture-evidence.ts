@@ -150,6 +150,21 @@ async function main(): Promise<void> {
     // 1. Desktop (1280x800) Hub + Cardio Action + Powerslide Motion Strip
     await captureShot('stills/desktop-hub.png', 'desktop_hub', true);
 
+    // 1b. Live 3D Skate Garage dialog preview
+    await page.click('#btn-open-garage');
+    await page.waitForTimeout(280);
+    await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.stepFrames(24));
+    await captureShot('stills/desktop-garage.png', 'desktop_garage');
+    await page.click('#btn-close-garage');
+    await page.waitForTimeout(280);
+
+    // 1c. Career & Achievements dialog preview
+    await page.click('#btn-open-career');
+    await page.waitForTimeout(280);
+    await captureShot('stills/desktop-career.png', 'desktop_career');
+    await page.click('#btn-close-career');
+    await page.waitForTimeout(280);
+
     await page.evaluate(() => {
       const ag = window.__NEON_STRIDE_AGENT__;
       ag?.startRun('cardio', 20261229);

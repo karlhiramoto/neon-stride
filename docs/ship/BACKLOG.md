@@ -9,10 +9,10 @@
 - [x] **Iter 06 (`PR #6`, `Audit 004`):** `FigureFreestyleMode` (75s cyber rink, ribbons, jump-spin arcs, spotlights, finale stop, 3-judge flip reveal), 2-mode `ModeCarousel`, R1 split-verdict rework, **3–0 blind R2 A/B win over `003`**.
 - [x] **Iter 07 (`PR #7`, `Audit 005`):** `DownhillBombMode` (2,600m `-12.5°` canyon descent, slalom `-0.4s`, shortcut ramps, 90m turn warnings, 3 monotonic splits), full 3-mode Hub, bare monoliths cut, grounded canyon mountains, **3–0 blind R2 A/B win over `004`** (Graphics cracked `6.04`!).
 - [x] **Iter 08 (`PR #8`, `Audit 006`):** `TiltController` (`0°/90°/-90°/180°`, iOS permission + race guard, 1-tap calibration), `>=48–52px` Arcade Thumb Pads + Figure spin pads, Pause control selector, `32/32` tests, **3–0 blind A/B win over `005`**.
-- [ ] **Iter 09: `localStorage` Progression, 3D Skate Garage & Achievements** *(Target: Modes/Progression, Audio, Art)*
-  - `src/game/social/ProgressionStore.ts` (`neon_stride_save_v1`, atomic unlock/equip, PBs, 30-day UTC Daily history/streaks, 8 Achievements, Export/Import/Confirmed Reset `<dialog>`), live 3D rotating Skate Garage `<dialog>` (4 skate models, LED palettes, trails), Career `<dialog>`, **wire `audio.setSkateStyle()`**, `tests/progression.test.ts`.
-- [ ] **Iter 10: UTC Daily Challenge, `#ghost=` 3D Replay & Full Audit #2** *(Target: Modes/Viral, All Dimensions)*
+- [x] **Iter 09 (`PR #9`, `Audit 007`):** `ProgressionStore` (`neon_stride_save_v1`, atomic unlock/equip, full `experimental` isolation, strict UTC/bounds sanitization), live 3D rotating Skate Garage `<dialog>` (`2×2` cards + swatches + specs + full 3/4 view), Career `<dialog>` (8 achievements + collapsed Save Data drawer), `audio.setSkateStyle()` wired, `37/37` tests, **3–0 blind R2 A/B win over `006`**.
+- [ ] **Iter 10: UTC Daily Challenge, `#ghost=` 3D Replay & Full Audit #2** *(Target: Modes/Viral, UI Polish, All Dimensions)*
   - `src/game/social/{DailyChallenge,GhostCodec,ShareCard}.ts` (UTC Daily, 10 Hz `deflate-raw` `#ghost=v1...` with 16 KB guard, live 3D `GhostSkaterMesh`, Web Share / Clipboard emoji cards), `tests/ghost.test.ts`, Release soak, **Full Audit #2** (5-critic panel vs FA#1 `003`), `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md`.
+  - Sweep Iter 09 R2 nits: high-opacity Career modal scrim (zero hub bleed-through), `—` for unplayed `Figure PB`, `4×2` achievement grid (no orphan slot), concise 1-line Garage kicker + accurate cyan/lime swatch colors + locked dimming, `844×390` landscape `WARMUP`/`PERFECT GATE!` clearance, capture post-run Results still.
 
 ## P0 (Post-FA#1 Defect Queue) — Kinesthetics, Art, Audio Mastering & Balance (Wave 3: Merges 11–15)
 
