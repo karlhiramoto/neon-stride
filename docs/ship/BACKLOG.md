@@ -7,8 +7,7 @@
 ## P0 — Blockers & Core Vertical Slice (Wave 1: Merges 1–5)
 
 - [x] **Iter 01: Core Deterministic Physics & Ship Memory** *(Target: Technical / Perf, Core Experience)* — Completed in Iter 01 (`17/17` tests, Software Critic P1–P4 fixed).
-- [ ] **Iter 02: Speed Cardio Rush & Headless AI Playtest/A-B Engine** *(Target: Modes, Technical / Perf, Core Experience)*
-  - **Acceptance Criteria:** 90s 3-wave Cardio director with fairness-validated obstacles, 4 AI personas, invariant checks, `npm run playtest`, and `npm run ab-test` passing.
+- [x] **Iter 02: Speed Cardio Rush & Headless AI Playtest/A-B Engine** *(Target: Modes, Technical / Perf, Core Experience)* — Completed in Iter 02 (`24/24` tests, `Composite 88/100`, `0` violations, Software Critic P1–P4 fixed).
 - [ ] **Iter 03: 3D Synthwave Renderer, Gesture Flow & Evidence Harness** *(Target: Visuals / Art, Lighting / Polish, First Five Minutes)*
   - **Acceptance Criteria:** Live 3D WebGL scene, articulated skater rig, pooled spark particles, aspect-compensated camera, Gesture Flow + Keyboard input, `scripts/capture-evidence.ts` + `scripts/stage-blind-ab.ts`, Baseline Audit `001` captured and scored by blind Art/Graphics/Playability critics.
 - [ ] **Iter 04: 4-Layer Procedural Web Audio, DSP Analyzer & Modern Web UI Shell** *(Target: Audio / Feedback, Interface / UX)*

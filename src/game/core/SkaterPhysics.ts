@@ -196,22 +196,28 @@ export function launchFromRamp(
   tuning: TuningConfig['physics'],
   boostFactor: number,
   events: TrickEvent[],
-): void {
+): boolean {
+  if (state.wipeoutTimer > 0) return false;
   state.grounded = false;
   state.vy = tuning.jumpVelocity * boostFactor;
   state.coyoteTimer = 0;
   state.jumpBufferTimer = 0;
   state.powersliding = false;
   state.powerslideDir = 0;
+  state.slideCharge = 0;
+  state.airSpinRad = 0;
+  state.totalAirSpinDeg = 0;
+  state.spinVelRad = 0;
   state.ducking = false;
   state.pose = 'jump';
+  const pts = awardComboAndFlow(state, tuning, 130, 0.15, true, events);
   events.push({
     type: 'ramp_launch',
-    label: 'KICKER AIR',
-    points: 120,
+    label: 'KICKER AIR!',
+    points: pts,
     timestampSec: state.elapsedSec,
   });
-  awardComboAndFlow(state, tuning, 120, 0.14, true, events);
+  return true;
 }
 
 /**
