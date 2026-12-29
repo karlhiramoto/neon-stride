@@ -27,7 +27,9 @@ export class ParticleSystem {
 
   constructor(capacity = 420) {
     this.capacity = capacity;
-    const geom = new THREE.BoxGeometry(0.032, 0.032, 0.44);
+    // Wide leading head at +Z (aligned with +vel via lookAt) tapering to a razor tail at -Z
+    const geom = new THREE.CylinderGeometry(0.022, 0.004, 0.42, 4);
+    geom.rotateX(Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,

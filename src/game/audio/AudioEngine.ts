@@ -576,6 +576,7 @@ function scheduleSynthStep(
   }
 
   // Layer 1: Centered mono pulsing analog saw bass (<150 Hz strictly mono!)
+  const overdriveBoost = layer >= 4 ? 1.18 : 1.0;
   const bassFreq = BASS_SEQ[s32] ?? 55;
   const bassOsc = ctx.createOscillator();
   const bassFilter = ctx.createBiquadFilter();
@@ -586,8 +587,8 @@ function scheduleSynthStep(
   bassFilter.type = 'lowpass';
   bassFilter.frequency.setValueAtTime(layer >= 4 ? 1080 : 780, t);
   bassFilter.frequency.exponentialRampToValueAtTime(240, t + sixteenthSec * 0.92);
-  bassGain.gain.setValueAtTime(0.28, t);
-  bassGain.gain.exponentialRampToValueAtTime(0.055, t + sixteenthSec * 0.94);
+  bassGain.gain.setValueAtTime(0.28 * overdriveBoost, t);
+  bassGain.gain.exponentialRampToValueAtTime(0.055 * overdriveBoost, t + sixteenthSec * 0.94);
   bassGain.gain.exponentialRampToValueAtTime(0.001, t + sixteenthSec * 0.996);
   bassOsc.connect(bassFilter);
   bassFilter.connect(bassGain);
@@ -602,7 +603,7 @@ function scheduleSynthStep(
     kick.type = 'sine';
     kick.frequency.setValueAtTime(145, t);
     kick.frequency.exponentialRampToValueAtTime(42, t + 0.13);
-    kg.gain.setValueAtTime(0.42, t);
+    kg.gain.setValueAtTime(0.42 * overdriveBoost, t);
     kg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
     kick.connect(kg);
     kg.connect(graph.musicBus);
@@ -807,7 +808,12 @@ export async function renderAuditAudioClip(opts: {
     scheduleSynthStep(off, graph, noiseBuffer, t, step, sixteenthSec, opts.layer);
   }
 
-  const rendered = await off.startRendering();
+  let rendered: AudioBuffer;
+  try {
+    rendered = await off.startRendering();
+  } finally {
+    graph.dispose();
+  }
   const startFrame = Math.round(preRollSteps * sixteenthSec * sampleRate);
   const loopFrames = Math.round(loopSteps * sixteenthSec * sampleRate);
   const xfadeFrames = Math.min(

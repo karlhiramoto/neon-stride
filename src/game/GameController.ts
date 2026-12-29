@@ -181,8 +181,17 @@ export class GameController {
   };
 
   private readonly handleReducedMotionChange = (e: MediaQueryListEvent): void => {
-    this.reducedMotion = e.matches;
+    this.reducedMotion = e.matches || this.store.getData().settings.reducedMotion;
+    this.attractPaused = this.reducedMotion;
+    this.syncMotionButton();
   };
+
+  private syncMotionButton(): void {
+    const motionBtn = document.getElementById('btn-motion-toggle');
+    if (!motionBtn) return;
+    motionBtn.setAttribute('aria-pressed', String(this.reducedMotion));
+    motionBtn.textContent = this.reducedMotion ? 'On' : 'Off';
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -609,8 +618,11 @@ export class GameController {
     });
     const motionBtn = document.getElementById('btn-motion-toggle');
     motionBtn?.addEventListener('click', () => {
-      this.attractPaused = !this.attractPaused;
-      motionBtn.textContent = this.attractPaused ? 'Play Motion' : 'Pause Motion';
+      const next = !this.reducedMotion;
+      this.reducedMotion = next;
+      this.attractPaused = next;
+      this.store.updateSettings({ reducedMotion: next });
+      this.syncMotionButton();
     });
     const ctrlSelect = document.getElementById('opt-control-mode') as HTMLSelectElement | null;
     const tiltRow = document.getElementById('tilt-settings-row');
@@ -978,6 +990,9 @@ export class GameController {
     if (creditsEl) creditsEl.textContent = `${data.credits.toLocaleString()} NC`;
     const gCredits = document.getElementById('garage-credits');
     if (gCredits) gCredits.textContent = `${data.credits.toLocaleString()} NC`;
+    this.reducedMotion = data.settings.reducedMotion || (this.reducedMotionQuery?.matches ?? false);
+    this.attractPaused = this.reducedMotion;
+    this.syncMotionButton();
     this.syncOverlays();
   }
 

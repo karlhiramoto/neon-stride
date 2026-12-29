@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { DEFAULT_TUNING } from '../src/game/core/TuningConfig';
 import { runPlaytestBatch } from '../src/game/playtest/ABTestRunner';
@@ -81,6 +82,18 @@ function parseAuditFlag(argv: string[]): { auditId: string; distDir: string } {
 
 async function main(): Promise<void> {
   const { auditId, distDir } = parseAuditFlag(process.argv.slice(2));
+  const repoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  let gitSha = 'unknown';
+  try {
+    gitSha =
+      execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+        encoding: 'utf8',
+        cwd: repoDir,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim() || 'unknown';
+  } catch {
+    gitSha = 'unknown';
+  }
   const outRoot = path.resolve('/Users/karlh/Work/skating/artifacts/ship-audits', auditId);
   const dirs = ['stills', 'motion', 'parity', 'perf', 'playtest', 'audio'];
   for (const d of dirs) {
@@ -363,6 +376,7 @@ async function main(): Promise<void> {
       path.join(outRoot, 'manifest.json'),
       JSON.stringify(
         {
+          gitSha,
           shots: manifestShots,
           consoleErrorCount: consoleErrors.length,
           playtestComposite: playtest.overallComposite,
