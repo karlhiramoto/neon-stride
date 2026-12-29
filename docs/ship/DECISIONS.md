@@ -71,3 +71,29 @@ Fixed all findings, added `38m` post-ramp exclusion + analytic merged-interval p
 ### Follow-ups
 - Tune `flowFillMultiplier` downward in Wave 3 A/B experiments (`Iter 12`) to land Flow State squarely inside `20–42%`.
 - Proceed to **Iter 03** (3D Synthwave Renderer, Gesture Flow, Evidence Pack Harness, Baseline Audit `001` & blind Art/Graphics/Playability critics).
+
+---
+
+## ADR-003: 3D Synthwave Baseline, Evidence Harness & Honest Critique (Iter 03 / Audit 001)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 03` / `Audit 001` (`PR #3`)
+- **Status:** Accepted
+- **Target Dimension(s):** Visuals / Art, Lighting / Polish, Playability, Technical / QA
+
+### Context & Root Cause
+Established the first rendered playable build + durable Playwright-core/Chrome evidence pack (`artifacts/ship-audits/001/`, 12 IHDR-verified PNGs, `0` console/WebGL errors). Fixed `.gitignore` (`node_modules` trailing slash bug) and restored root `node_modules`.
+
+### Software Critic Pre-Commit Review
+Loop 1 `CHANGES REQUESTED` (`P0=0, P1=6, P2=9, P3=9, P4=3`) — fixed all P1/P2/P3/P4: removed inline `onclick`, centered sky dome on camera + 1:1 horizon tracking, disposed obstacle geometries / composer / bloomPass / lines / textures, guarded `InputManager` modifiers + rolling swipe dominance + single primary pointer + `lostpointercapture`, gated `injectSynthetic` behind DEV/AUDIT, persisted `bloomScale` on resize, fixed `YXZ` Euler order, `SRGBColorSpace`, full `SkaterMesh.dispose()` & in-place trail buffers, removed listeners leak, added `webglcontextlost`/`restored`, cleared held input on finish, hardened evidence/blind scripts.
+
+### Baseline Independent Critic Scores (`Audit 001`)
+- **Art Critic:** **`3.0/10`** — blinding clipped-white sun, flat pink void + floating black pyramid mountains, blocky sky flecks in portrait hub, harsh left-edge cyan rail glare wash, black box skater, confetti skid quads.
+- **Graphics Critic:** **`4.0/10`** — measured **`5.47%–8.45%` pure white `(255,255,255)` pixel clipping**, uncalibrated bloom/ACES, disconnected pink skid quads, landscape vertical clipping of sun & ground ring. (`IHDR` 12/12 parity Verified; `0` console/WebGL errors; SwiftShader `p50=100ms, fps=9.4` expected CPU rasterizer).
+- **Playability Critic:** **`4.2/10`** — **Powerslide→Snap Boost bug** (`72 → 32 km/h`, boost only returns to `72 km/h` < `89 km/h` cruise!), unreadable `drone` specks & ambiguous mint arches, yellow callouts unreadable over sun, confusing `cardioBpm` vs music `bpm` label, desktop keys shown on portrait mobile, same-tick `callouts` HUD lag on `powerslide-06`.
+
+### Follow-ups (Prioritized for Iter 04 & Iter 05)
+1. Fix bloom/sun clipping (`0%–0.5%` white pixels), add dark synthwave horizon grid terrain grounding mountains, remove blocky sky flecks & left-rail glare wash, upgrade skater/obstacle/spark silhouettes & contact shadows.
+2. Fix Powerslide→Snap Boost payoff (launch **above** cruise speed with crisp FOV kick & speedlines) and cut ambiguous `cardioBpm` clutter from the bottom-left speed gauge.
+3. Add dark high-contrast callout pill positioned cleanly off the sun, fix landscape vertical framing + portrait hub card spacing, and fix same-tick callout clearing.
+4. Build 4-layer procedural Web Audio + DSP analyzer + Modern Web Guidance UI shell (Iter 04).

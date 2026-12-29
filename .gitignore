@@ -1,8 +1,8 @@
-node_modules/
-dist/
-dist-audit/
-.worktrees/
-artifacts/ship-audits/
+node_modules
+dist
+dist-audit
+.worktrees
+artifacts/ship-audits
 reports/*.json
 reports/*.md
 coverage/

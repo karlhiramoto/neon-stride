@@ -1,0 +1,185 @@
+import * as THREE from 'three';
+import type { TrackFrame } from '../core/TrackSpline';
+import type { SkaterState } from '../core/types';
+
+export interface CameraRigContext {
+  width: number;
+  height: number;
+  dt: number;
+  skater: SkaterState;
+  trackFrame: TrackFrame | null;
+  reducedMotion: boolean;
+  attractMode: boolean;
+  attractPaused: boolean;
+  garageMode: boolean;
+  elapsedSec: number;
+}
+
+/**
+ * Aspect-aware FOV compensating camera rig.
+ * Keeps target horizontal framing consistent across Portrait (390x844),
+ * Landscape (844x390), and Desktop (1280x800) with zero lane cropping
+ * or stretch during mid-run phone rotations.
+ */
+export class CameraRig {
+  readonly camera: THREE.PerspectiveCamera;
+  private currentPos = new THREE.Vector3(0, 4.5, 9);
+  private currentLook = new THREE.Vector3(0, 1.4, -12);
+  private currentBank = 0;
+  private shakeTime = 0;
+  private shakeAmp = 0;
+  private attractAngle = 0;
+  private baseTargetHFovDeg = 76;
+
+  private readonly scratchPos = new THREE.Vector3();
+  private readonly scratchLook = new THREE.Vector3();
+  private readonly scratchUp = new THREE.Vector3();
+  private readonly scratchRight = new THREE.Vector3();
+  private readonly scratchFwd = new THREE.Vector3();
+  private readonly scratchBase = new THREE.Vector3();
+  private readonly scratchShake = new THREE.Vector3();
+
+  constructor(width: number, height: number) {
+    const safeAspect = Math.max(0.35, Math.min(3.5, Math.max(1, width) / Math.max(1, height)));
+    this.camera = new THREE.PerspectiveCamera(60, safeAspect, 0.2, 650);
+    this.updateAspect(width, height);
+  }
+
+  triggerShake(amplitude: number, durationSec: number): void {
+    this.shakeAmp = Math.max(this.shakeAmp, amplitude);
+    this.shakeTime = Math.max(this.shakeTime, durationSec);
+  }
+
+  snapImmediate(pos: THREE.Vector3, look: THREE.Vector3): void {
+    this.currentPos.copy(pos);
+    this.currentLook.copy(look);
+    this.camera.position.copy(pos);
+    this.camera.lookAt(look);
+  }
+
+  computeVerticalFovDeg(aspect: number, speedKickDeg: number): number {
+    const safeAspect = Math.max(0.35, Math.min(3.5, aspect));
+    const hFovRad = ((this.baseTargetHFovDeg + speedKickDeg) * Math.PI) / 180;
+    const vFovRad = 2 * Math.atan(Math.tan(hFovRad / 2) / safeAspect);
+    const vFovDeg = (vFovRad * 180) / Math.PI;
+    // Clamp cleanly for portrait phones (wider vertical view) and ultra-wide landscape
+    return Math.max(46, Math.min(86, vFovDeg));
+  }
+
+  updateAspect(width: number, height: number, speedKickDeg = 0): void {
+    const safeAspect = Math.max(0.35, Math.min(3.5, Math.max(1, width) / Math.max(1, height)));
+    this.camera.aspect = safeAspect;
+    this.camera.fov = this.computeVerticalFovDeg(safeAspect, speedKickDeg);
+    this.camera.updateProjectionMatrix();
+  }
+
+  update(ctx: CameraRigContext): void {
+    const { dt, width, height, skater, trackFrame, reducedMotion, attractMode, attractPaused, garageMode } = ctx;
+    const aspect = Math.max(0.35, Math.min(3.5, Math.max(1, width) / Math.max(1, height)));
+    const isPortrait = aspect < 0.9;
+
+    const speedRatio = Math.max(0, Math.min(1.4, (skater.speed - 18) / 24));
+    const speedKickDeg = reducedMotion ? 0 : speedRatio * 9 + (skater.snapBoostTimer > 0 ? 5.5 : 0);
+    const targetVFov = this.computeVerticalFovDeg(aspect, speedKickDeg);
+    if (Math.abs(this.camera.fov - targetVFov) > 0.05 || Math.abs(this.camera.aspect - aspect) > 1e-4) {
+      this.camera.fov += (targetVFov - this.camera.fov) * Math.min(1, dt * 8);
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+    }
+
+    const desiredPos = this.scratchPos;
+    const desiredLook = this.scratchLook;
+    let desiredBank = 0;
+
+    if (garageMode) {
+      if (!attractPaused && !reducedMotion) {
+        this.attractAngle += dt * 0.45;
+      }
+      const dist = isPortrait ? 5.2 : 4.2;
+      desiredPos.set(Math.sin(this.attractAngle) * dist, 2.0, Math.cos(this.attractAngle) * dist);
+      desiredLook.set(0, 0.95, 0);
+    } else if (attractMode) {
+      if (!attractPaused && !reducedMotion) {
+        this.attractAngle += dt * 0.22;
+      }
+      const sway = Math.sin(this.attractAngle) * (isPortrait ? 2.2 : 3.6);
+      if (trackFrame) {
+        const up = this.scratchUp.set(trackFrame.up.x, trackFrame.up.y, trackFrame.up.z);
+        const right = this.scratchRight.set(trackFrame.right.x, trackFrame.right.y, trackFrame.right.z);
+        const fwd = this.scratchFwd.set(trackFrame.tangent.x, trackFrame.tangent.y, trackFrame.tangent.z);
+        const base = this.scratchBase.set(trackFrame.pos.x, trackFrame.pos.y, trackFrame.pos.z);
+        desiredPos
+          .copy(base)
+          .addScaledVector(fwd, isPortrait ? -11.5 : -9.0)
+          .addScaledVector(right, sway)
+          .addScaledVector(up, isPortrait ? 4.8 : 3.8);
+        desiredLook.copy(base).addScaledVector(fwd, 28).addScaledVector(up, 2.1);
+      } else {
+        desiredPos.set(sway, 4.5, 11);
+        desiredLook.set(0, 1.8, -20);
+      }
+    } else if (skater.mode === 'rink') {
+      // Open Cyber Rink camera: frames skater + surrounding choreography smoothly
+      const distBack = isPortrait ? 13.5 : 10.5;
+      const heightUp = isPortrait ? 8.2 : 6.4;
+      const fx = Math.sin(skater.heading);
+      const fz = -Math.cos(skater.heading);
+      desiredPos.set(skater.x - fx * distBack, skater.y + heightUp, skater.z - fz * distBack);
+      desiredLook.set(skater.x + fx * 6.5, skater.y + 1.2, skater.z + fz * 6.5);
+    } else if (trackFrame) {
+      // Curved & sloped spline chase camera with portrait pullback compensation
+      const pos = this.scratchBase.set(trackFrame.pos.x, trackFrame.pos.y, trackFrame.pos.z);
+      const fwd = this.scratchFwd.set(trackFrame.tangent.x, trackFrame.tangent.y, trackFrame.tangent.z);
+      const right = this.scratchRight.set(trackFrame.right.x, trackFrame.right.y, trackFrame.right.z);
+      const up = this.scratchUp.set(trackFrame.up.x, trackFrame.up.y, trackFrame.up.z);
+
+      const distBack = (isPortrait ? 9.8 : 7.2) + speedRatio * 1.4;
+      const heightUp = (isPortrait ? 4.55 : 3.35) + skater.y * 0.45;
+      const latOffset = skater.lateral * (isPortrait ? 0.62 : 0.78);
+
+      desiredPos
+        .copy(pos)
+        .addScaledVector(right, latOffset)
+        .addScaledVector(up, heightUp)
+        .addScaledVector(fwd, -distBack);
+
+      desiredLook
+        .copy(pos)
+        .addScaledVector(right, skater.lateral * 0.35)
+        .addScaledVector(up, 1.45 + skater.y * 0.25)
+        .addScaledVector(fwd, 20);
+
+      desiredBank = reducedMotion
+        ? 0
+        : -skater.leanAngle * 0.14 - trackFrame.bankAngle * 0.35;
+    }
+
+    const followRate = Math.min(1, dt * (attractMode ? 3.5 : 9.5));
+    this.currentPos.lerp(desiredPos, followRate);
+    this.currentLook.lerp(desiredLook, followRate);
+    this.currentBank += (desiredBank - this.currentBank) * Math.min(1, dt * 8);
+
+    const shakeOffset = this.scratchShake.set(0, 0, 0);
+    if (this.shakeTime > 0 && !reducedMotion) {
+      this.shakeTime = Math.max(0, this.shakeTime - dt);
+      const falloff = Math.min(1, this.shakeTime * 8);
+      shakeOffset.set(
+        Math.sin(ctx.elapsedSec * 57) * this.shakeAmp * falloff,
+        Math.cos(ctx.elapsedSec * 63) * this.shakeAmp * falloff * 0.7,
+        0,
+      );
+      if (this.shakeTime <= 0) this.shakeAmp = 0;
+    }
+
+    this.camera.position.copy(this.currentPos).add(shakeOffset);
+    if (trackFrame && !garageMode && !attractMode && skater.mode === 'spline') {
+      const up = this.scratchUp.set(trackFrame.up.x, trackFrame.up.y, trackFrame.up.z);
+      const right = this.scratchRight.set(trackFrame.right.x, trackFrame.right.y, trackFrame.right.z);
+      up.addScaledVector(right, this.currentBank).normalize();
+      this.camera.up.copy(up);
+    } else {
+      this.camera.up.set(0, 1, 0);
+    }
+    this.camera.lookAt(this.currentLook);
+  }
+}

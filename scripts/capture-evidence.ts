@@ -1,0 +1,272 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+import { DEFAULT_TUNING } from '../src/game/core/TuningConfig';
+import { runPlaytestBatch } from '../src/game/playtest/ABTestRunner';
+import { getRegisteredModes } from '../src/game/playtest/HeadlessSimulator';
+
+const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.wav': 'audio/wav',
+};
+
+function readPngIhdr(filePath: string): { width: number; height: number } {
+  const buf = fs.readFileSync(filePath);
+  if (buf.length < 24 || buf.toString('ascii', 12, 16) !== 'IHDR') {
+    throw new Error(`Invalid PNG file: ${filePath}`);
+  }
+  return {
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+  };
+}
+
+function startStaticServer(rootDir: string): Promise<{ server: http.Server; url: string }> {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const reqPath = (req.url ?? '/').split('?')[0] ?? '/';
+      const safePath = path.normalize(reqPath === '/' ? '/index.html' : reqPath).replace(/^(\.\.[/\\])+/, '');
+      const resolvedRoot = path.resolve(rootDir);
+      const fullPath = path.resolve(resolvedRoot, safePath.replace(/^[/\\]+/, ''));
+      if (
+        (!fullPath.startsWith(resolvedRoot + path.sep) && fullPath !== resolvedRoot) ||
+        !fs.existsSync(fullPath) ||
+        !fs.statSync(fullPath).isFile()
+      ) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(fullPath);
+      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' });
+      fs.createReadStream(fullPath).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 4173;
+      resolve({ server, url: `http://127.0.0.1:${port}` });
+    });
+  });
+}
+
+function parseAuditFlag(argv: string[]): { auditId: string; distDir: string } {
+  let auditId = '001';
+  let distDir = path.resolve('dist-audit');
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--audit' && argv[i + 1]) {
+      auditId = argv[i + 1] as string;
+      i += 1;
+    } else if (argv[i] === '--dist' && argv[i + 1]) {
+      distDir = path.resolve(argv[i + 1] as string);
+      i += 1;
+    }
+  }
+  return { auditId, distDir };
+}
+
+async function main(): Promise<void> {
+  const { auditId, distDir } = parseAuditFlag(process.argv.slice(2));
+  const outRoot = path.resolve('/Users/karlh/Work/skating/artifacts/ship-audits', auditId);
+  const dirs = ['stills', 'motion', 'parity', 'perf', 'playtest'];
+  for (const d of dirs) {
+    fs.mkdirSync(path.join(outRoot, d), { recursive: true });
+  }
+
+  if (!fs.existsSync(CHROME_PATH)) {
+    throw new Error(`Google Chrome not found at ${CHROME_PATH}`);
+  }
+  if (!fs.existsSync(path.join(distDir, 'index.html'))) {
+    throw new Error(`Built app not found in ${distDir}. Run npm run build:audit first.`);
+  }
+
+  const { server, url } = await startStaticServer(distDir);
+  const consoleErrors: string[] = [];
+  const manifestShots: Array<{ file: string; viewport: string; width: number; height: number; tag: string }> = [];
+
+  const browser = await chromium.launch({
+    executablePath: CHROME_PATH,
+    headless: true,
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--ignore-gpu-blocklist',
+    ],
+  });
+
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => {
+      consoleErrors.push(err.message);
+    });
+
+    await page.goto(`${url}/?seed=20261229`, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => Boolean(window.__NEON_STRIDE_AGENT__), { timeout: 15000 });
+    await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.stepFrames(6));
+
+    const captureShot = async (relPath: string, tag: string, saveParity = false) => {
+      const fullPath = path.join(outRoot, relPath);
+      await page.screenshot({ path: fullPath, animations: 'allow' });
+      const ihdr = readPngIhdr(fullPath);
+      manifestShots.push({
+        file: relPath,
+        viewport: `${ihdr.width}x${ihdr.height}`,
+        width: ihdr.width,
+        height: ihdr.height,
+        tag,
+      });
+      if (saveParity) {
+        const state = await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.getState());
+        const jsonPath = path.join(outRoot, 'parity', `${path.basename(relPath, '.png')}.json`);
+        fs.writeFileSync(jsonPath, JSON.stringify(state, null, 2));
+      }
+    };
+
+    // 1. Desktop (1280x800) Hub + Cardio Action + Powerslide Motion Strip
+    await captureShot('stills/desktop-hub.png', 'desktop_hub', true);
+
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.startRun('cardio', 20261229);
+      ag?.setAutopilot('skilled_arcade');
+      ag?.stepFrames(180);
+    });
+    await captureShot('stills/desktop-cardio-action.png', 'desktop_cardio_action', true);
+
+    // 6-frame Powerslide -> Snap Boost motion strip
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.setAutopilot(null);
+      ag?.injectInput({ steer: 0.9, powerslideHeld: true, duckHeld: false, spinDir: 0 });
+    });
+    for (let f = 0; f < 6; f += 1) {
+      await page.evaluate((idx) => {
+        const ag = window.__NEON_STRIDE_AGENT__;
+        if (idx === 4) {
+          ag?.injectInput({ steer: 0.25, powerslideHeld: false });
+        }
+        ag?.stepFrames(14);
+      }, f);
+      await captureShot(`motion/powerslide-0${f + 1}.png`, `motion_powerslide_${f + 1}`, f === 3 || f === 5);
+    }
+
+    // 2. Clean steady-state performance sample (capture-overhead free)
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.injectInput(null);
+      ag?.setAutopilot('skilled_arcade');
+      ag?.resetPerfStats();
+    });
+    await page.waitForTimeout(1400);
+    const perfStats = await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.getPerfStats());
+    const finalDesktopState = await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.getState());
+
+    // 3. Mobile Portrait (390x844) Hub + Active Run
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.resizeNow(390, 844);
+      ag?.stepFrames(6);
+    });
+    await captureShot('stills/portrait-cardio-action.png', 'portrait_cardio_action', true);
+
+    await page.click('#btn-pause-toggle');
+    await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.stepFrames(2));
+    await captureShot('stills/portrait-paused.png', 'portrait_paused');
+    await page.click('#btn-pause-toggle');
+
+    // 4. Mid-run Mobile Rotation: Portrait -> Landscape (844x390)
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.resizeNow(844, 390);
+      ag?.stepFrames(12);
+    });
+    await captureShot('stills/landscape-cardio-rotated.png', 'landscape_cardio_rotated', true);
+
+    // 5. Return to Hub in Portrait for mobile hub check
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${url}/?seed=20261229`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.resizeNow(390, 844);
+      ag?.stepFrames(4);
+    });
+    await captureShot('stills/portrait-hub.png', 'portrait_hub', true);
+
+    // Save perf report
+    fs.writeFileSync(
+      path.join(outRoot, 'perf', 'perf.json'),
+      JSON.stringify(
+        {
+          ...perfStats,
+          rendererMode: 'headless-chrome-swiftshader',
+          consoleErrorCount: consoleErrors.length,
+          consoleErrors,
+          webglErrors: finalDesktopState?.webglErrors ?? 0,
+        },
+        null,
+        2,
+      ),
+    );
+
+    // 6. Run headless AI playtest summary into evidence pack
+    const playtest = runPlaytestBatch(
+      DEFAULT_TUNING,
+      getRegisteredModes(),
+      Array.from({ length: 10 }, (_, i) => 1001 + i * 37),
+    );
+    fs.writeFileSync(
+      path.join(outRoot, 'playtest', 'summary.json'),
+      JSON.stringify(playtest, null, 2),
+    );
+
+    fs.writeFileSync(
+      path.join(outRoot, 'manifest.json'),
+      JSON.stringify(
+        {
+          shots: manifestShots,
+          consoleErrorCount: consoleErrors.length,
+          playtestComposite: playtest.overallComposite,
+          playtestHardGate: playtest.hardGatePassed,
+        },
+        null,
+        2,
+      ),
+    );
+
+    console.log(`Captured evidence pack: ${outRoot}`);
+    console.log(`Shots verified: ${manifestShots.length}, consoleErrors: ${consoleErrors.length}`);
+    console.log(`Perf (SwiftShader): p50=${perfStats?.p50Ms}ms p95=${perfStats?.p95Ms}ms fps=${perfStats?.avgFps} coldLoad=${perfStats?.coldLoadMs}ms`);
+    if (consoleErrors.length > 0) {
+      console.error('Console errors:', consoleErrors);
+      process.exitCode = 1;
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
