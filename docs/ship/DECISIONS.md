@@ -657,3 +657,39 @@ Iter 19 eliminated `duck_bar` sunset camouflage, lit the Garage dais, lifted Aud
 ### Follow-ups
 - **Iter 22:** Audio commercial mastering (`-2.5 dB` `280 Hz` mud cut, `+3.5 dB` `3.1 kHz` presence, `6.5 kHz` air shelf, `-14.0 LUFS / -2..-3 dBTP`).
 - **Iter 23:** Shared `FIGURE_GRADE_THRESHOLDS` / `formatNextRank()`, `gitSha` in `soak-release.ts`, widen Figure `pro`/`skilled` ceiling (`S+`), check Cardio `pro 0.9→1.0`.
+
+---
+
+## ADR-022: Commercial Audio Mastering — 3-Band Pre-Limiter EQ & -13.9 LUFS (Iter 22 / Audit 020)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 22` / `Audit 020` (`PR #23`, Merge `22`)
+- **Status:** Accepted
+- **Target Dimension(s):** Audio / Feedback (`6.0→8.0`!)
+
+### Context & Root Cause
+- Full Audit #4 (`018`) and `019` measured `groove-118bpm-l2.wav` / `overdrive-146bpm-l4.wav` slightly below commercial `-14.0 LUFS` (`-14.9/-14.7 LUFS`) with low-mid congestion on `overdrive` (`lowmidMinusSubDb +0.80 dB`) and recessed `2–4 kHz` synth/arp presence.
+
+### Decision
+- Inserted 3-band EQ strictly upstream of `limiter` inside shared `buildMasterGraph()` (`src/game/audio/AudioEngine.ts`), with identical live/offline parity and complete node disconnection in `dispose()`:
+  - `mudCut`: `peaking`, `280 Hz`, `Q = 1.1`, `-2.5 dB`
+  - `presenceBoost`: `peaking`, `3100 Hz`, `Q = 0.85`, `+3.5 dB`
+  - `highShelf`: `highshelf`, `6500 Hz`, `+4.5 dB`
+  - `ceilingGain`: `0.49 → 0.56` (`+1.16 dB`)
+- Fixed Software Critic `[P4][S4]` stale `buildMasterGraph()` JSDoc comment (`src/game/audio/AudioEngine.ts:73`).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` `ZERO_LEAKS_OK`.
+- `Audit 020`: `18/18` IHDR PNGs, `0` errors, **record `coldLoad=1664.8ms`** (`p50=83.3ms, p95=116.6ms, fps=11.5`).
+- Audio DSP (`020` vs `019`):
+  - `groove-118bpm-l2.wav`: **`-13.9 LUFS` BS.1770** (`-14.9`), `-3.1 dBTP` (`-4.4`), crest `12.21 dB` (`11.97`), `lowBandStereoCorrelation +0.987`, `lowmidMinusSubDb -2.11 dB` (`-1.12`), `presRelSubDb -13.55 dB` (`-14.59`), `airRelSubDb -19.93 dB` (`-19.19`), `seamDelta 0.02521` (C1-continuous), `0` clips, `0` silence.
+  - `overdrive-146bpm-l4.wav`: **`-13.9 LUFS` BS.1770** (`-14.7`), `-3.8 dBTP` (`-4.9`), crest `12.01 dB` (`11.68`), `lowBandStereoCorrelation +0.984`, `lowmidMinusSubDb -0.03 dB` (`+0.80` mud cleared!), `presRelSubDb -11.03 dB` (`-12.12`), `airRelSubDb -17.07 dB` (`-16.11`), `seamDelta 0.00031`, `0` clips, `0` silence.
+- **Blind Shuffled A/B Panel (`020` vs `019`):**
+  - Audio Critic (`iter22-c2`: `Alpha=019, Beta=020`): **`020` WINS (`High`)** — **`8.0 vs 7.0`** (Loudness `9.0 vs 7.5`, Tonal `7.0 vs 5.5`, Stereo `9.0 vs 9.0`, Seam `7.0 vs 7.5`).
+  - Graphics/Playability Critic (`iter22-c1`: `Alpha=020, Beta=019`): **`Tie` (`High`)** — zero visual/playtest regressions (`playtest/summary.json` SHA-256 identical).
+- Software Critic: **`PASS WITH NITS`** (`0` P0–P3, `1` `[P4][S4]` stale JSDoc fixed).
+
+### Follow-ups
+- **Iter 23:** Widen Figure `pro`/`skilled` ceiling (`17.5/25 → S+`), investigate Cardio `pro` `0.9→1.0`, extract `FIGURE_GRADE_THRESHOLDS` / `formatNextRank()`, stamp `gitSha` in `soak-release.ts`.
+- **Iter 24:** Lift `6–16 kHz` air shelf (`airRelSubDb` target `-12..-14 dB`), trim `1–1.5 dB` `250–400 Hz` on overdrive, proximity-fade overlapping Figure ghost, add pass chevrons/ground glow on mint gates, boost powerslide spark trails & contact shadow grounding, nudge landscape `WARMUP` pill clear of sun disc.
+

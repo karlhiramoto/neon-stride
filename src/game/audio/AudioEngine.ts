@@ -70,7 +70,9 @@ function createNoiseBuffer(ctx: BaseAudioContext, durationSec: number): AudioBuf
 /**
  * Shared mastering signal chain used identically by live playback and offline WAV export:
  * - Centered mono low end (<150 Hz) with zero full-band Haas delay
- * - 28 Hz rumble highpass -> glue compressor -> makeup gain -> brickwall limiter -> ceiling trim
+ * - 28 Hz rumble highpass -> glue compressor -> makeup gain -> 3-band EQ
+ *   (280 Hz -2.5 dB mud cut / 3.1 kHz +3.5 dB presence / 6.5 kHz +4.5 dB air shelf)
+ *   -> brickwall limiter -> 24 Hz DC-block -> ceiling trim
  * - Dedicated sidechained stereo padBus (high-passed at 340 Hz for clean stereo width)
  */
 function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: number): MasterGraph {
@@ -117,10 +119,22 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   limiter.attack.value = 0.001;
   limiter.release.value = 0.045;
 
+  const mudCut = ctx.createBiquadFilter();
+  mudCut.type = 'peaking';
+  mudCut.frequency.value = 280;
+  mudCut.Q.value = 1.1;
+  mudCut.gain.value = -2.5;
+
+  const presenceBoost = ctx.createBiquadFilter();
+  presenceBoost.type = 'peaking';
+  presenceBoost.frequency.value = 3100;
+  presenceBoost.Q.value = 0.85;
+  presenceBoost.gain.value = 3.5;
+
   const highShelf = ctx.createBiquadFilter();
   highShelf.type = 'highshelf';
-  highShelf.frequency.value = 3600;
-  highShelf.gain.value = 6.0;
+  highShelf.frequency.value = 6500;
+  highShelf.gain.value = 4.5;
 
   const dcBlock = ctx.createBiquadFilter();
   dcBlock.type = 'highpass';
@@ -128,7 +142,7 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   dcBlock.Q.value = 0.707;
 
   const ceilingGain = ctx.createGain();
-  ceilingGain.gain.value = 0.49;
+  ceilingGain.gain.value = 0.56;
 
   const masterGain = ctx.createGain();
   masterGain.gain.value = initialGain;
@@ -137,7 +151,9 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   sfxBus.connect(highpass);
   highpass.connect(glueComp);
   glueComp.connect(makeupGain);
-  makeupGain.connect(highShelf);
+  makeupGain.connect(mudCut);
+  mudCut.connect(presenceBoost);
+  presenceBoost.connect(highShelf);
   highShelf.connect(limiter);
   limiter.connect(dcBlock);
   dcBlock.connect(ceilingGain);
@@ -164,6 +180,8 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
       highpass.disconnect();
       glueComp.disconnect();
       makeupGain.disconnect();
+      mudCut.disconnect();
+      presenceBoost.disconnect();
       highShelf.disconnect();
       limiter.disconnect();
       dcBlock.disconnect();
