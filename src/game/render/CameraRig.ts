@@ -30,6 +30,8 @@ export class CameraRig {
   private shakeTime = 0;
   private shakeAmp = 0;
   private attractAngle = 0;
+  private garageAngle = 0;
+  private wasGarageMode = false;
   private baseTargetHFovDeg = 78;
 
   private readonly scratchPos = new THREE.Vector3();
@@ -92,11 +94,20 @@ export class CameraRig {
     const desiredLook = this.scratchLook;
     let desiredBank = 0;
 
+    if (!garageMode) {
+      this.wasGarageMode = false;
+    }
+
     if (garageMode) {
-      if (!attractPaused && !reducedMotion) {
-        this.attractAngle += dt * 0.42;
+      if (!this.wasGarageMode) {
+        this.garageAngle = 0;
       }
-      const showcaseAngle = this.attractAngle + 0.85;
+      this.wasGarageMode = true;
+      if (!attractPaused && !reducedMotion) {
+        this.garageAngle += dt * 0.35;
+      }
+      // Side-3/4 hero angle keeps inline wheels, dynamic stride, mountains & sunset framed together
+      const showcaseAngle = this.garageAngle + 1.02;
       const dist = isPortrait ? 5.8 : 5.4;
       const camX = Math.sin(showcaseAngle) * dist;
       const camZ = Math.cos(showcaseAngle) * dist;

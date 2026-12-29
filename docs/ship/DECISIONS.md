@@ -623,3 +623,37 @@ Iter 19 eliminated `duck_bar` sunset camouflage, lit the Garage dais, lifted Aud
 ### Ship Gate Status (`0 / 2` Consecutive Full Audits Passing All Gates)
 - **Passing (4/8):** `Interface/Mobile UX (7.4)`, `Modes/Progression/Viral (7.8)`, `Technical/QA (8.0)`, `Total Merges >= 20 (20/20)`.
 - **Wave 5 Targets (Iter 21–25 → FA#5):** Lift `Core (7.4→8+)`, `First-5-Min (7.5→8+)`, `Visuals (6.2→7+)`, `Lighting (6.0→8+)`, and `Audio (6.0→8+)` honestly without lowering standards!
+
+---
+
+## ADR-021: Iter 21 Stall-Break Pivot — Zero-Glare Garage Dais, Wide Stride (`updateTrails=false`) & 3D Figure Holo-Ring (Audit 019)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 21` / `Audit 019` (`PR #22`, Merge `21`)
+- **Status:** Accepted
+- **Target Dimension(s):** Lighting/Polish (`6.0→6.5–7.0`), Visuals/Art (`6.2→6.2–6.5`), Technical/QA (`8.0–8.5`)
+
+### Context & Root Cause (3-Attempt Stall-Break Pivot)
+- R1/R2/R3 blind rounds split cleanly because:
+  1. All 3 critics unanimously preferred `018`'s tall `3.6m` dark-indigo streetlamps over shortened `1.75m` stubs.
+  2. All 3 critics hated `018`'s hard-edged diagonal Figure spotlight cone (`1,112`–`2,749` px glare on Garage dais too!) yet Art/Playability still wanted a 3D vertical cue above the golden floor ring.
+  3. All 3 critics wanted `018`'s wide inverted-V skating stride showing both 4-wheel boots *paired with* `019`'s matte zero-glare `64`-seg dais.
+- Software Critic R2/R3 caught `[P2][S2]` stale pose bleed & `[P2][S3]` `updatePose` mutating ribbon trail buffers at `(0,0,0)` in `garageMode`, plus `[P2][S3]` `waitForFunction` 2nd-arg timeout bug in `capture-evidence.ts`.
+
+### Decision
+1. **Kept tall `3.6m` slender dark-indigo streetlamps** (restored from `018`) & widened contact AO discs (`pylon 1.65`, `low_bar 1.38/1.55`, gates `0.72`).
+2. **Removed `beaconFadeTex` + diagonal sky-slashing Figure cone**; added crisp concentric golden bullseye + **low ground-anchored floating 3D `holoRing`** (`y=0.72`, `depthWrite: false`) + fixed `pool` pulse (`0.20 + 0.06*sin`).
+3. **Garage showcase:** `64`-seg matte dais (`roughness 0.58, metalness 0.35`, `0` glare px), `garageKeyLight 6.5` / `garageRimLight 9.5`, dedicated `garageAngle` reset whenever `!garageMode`, explicit `pose: 'stride', y: 0, flowActive: false, totalAirSpinDeg: 0, stridePhase: Math.PI * 0.5` with **`SkaterMesh.updatePose(..., updateTrails = false)`** (zero trail stretch!).
+4. Fixed all 3 `waitForFunction(fn, undefined, { timeout })` calls in `scripts/capture-evidence.ts` (+ `#garage-dialog` opacity wait + timeout warnings) and updated stale `floorMat` comment.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` `ZERO_LEAKS_OK`.
+- `Audit 019`: `18/18` IHDR PNGs, `0` errors, SwiftShader **`p50=83.3ms p95=116.7ms fps=12.3 coldLoad=1699.3ms (-159.3ms vs 018!)`**.
+- **Blind Shuffled Pivot Panel (`019` vs `018`) — Unanimous HIGH-CONFIDENCE WIN:**
+  - Art (`iter21-piv-c1`: `Alpha=019, Beta=018`): **`019` WINS (`High`)** — **`5.2 vs 4.0`** (Figure Ring `5.5 vs 3.5`, Garage `5.5 vs 3.5`, `0` vs `1,112` glare px)
+  - Graphics/Playability (`iter21-piv-c2`: `Alpha=018, Beta=019`): **`019` WINS (`High`)** — **`6.5 vs 5.5`** (Dais `7 vs 5`, Arena `7 vs 5`, Rewards `6 vs 5`, `coldLoad -159.3ms`)
+- Software Critic (Pivot): **`APPROVE WITH MINOR NOTES`** (`0` P0/P1/P2!).
+
+### Follow-ups
+- **Iter 22:** Audio commercial mastering (`-2.5 dB` `280 Hz` mud cut, `+3.5 dB` `3.1 kHz` presence, `6.5 kHz` air shelf, `-14.0 LUFS / -2..-3 dBTP`).
+- **Iter 23:** Shared `FIGURE_GRADE_THRESHOLDS` / `formatNextRank()`, `gitSha` in `soak-release.ts`, widen Figure `pro`/`skilled` ceiling (`S+`), check Cardio `pro 0.9→1.0`.

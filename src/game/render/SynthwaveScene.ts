@@ -119,8 +119,8 @@ export class SynthwaveScene {
   private readonly obstacleGroup = new THREE.Group();
   private readonly skidGroup = new THREE.Group();
   private readonly garagePodiumGroup = new THREE.Group();
-  private readonly garageKeyLight = new THREE.PointLight(0xfff0fa, 18, 16, 1.4);
-  private readonly garageRimLight = new THREE.PointLight(0x00f5ff, 14, 16, 1.4);
+  private readonly garageKeyLight = new THREE.PointLight(0xfff0fa, 6.5, 16, 1.4);
+  private readonly garageRimLight = new THREE.PointLight(0x00f5ff, 9.5, 16, 1.4);
   private readonly eqTowers: THREE.Mesh[] = [];
   private builtSpline: TrackSpline | null = null;
   private builtRinkKey = '';
@@ -139,7 +139,6 @@ export class SynthwaveScene {
   private readonly aoGeom = new THREE.CircleGeometry(1, 20);
   private readonly rampTex: THREE.CanvasTexture;
   private readonly lowBarTex: THREE.CanvasTexture;
-  private readonly beaconFadeTex: THREE.CanvasTexture;
 
   // Shared obstacle materials
   private readonly matPylon: THREE.MeshStandardMaterial;
@@ -235,24 +234,24 @@ export class SynthwaveScene {
 
     // Sleek neon circular turntable podium for the Skate Garage showcase
     const daisBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.55, 1.82, 0.16, 40),
+      new THREE.CylinderGeometry(1.55, 1.82, 0.16, 64),
       new THREE.MeshStandardMaterial({
         color: 0x18103e,
         emissive: 0x120a33,
-        emissiveIntensity: 0.75,
-        roughness: 0.25,
-        metalness: 0.65,
+        emissiveIntensity: 0.65,
+        roughness: 0.58,
+        metalness: 0.35,
       }),
     );
     daisBase.position.y = -0.09;
     const daisOuterRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.58, 0.032, 8, 48),
+      new THREE.TorusGeometry(1.58, 0.032, 12, 64),
       new THREE.MeshBasicMaterial({ color: 0x00e5ff }),
     );
     daisOuterRing.rotation.x = Math.PI / 2;
     daisOuterRing.position.y = -0.01;
     const daisInnerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.12, 0.02, 8, 48),
+      new THREE.TorusGeometry(1.12, 0.02, 12, 64),
       new THREE.MeshBasicMaterial({ color: 0xff2bd6 }),
     );
     daisInnerRing.rotation.x = Math.PI / 2;
@@ -268,8 +267,8 @@ export class SynthwaveScene {
     );
     daisShadow.rotation.x = -Math.PI / 2;
     daisShadow.position.y = 0.006;
-    this.garageKeyLight.position.set(2.8, 3.2, 3.8);
-    this.garageRimLight.position.set(-3.2, 2.4, -3.4);
+    this.garageKeyLight.position.set(2.4, 2.8, 3.8);
+    this.garageRimLight.position.set(-2.8, 2.4, -3.4);
     this.garagePodiumGroup.add(daisBase, daisOuterRing, daisInnerRing, daisShadow, this.garageKeyLight, this.garageRimLight);
     this.garagePodiumGroup.visible = false;
     this.scene.add(this.garagePodiumGroup);
@@ -439,25 +438,6 @@ export class SynthwaveScene {
     }
     this.rampTex = new THREE.CanvasTexture(rCanvas);
     this.rampTex.colorSpace = THREE.SRGBColorSpace;
-
-    // Vertical opaque grayscale alphaMap for Figure spotlight cone (black top -> white bottom)
-    const bfCanvas = document.createElement('canvas');
-    bfCanvas.width = 16;
-    bfCanvas.height = 128;
-    const bfCtx = bfCanvas.getContext('2d');
-    if (bfCtx) {
-      bfCtx.fillStyle = '#000000';
-      bfCtx.fillRect(0, 0, 16, 128);
-      const grad = bfCtx.createLinearGradient(0, 0, 0, 128);
-      grad.addColorStop(0.0, '#000000');
-      grad.addColorStop(0.32, '#141414');
-      grad.addColorStop(0.68, '#5a5a5a');
-      grad.addColorStop(1.0, '#ffffff');
-      bfCtx.fillStyle = grad;
-      bfCtx.fillRect(0, 0, 16, 128);
-    }
-    this.beaconFadeTex = new THREE.CanvasTexture(bfCanvas);
-    this.beaconFadeTex.colorSpace = THREE.NoColorSpace;
 
     this.matRamp = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -675,7 +655,7 @@ export class SynthwaveScene {
         indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
 
-      // Sculpted slim neon guide bollards outside track edge every 40m (stepM=4.0) for crisp parallax cues
+      // Sculpted slim 3.6m neon streetlamps outside track edge every 40m (strong curve verticality & depth!)
       if (i > 0 && i % 10 === 0) {
         const fYaw = Math.atan2(f.tangent.x, -f.tangent.z);
         for (const side of [-1, 1]) {
@@ -834,7 +814,7 @@ export class SynthwaveScene {
     for (const t of texs) t.dispose();
     for (const m of mats) m.dispose();
 
-    // Mirrored dark indigo-glass rink surface
+    // Satin-matte dark indigo cyber-rink surface (clean readability, zero corner glare)
     const rCanvas = document.createElement('canvas');
     rCanvas.width = 512;
     rCanvas.height = 512;
@@ -1073,13 +1053,13 @@ export class SynthwaveScene {
           ring.position.set(el.x, 0.09, el.z);
           this.rinkDynamicGroup.add(ring);
           if (el.active) {
-            // Subtle warm-gold ground pool + soft tapered volumetric beacon matching the target ring!
+            // Crisp ground-anchored pulsing target pool + inner accent ring (no unanchored mid-air cone!)
             const pool = new THREE.Mesh(
-              new THREE.RingGeometry(0.6, el.radius * 0.72, 32),
+              new THREE.RingGeometry(0.45, el.radius * 0.78, 40),
               new THREE.MeshBasicMaterial({
                 color: el.progress > 0 ? 0xffb800 : 0xff2bd6,
                 transparent: true,
-                opacity: 0.16,
+                opacity: 0.24,
                 side: THREE.DoubleSide,
                 depthWrite: false,
               }),
@@ -1089,19 +1069,33 @@ export class SynthwaveScene {
             pool.userData['pulse'] = true;
             this.rinkDynamicGroup.add(pool);
 
-            const beacon = new THREE.Mesh(
-              new THREE.CylinderGeometry(el.radius * 0.16, el.radius * 0.86, 6.2, 24, 1, true),
+            const inner = new THREE.Mesh(
+              new THREE.RingGeometry(el.radius * 0.36, el.radius * 0.5, 36),
               new THREE.MeshBasicMaterial({
-                color: el.progress > 0 ? 0xffb800 : 0xff62d6,
-                alphaMap: this.beaconFadeTex,
+                color: el.progress > 0 ? 0xffe066 : 0xff85e6,
                 transparent: true,
-                opacity: 0.14,
+                opacity: 0.75,
                 side: THREE.DoubleSide,
                 depthWrite: false,
               }),
             );
-            beacon.position.set(el.x, 3.1, el.z);
-            this.rinkDynamicGroup.add(beacon);
+            inner.rotation.x = -Math.PI / 2;
+            inner.position.set(el.x, 0.095, el.z);
+            this.rinkDynamicGroup.add(inner);
+
+            // Low ground-anchored floating holo-ring gives 3D spatial elevation with zero sky-slashing cone!
+            const holoRing = new THREE.Mesh(
+              new THREE.TorusGeometry(el.radius * 0.62, 0.06, 8, 40),
+              new THREE.MeshBasicMaterial({
+                color: el.progress > 0 ? 0xffd24d : 0xff62d6,
+                transparent: true,
+                opacity: 0.78,
+                depthWrite: false,
+              }),
+            );
+            holoRing.rotation.x = Math.PI / 2;
+            holoRing.position.set(el.x, 0.72, el.z);
+            this.rinkDynamicGroup.add(holoRing);
           }
         } else if (el.kind === 'finale') {
           const disc = new THREE.Mesh(
@@ -1120,7 +1114,7 @@ export class SynthwaveScene {
       }
     }
 
-    const pulse = 0.12 + 0.06 * Math.sin(elapsedSec * 4.2);
+    const pulse = 0.20 + 0.06 * Math.sin(elapsedSec * 4.2);
     for (const child of this.rinkDynamicGroup.children) {
       if (child.userData['pulse'] && child instanceof THREE.Mesh && child.material instanceof THREE.MeshBasicMaterial) {
         child.material.opacity = pulse;
@@ -1137,7 +1131,7 @@ export class SynthwaveScene {
       g.add(s);
     };
     if (obs.kind === 'pylon') {
-      addAo(obs.halfWidth * 1.42);
+      addAo(obs.halfWidth * 1.65);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(obs.halfWidth * 0.72, obs.halfWidth * 0.85, 0.22, 6), this.matPylon);
       base.position.y = 0.11;
       g.add(base);
@@ -1191,7 +1185,7 @@ export class SynthwaveScene {
         g.add(post);
       }
     } else if (obs.kind === 'low_bar') {
-      addAo(obs.halfWidth * 1.24, 1.45);
+      addAo(obs.halfWidth * 1.38, 1.55);
       const bar = new THREE.Mesh(
         new THREE.BoxGeometry(obs.halfWidth * 2, obs.heightTop, 0.42),
         [
@@ -1231,7 +1225,7 @@ export class SynthwaveScene {
       const colorMat = obs.kind === 'slalom' ? this.matLowBar : this.matGate;
       for (const side of [-1, 1]) {
         const px = side * obs.halfWidth;
-        addAo(0.55, 0.55, px, 0);
+        addAo(0.72, 0.72, px, 0);
         const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 8), colorMat);
         plinth.position.set(px, 0.11, 0);
         g.add(plinth);
@@ -1309,6 +1303,27 @@ export class SynthwaveScene {
       this.skaterMesh.root.position.set(0, 0, 0);
       this.skaterMesh.root.rotation.set(0, 0, 0);
       this.skaterMesh.setGroundSlope(0, 0);
+      // Drive clean wide inverted-V showcase stride (sin(pi/2)=1.0) without mutating trail buffers!
+      this.skaterMesh.updatePose(
+        {
+          ...skater,
+          pose: 'stride',
+          y: 0,
+          speed: 14,
+          grounded: true,
+          ducking: false,
+          powersliding: false,
+          flowActive: false,
+          wipeoutTimer: 0,
+          leanAngle: 0.14,
+          airSpinRad: 0,
+          totalAirSpinDeg: 0,
+          stridePhase: Math.PI * 0.5,
+          slideCharge: 0,
+        },
+        0.35,
+        false,
+      );
       this.horizonGroup.position.set(0, 0, 0);
       this.groundMesh.position.y = -0.02;
       this.mountainGroup.position.y = 0;
@@ -1544,7 +1559,6 @@ export class SynthwaveScene {
     this.aoTex.dispose();
     this.rampTex.dispose();
     this.lowBarTex.dispose();
-    this.beaconFadeTex.dispose();
     this.matPylon.dispose();
     this.matLaser.dispose();
     this.matDuckFrame.dispose();
