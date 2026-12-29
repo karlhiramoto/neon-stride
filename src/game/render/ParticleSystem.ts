@@ -31,7 +31,7 @@ export class ParticleSystem {
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.96,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -89,7 +89,7 @@ export class ParticleSystem {
         backDir.y * 2 + spreadY,
         backDir.z * (6 + Math.random() * 6) + spreadZ,
       );
-      this.spawn(origin, this.scratchVel, colorHex, 0.7 + charge * 0.8, 0.24 + Math.random() * 0.22, 18);
+      this.spawn(origin, this.scratchVel, colorHex, 0.85 + charge * 0.95, 0.26 + Math.random() * 0.24, 17);
     }
   }
 

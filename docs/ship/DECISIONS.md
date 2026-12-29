@@ -726,4 +726,32 @@ Iter 19 eliminated `duck_bar` sunset camouflage, lit the Garage dais, lifted Aud
   - Graphics/Art/Perf (`iter23-c2`: `Alpha=020, Beta=021`): **`021` WINS (`Low`)** — Perf **`6.5 vs 6.0`**, `coldLoad 1599.7 vs 1664.8ms`, zero visual regressions.
 - Software Critic Loop 1 `CHANGES REQUESTED` (`2 P2, 2 P3, 1 P4`) → fixed → Loop 2 **`PASS WITH NITS`** (`0` P0–P2, `0` S0–S3; all `[P3]` + `!obs.powersliding` fixed).
 
+---
+
+## ADR-024: Commercial Audio Air, Pass-Through Gate Chevrons, Ghost Proximity Fade & Mobile HUD Centering (Iter 24 / Audit 022)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 24` / `Audit 022` (`PR #25`, Merge `24`)
+- **Status:** Accepted
+- **Target Dimension(s):** Audio (`6–16 kHz` air), Visuals (`6.5→6.5–7.0`), Lighting/VFX (`6.3–7.0`), Mobile HUD (`7.2–8.0`)
+
+### Context & Root Cause
+- Blind critics on `020`/`021` flagged recessed `6–16 kHz` air (`airRelSubDb -19.93/-17.07 dB`), borderline overdrive low-mid (`-0.03 dB`), blank flat-mint `beat_gate` arches, colliding magenta ghost in Figure Rink, sparse powerslide sparks (`1,498 px`), and asymmetric top-center HUD pill shifting `-5.0px` left on Portrait and tall `55px` stacking on Landscape.
+
+### Decision
+1. **`AudioEngine.ts`:** Deepened `mudCut` (`280 Hz -3.6 dB`), balanced `presenceBoost` (`3100 Hz +2.6 dB`), lifted `highShelf` (`5000 Hz +7.0 dB`) + shaker sparkle (`+19–28%`), calibrated `ceilingGain = 0.55`, and synced JSDoc.
+2. **`SkaterMesh.ts` & `SynthwaveScene.ts`:** Added `NaN`-safe `setGhostOpacityScale()` smoothly fading the ghost (`0.22..1.0` across `1.2..4.5m`); added procedural `512×64` **upward `^` pass-through `beat_gate` chevrons** strictly on front/back `arch` faces (`matGateTrim`) + clean solid `matGate` ground threshold bar; darkened `aoTex` core (`0.96/0.62`).
+3. **`ParticleSystem.ts` & `SynthwaveScene.ts`:** Boosted spark opacity/size and gated emission with a fixed **`60 Hz` `sparkAccum`** so `>= 120 Hz` displays never wrap the 420-slot pool.
+4. **`main.css`:** Switched `.hud-top` to CSS Grid (`1fr auto 1fr`; `auto minmax(0, 1fr) auto` below `480px`) with `white-space: nowrap`, and collapsed both `.hud-center-box` and `.hud-score-box` into sleek single-row horizontal pills in compact Landscape (`max-height: 520px`).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **45/45 PASS**, clean Release `dist/` `ZERO_LEAKS_OK`.
+- Post-fix `Audit 022`: `18/18` IHDR PNGs, `0` errors, **all-time record `coldLoad=1598.8ms`, `p95=100.0ms`, `fps=12.4`**.
+- Audio DSP (`022` vs `021`): **`-14.1/-14.1 LUFS`**, `-3.32/-4.08 dBTP`, crest `12.19/12.10 dB`, **`lowBandStereoCorrelation +0.989/+0.986`**, `lowmidMinusSubDb -2.54/-0.40 dB`, **`airRelSubDb -17.36/-14.70 dB` (`+2.51/+2.18 dB` air lift!)**, `0` clips, `0` silence.
+- **Unanimous HIGH-CONFIDENCE 2–0 Blind A/B Win (`022` vs `021`):**
+  - Audio (`iter24-c2`: `Alpha=021, Beta=022`): **`7.0 vs 6.0` Overall, `7.0 vs 5.0` Tonal Balance & Clarity**.
+  - Graphics/Art (`iter24-c1`: `Alpha=022, Beta=021`): **Visuals `6.5 vs 5.8`, Lighting/VFX `6.3 vs 5.4` (`3,520` vs `1,498` gold spark px!), HUD `7.2 vs 5.8` (`-0.5px` centering, `27px` vs `55px` Landscape pill!)**.
+- Software Critic: **`PASS WITH NITS`** (`0` P0/P1, `1 P2, 3 P3, 2 P4` — all fixed & re-captured!).
+
+
 

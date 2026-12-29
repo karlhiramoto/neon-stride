@@ -581,6 +581,14 @@ export class SkaterMesh {
     }
   }
 
+  setGhostOpacityScale(scale: number): void {
+    if (!this.isGhost) return;
+    const s = Number.isFinite(scale) ? Math.max(0, Math.min(1, scale)) : 1;
+    this.primaryMat.opacity = 0.36 * s;
+    this.secondaryMat.opacity = 0.36 * s;
+    this.darkMat.opacity = 0.25 * s;
+  }
+
   dispose(): void {
     this.disposeGroupGeometries(this.root);
     this.primaryMat.dispose();

@@ -71,7 +71,7 @@ function createNoiseBuffer(ctx: BaseAudioContext, durationSec: number): AudioBuf
  * Shared mastering signal chain used identically by live playback and offline WAV export:
  * - Centered mono low end (<150 Hz) with zero full-band Haas delay
  * - 28 Hz rumble highpass -> glue compressor -> makeup gain -> 3-band EQ
- *   (280 Hz -2.5 dB mud cut / 3.1 kHz +3.5 dB presence / 6.5 kHz +4.5 dB air shelf)
+ *   (280 Hz -3.6 dB mud cut / 3.1 kHz +2.6 dB presence / 5.0 kHz +7.0 dB air shelf)
  *   -> brickwall limiter -> 24 Hz DC-block -> ceiling trim
  * - Dedicated sidechained stereo padBus (high-passed at 340 Hz for clean stereo width)
  */
@@ -123,18 +123,18 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   mudCut.type = 'peaking';
   mudCut.frequency.value = 280;
   mudCut.Q.value = 1.1;
-  mudCut.gain.value = -2.5;
+  mudCut.gain.value = -3.6;
 
   const presenceBoost = ctx.createBiquadFilter();
   presenceBoost.type = 'peaking';
   presenceBoost.frequency.value = 3100;
   presenceBoost.Q.value = 0.85;
-  presenceBoost.gain.value = 3.5;
+  presenceBoost.gain.value = 2.6;
 
   const highShelf = ctx.createBiquadFilter();
   highShelf.type = 'highshelf';
-  highShelf.frequency.value = 6500;
-  highShelf.gain.value = 4.5;
+  highShelf.frequency.value = 5000;
+  highShelf.gain.value = 7.0;
 
   const dcBlock = ctx.createBiquadFilter();
   dcBlock.type = 'highpass';
@@ -142,7 +142,7 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   dcBlock.Q.value = 0.707;
 
   const ceilingGain = ctx.createGain();
-  ceilingGain.gain.value = 0.56;
+  ceilingGain.gain.value = 0.55;
 
   const masterGain = ctx.createGain();
   masterGain.gain.value = initialGain;
@@ -668,7 +668,7 @@ function scheduleSynthStep(
     const shPan = ctx.createStereoPanner();
     shPan.pan.setValueAtTime(s32 % 2 === 0 ? -0.45 : 0.45, t);
     const shG = ctx.createGain();
-    const shAmp = layer >= 4 ? (s32 % 2 === 1 ? 0.29 : 0.19) : s32 % 2 === 1 ? 0.21 : 0.12;
+    const shAmp = layer >= 4 ? (s32 % 2 === 1 ? 0.36 : 0.25) : s32 % 2 === 1 ? 0.28 : 0.17;
     shG.gain.setValueAtTime(shAmp, t);
     shG.gain.exponentialRampToValueAtTime(0.001, t + (s32 % 4 === 3 ? 0.068 : 0.032));
     shNoise.connect(shHp);
