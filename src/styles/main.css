@@ -769,3 +769,86 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
     animation: none;
   }
 }
+
+/* Optional Arcade Thumb Pads (>= 48x48px safe-area-padded) */
+.arcade-pads {
+  position: fixed;
+  inset: auto max(0.75rem, env(safe-area-inset-right, 0px)) max(5.2rem, calc(env(safe-area-inset-bottom, 0px) + 4.8rem)) max(0.75rem, env(safe-area-inset-left, 0px));
+  z-index: 8;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.arcade-pads[hidden] {
+  display: none;
+}
+.pad-cluster {
+  display: flex;
+  gap: 0.55rem;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pad-btn {
+  min-inline-size: 52px;
+  min-block-size: 52px;
+  padding: 0 0.75rem;
+  border-radius: 16px;
+  border: 1.5px solid var(--border-neon);
+  background: rgb(14 9 36 / 0.68);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.82rem;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  user-select: none;
+  touch-action: none;
+}
+.pad-btn[data-pressed='true'] {
+  transform: scale(0.94);
+  background: rgb(0 229 255 / 0.3);
+  border-color: var(--neon-cyan);
+}
+.pad-btn[hidden] {
+  display: none;
+}
+.pad-btn-slide {
+  border-color: var(--border-magenta);
+}
+.pad-btn-jump {
+  background: linear-gradient(135deg, rgb(0 229 255 / 0.38), rgb(255 43 214 / 0.38));
+}
+.tilt-controls-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dialog-setting-row select {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--text-main);
+  border: 1px solid var(--border-neon);
+  border-radius: 8px;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+}
+@media (max-width: 375px) {
+  .pad-cluster {
+    gap: 0.35rem;
+  }
+  .pad-btn {
+    min-inline-size: 48px;
+    min-block-size: 48px;
+    padding: 0 0.48rem;
+    font-size: 0.72rem;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .arcade-pads {
+    bottom: max(4.6rem, calc(env(safe-area-inset-bottom, 0px) + 4.5rem));
+  }
+  .pad-btn {
+    min-inline-size: 48px;
+    min-block-size: 48px;
+  }
+}

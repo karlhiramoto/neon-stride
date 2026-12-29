@@ -195,6 +195,15 @@ async function main(): Promise<void> {
     });
     await captureShot('stills/portrait-cardio-action.png', 'portrait_cardio_action', true);
 
+    // 3b. Portrait Arcade Thumb Pads overlay capture
+    await page.evaluate(() => {
+      window.__NEON_STRIDE_AGENT__?.setControlMode('pads');
+    });
+    await captureShot('stills/portrait-pads-action.png', 'portrait_pads_action', true);
+    await page.evaluate(() => {
+      window.__NEON_STRIDE_AGENT__?.setControlMode('gesture');
+    });
+
     await page.click('#btn-pause-toggle');
     await page.waitForTimeout(300);
     await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.stepFrames(2));

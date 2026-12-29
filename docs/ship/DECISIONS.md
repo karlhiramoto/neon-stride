@@ -210,3 +210,30 @@ Completed Wave 1 vertical slice (5 merges) and executed the full 5-critic panel 
 ### Follow-ups
 - Wave 2 remaining: `Iter 08` (Tilt-to-Carve + Arcade Thumb Pads), `Iter 09` (`ProgressionStore` + 3D Garage + Career + 8 Achievements + `audio.setSkateStyle()`), `Iter 10` (Daily + `#ghost=` + Share Card + Full Audit #2).
 - Wave 3: Cut magenta plank skids → tapered plasma ribbons, add ramp directional chevrons & contact shadows, Figure rink skybox/arena lights, fix Cardio `skilled 50%` & hidden `cardioBpm`, widen Figure `skilled`/`pro` spread, Downhill DNF timer, Snap Boost net speed/VFX, lighter callout typography, Audio mastering (`Iter 15`).
+
+---
+
+## ADR-008: Tilt-to-Carve Gyro & Arcade Thumb Pads (Iter 08 / Audit 006)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 08` / `Audit 006` (`PR #8`)
+- **Status:** Accepted
+- **Target Dimension(s):** Interface/Mobile UX & A11y, Technical/QA
+
+### Context & Root Cause
+Completed all 3 mobile control schemes promised in the spec: **Gesture Flow** (default zero-permission), **Tilt-to-Carve** (`DeviceOrientationEvent` across `0°/90°/-90°/180°`, iOS 13+ permission prompt + automatic Gesture fallback, 1-tap neutral calibration, low-pass smoothing `alpha=0.22`, `±3.5°` deadzone, `±28°` clamp), and safe-area-padded `>=48–52px` **Arcade Thumb Pads** (with contextual Figure spin pads).
+
+### Software Critic Pre-Commit Review
+`CHANGES REQUESTED` (`P0=0, P1=0, P2=4, P3=3, P4=1`) — fixed all P2–P3 findings: monotonic `enableToken` race guard on iOS permission promise, landscape notched safe-area bottom clearance (`+ 4.5rem`), `<=375px` portrait fit, contextual Figure `SPIN ↺`/`↻` pads + spin flicks in tilt mode, `NaN`/clamp guards in `TiltController`, mouse-button & `releasePointerCapture` hygiene in `InputManager`, `detachPads()` pressed-state cleanup, and expanded `tests/tilt.test.ts` (`5` tests).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **32/32 PASS**, clean Release `dist/` zero `__NEON_STRIDE_AGENT__` / `injectSynthetic` / `applyTiltSample` leaks (`136.66 kB` / `39.12 kB` gzip).
+- `Audit 006` captured (`15/15` IHDR verified, `0` console/WebGL errors, SwiftShader `p50=66.7ms`, `coldLoad=1783.2ms`).
+- **Blind Shuffled A/B Panel (`006` vs `005`) — Unanimous 3–0 WIN:**
+  - Art (`iter08-c1`): **`006` WINS (Med-High)** — `4.9` vs `4.8` (UI `6.5/10`)
+  - Graphics (`iter08-c2`): **`006` WINS (Low-Mod 60%)** — `5.4` vs `5.2` (`0` `#FFFFFF` clip across powerslide & pads)
+  - Playability (`iter08-c1`): **`006` WINS (Med-High)** — `7.0` HUD, `6.5` 5-min clarity, zero regressions
+
+### Follow-ups
+- `Iter 09`: `ProgressionStore` (`neon_stride_save_v1`), 4 3D skates, live 3D rotating Skate Garage `<dialog>`, Career `<dialog>`, 8 Achievements, Export/Import/Confirmed Reset `<dialog>`, wire `audio.setSkateStyle()`.
+- `Iter 10`: UTC Daily Challenge, `#ghost=v1...` 10 Hz `deflate-raw` URL replays + live 3D `GhostSkaterMesh`, Share Card + **Full Audit #2**.

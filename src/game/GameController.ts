@@ -1,6 +1,6 @@
 import { AudioEngine, renderAuditAudioClip } from './audio/AudioEngine';
 import { DEFAULT_TUNING, decodeVariantParam, mergeTuning, type TuningConfig } from './core/TuningConfig';
-import { FIXED_DT, type GameModeId, type InputFrame, type RunResult } from './core/types';
+import { FIXED_DT, type GameModeId, type InputFrame, type MobileControlMode, type RunResult } from './core/types';
 import { InputManager } from './input/InputManager';
 import { DownhillBombMode } from './modes/DownhillBombMode';
 import { FigureFreestyleMode } from './modes/FigureFreestyleMode';
@@ -58,6 +58,8 @@ export interface AgentDebugAPI {
   setPaused: (paused: boolean) => void;
   setAttractPaused: (paused: boolean) => void;
   resizeNow: (w: number, h: number) => void;
+  setControlMode: (mode: MobileControlMode) => void;
+  applyTiltSample: (gamma: number, beta: number, screenAngle: number) => number;
 }
 
 declare global {
@@ -99,6 +101,7 @@ export class GameController {
   // DOM refs
   private readonly hudEl: HTMLElement | null;
   private readonly hubEl: HTMLElement | null;
+  private readonly padsEl: HTMLElement | null;
   private readonly pauseDialog: HTMLDialogElement | null;
   private readonly resultsDialog: HTMLDialogElement | null;
   private readonly scoreEl: HTMLElement | null;
@@ -159,6 +162,7 @@ export class GameController {
 
     this.hudEl = document.getElementById('hud-layer');
     this.hubEl = document.getElementById('hub-overlay');
+    this.padsEl = document.getElementById('arcade-pads');
     this.pauseDialog = document.getElementById('pause-dialog') as HTMLDialogElement | null;
     this.resultsDialog = document.getElementById('results-dialog') as HTMLDialogElement | null;
     this.scoreEl = document.getElementById('hud-score');
@@ -221,6 +225,9 @@ export class GameController {
     const gestureSurface = document.getElementById('gesture-surface') ?? canvas;
     const anchor = document.getElementById('touch-anchor');
     this.input.attach(gestureSurface, anchor);
+    if (this.padsEl) {
+      this.input.attachPads(this.padsEl);
+    }
 
     this.bindButtons();
     this.bindResize();
@@ -342,6 +349,17 @@ export class GameController {
         resizeNow: (w, h) => {
           this.scene.resize(w, h);
         },
+        setControlMode: (mode) => {
+          this.input.setControlMode(mode);
+          const sel = document.getElementById('opt-control-mode') as HTMLSelectElement | null;
+          if (sel) sel.value = mode;
+          const tiltRow = document.getElementById('tilt-settings-row');
+          if (tiltRow) tiltRow.hidden = mode !== 'tilt';
+          this.syncOverlays();
+        },
+        applyTiltSample: (gamma, beta, screenAngle) => {
+          return this.input.getTiltController().applySample(gamma, beta, screenAngle);
+        },
       };
     }
 
@@ -403,6 +421,43 @@ export class GameController {
     motionBtn?.addEventListener('click', () => {
       this.attractPaused = !this.attractPaused;
       motionBtn.textContent = this.attractPaused ? 'Play Motion' : 'Pause Motion';
+    });
+    const ctrlSelect = document.getElementById('opt-control-mode') as HTMLSelectElement | null;
+    const tiltRow = document.getElementById('tilt-settings-row');
+    ctrlSelect?.addEventListener('change', () => {
+      const next = ctrlSelect.value as MobileControlMode;
+      if (next === 'tilt') {
+        void this.input.enableTilt().then((res) => {
+          if (res.reason === 'cancelled' || ctrlSelect.value !== 'tilt') return;
+          if (!res.ok) {
+            this.input.setControlMode('gesture');
+            ctrlSelect.value = 'gesture';
+            if (tiltRow) tiltRow.hidden = true;
+            this.toasts?.show(
+              res.reason === 'denied'
+                ? 'Motion permission denied — using Gesture Flow'
+                : 'Tilt sensor unavailable — using Gesture Flow',
+              2800,
+            );
+          } else {
+            if (tiltRow) tiltRow.hidden = false;
+            this.toasts?.show('Tilt-to-Carve enabled! Tap Calibrate to zero', 2400);
+          }
+          this.syncOverlays();
+        });
+      } else {
+        this.input.setControlMode(next);
+        if (tiltRow) tiltRow.hidden = true;
+        this.syncOverlays();
+      }
+    });
+    const tiltSens = document.getElementById('opt-tilt-sens') as HTMLInputElement | null;
+    tiltSens?.addEventListener('input', () => {
+      this.input.setTiltSensitivity(Number(tiltSens.value) / 100);
+    });
+    document.getElementById('btn-tilt-calibrate')?.addEventListener('click', () => {
+      this.input.calibrateTiltNeutral();
+      this.toasts?.show('Neutral tilt calibrated', 1800);
     });
   }
 
@@ -480,6 +535,13 @@ export class GameController {
   private syncOverlays(): void {
     if (this.hubEl) this.hubEl.hidden = this.screen !== 'hub';
     if (this.hudEl) this.hudEl.hidden = this.screen !== 'playing' && this.screen !== 'paused';
+    if (this.padsEl) {
+      const showPads = this.screen === 'playing' && this.input.getControlMode() === 'pads';
+      this.padsEl.hidden = !showPads;
+      this.padsEl.querySelectorAll<HTMLElement>('.pad-btn-spin').forEach((btn) => {
+        btn.hidden = this.mode.id !== 'figure';
+      });
+    }
   }
 
   private sampleInput(): InputFrame {
