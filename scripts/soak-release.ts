@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -96,6 +98,19 @@ async function main(): Promise<void> {
     throw new Error(`Chrome binary not found at ${CHROME_PATH}`);
   }
 
+  const repoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  let gitSha = 'unknown';
+  try {
+    gitSha =
+      execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+        encoding: 'utf8',
+        cwd: repoDir,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim() || 'unknown';
+  } catch {
+    gitSha = 'unknown';
+  }
+
   const { server, url } = await startServer(distDir);
   const errors: string[] = [];
   let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null;
@@ -178,6 +193,7 @@ async function main(): Promise<void> {
     const actualDurationSec = Math.round((Date.now() - startMs) / 1000);
     const survived = !debugHooksExposed && errors.length === 0 && !contextLost && actualDurationSec >= Math.min(durationSec, 5);
     const report = {
+      gitSha,
       build: path.basename(distDir),
       soakTier: durationSec >= 300 ? 'full' : 'smoke',
       durationSec: actualDurationSec,

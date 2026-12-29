@@ -97,12 +97,12 @@ function pickSafeLateral(
   let bestLat = obs.lateral;
   let bestScore = -Infinity;
   const samples = 21;
-  const extraMargin = wantNearMiss ? 0.8 : 1.05;
   for (let i = 0; i < samples; i += 1) {
     const candidate = -usable + (i / (samples - 1)) * usable * 2;
     let score = -Math.abs(candidate - obs.lateral) * 0.22;
     for (const h of near) {
       const dist = Math.abs(candidate - h.lateralCenter);
+      const extraMargin = h.kind === 'pylon' && wantNearMiss ? 0.8 : 1.05;
       const safeClear = h.halfWidth + extraMargin;
       const weight = 1 + (46 - Math.max(0, h.distAhead)) / 14;
       if (dist < safeClear) {
@@ -213,7 +213,7 @@ class StandardBot implements BotPolicy {
     // Immediate obstacle reaction (speed-aware, edge-triggered once per bar)
     const jumpLeadM = Math.max(5.5, obs.speed * 0.36);
     for (const h of obs.hazards) {
-      if (h.kind === 'duck_bar' && h.distAhead > -2 && h.distAhead < Math.max(18, obs.speed * 0.65)) {
+      if (h.kind === 'duck_bar' && h.distAhead > -2 && h.distAhead < Math.max(19, obs.speed * 0.72)) {
         duckHeld = true;
       } else if (
         h.kind === 'low_bar' &&
@@ -312,6 +312,18 @@ class StandardBot implements BotPolicy {
     const hw = obs.rinkHalfWidth ?? 24;
     const hl = obs.rinkHalfLength ?? 17;
 
+    if (
+      !obs.grounded ||
+      obs.finaleActive ||
+      obs.inSpotlight ||
+      obs.wipeoutTimer > 0 ||
+      !obs.rinkTarget ||
+      Math.abs(obs.x) > hw - 4.5 ||
+      Math.abs(obs.z) > hl - 4.5
+    ) {
+      this.slideHoldFrames = 0;
+    }
+
     if (obs.finaleActive && obs.inFinaleZone && this.params.powerslideSkill > 0.35) {
       powerslideHeld = true;
       steer = 0.85;
@@ -327,7 +339,26 @@ class StandardBot implements BotPolicy {
       steer = clamp(err * 1.6, -1, 1);
 
       if (obs.rinkTarget.kind === 'launch_arc' && obs.rinkTarget.distance < 3.0 && obs.grounded) {
+        this.slideHoldFrames = 0;
         jumpPressed = true;
+      } else if (this.slideHoldFrames > 0) {
+        this.slideHoldFrames -= 1;
+        powerslideHeld = true;
+        if (Math.abs(steer) < 0.3) steer = 0.55;
+      } else if (
+        this.id === 'pro_speedrunner' &&
+        obs.grounded &&
+        !obs.powersliding &&
+        !obs.finaleActive &&
+        !obs.inSpotlight &&
+        obs.rinkTarget.distance > 11 &&
+        Math.abs(obs.x) < hw - 5.5 &&
+        Math.abs(obs.z) < hl - 5.5 &&
+        this.rng.chance(0.025)
+      ) {
+        this.slideHoldFrames = 44;
+        powerslideHeld = true;
+        if (Math.abs(steer) < 0.3) steer = 0.55;
       }
     }
 
@@ -337,12 +368,13 @@ class StandardBot implements BotPolicy {
       steer = clamp(wrapAngleRad(centerHeading - obs.heading) * 2.0, -1, 1);
     }
 
-    // Periodic jump tricks for figure flair
+    // Periodic jump tricks for figure flair (don't interrupt an active powerslide)
     if (
       obs.grounded &&
       !obs.finaleActive &&
+      !powerslideHeld &&
       this.params.maxSpinDeg >= 360 &&
-      this.rng.chance(this.id === 'pro_speedrunner' ? 0.026 : 0.015)
+      this.rng.chance(this.id === 'pro_speedrunner' ? 0.015 : 0.012)
     ) {
       jumpPressed = true;
     }

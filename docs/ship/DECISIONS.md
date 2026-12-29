@@ -693,3 +693,37 @@ Iter 19 eliminated `duck_bar` sunset camouflage, lit the Garage dais, lifted Aud
 - **Iter 23:** Widen Figure `pro`/`skilled` ceiling (`17.5/25 → S+`), investigate Cardio `pro` `0.9→1.0`, extract `FIGURE_GRADE_THRESHOLDS` / `formatNextRank()`, stamp `gitSha` in `soak-release.ts`.
 - **Iter 24:** Lift `6–16 kHz` air shelf (`airRelSubDb` target `-12..-14 dB`), trim `1–1.5 dB` `250–400 Hz` on overdrive, proximity-fade overlapping Figure ghost, add pass chevrons/ground glow on mint gates, boost powerslide spark trails & contact shadow grounding, nudge landscape `WARMUP` pill clear of sun disc.
 
+---
+
+## ADR-023: Figure Mastery Ceiling, Cardio Pro Survival & Shared QA Helpers (Iter 23 / Audit 021)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 23` / `Audit 021` (`PR #24`, Merge `23`)
+- **Status:** Accepted
+- **Target Dimension(s):** Core Experience (`7.4–7.6→8.2–8.5`), Technical / QA (`8.0–8.5→8.5`)
+
+### Context & Root Cause
+- `Audit 020` exposed two balance gaps: Figure Jam `skillSeparation` had collapsed to `17.5/25` (`pro 25.02` vs `skilled 24.65`, only `+0.37` gap; `STYLE` already saturated `10.0` on an `A` rank), and Cardio `pro_speedrunner` sat at `90%` survival (`0.9` wipes) due to aggressive `0.8m` clearance around oscillating drones and shorter `duck_bar` lead.
+- `GameController.ts` duplicated `FigureFreestyleMode`'s grade threshold ladder inline, and `scripts/soak-release.ts` lacked `gitSha` provenance.
+
+### Decision
+1. Exported `FIGURE_GRADE_THRESHOLDS` (readonly), `getFigureGrade(total)`, and `formatNextRank(total)` (`NaN`/fallback safe) from `src/game/modes/FigureFreestyleMode.ts`; reused them in `computeJudgeScores()` and `GameController.ts`.
+2. Added `highSpinJumpCount` (clean `540°+` landings, reset on `init()`) and rebalanced `techRaw`/`flowRaw`/`styleRaw` so `S+` (`27.5`) rewards `540°` launches + Snap Boosts + clean flow without saturating `STYLE` on `A` ranks.
+3. In `BotPolicies.ts`: scoped `0.8m` graze margin strictly to stationary `'pylon'` hazards (`1.05m` on drones/low_bars), widened `duck_bar` lead to `Math.max(19, obs.speed * 0.72)`, gave `pro_speedrunner` timed `slideHoldFrames = 44` carves in Figure Rink (with top-level reset across spotlight/finale/wipeout/walls and `!obs.powersliding` re-trigger guard), and trimmed spammy random Figure jumps (`0.026→0.015`).
+4. Stamped `gitSha` at launch in `scripts/soak-release.ts` using `cwd: repoDir` and silenced stderr.
+5. Added exact boundary tests (`15.4..30.0`, `NaN`) and `highSpinJumpCount` (`360°` vs `540°`, second `540°`, over-rotated `630°` wipeout exclusion, `init()` reset) in `tests/modes.test.ts`.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **45/45 PASS**, clean Release `dist/` `ZERO_LEAKS_OK`.
+- `Audit 021`: `18/18` IHDR PNGs, `0` errors, **record `coldLoad=1599.7ms`** (`p50=83.3ms, p95=116.7ms, fps=12.0`).
+- **Playtest (post-fix 10-seed `021/playtest/summary.json`, 25-seed sweep):**
+  - Overall Composite: **`95.2/100`** (10-seed, UP from `93.7`) / **`94.8/100`** (25-seed), **`0` violations**.
+  - Cardio: **`94.6/100`** (`pro 100%` survival UP from `90%`!, wipes `0.4 / 0.3 / 0.5`).
+  - Figure: **`95.7/100`** (`15 / 24 / 27`, `SkillSep 17.5→20.7` (10s) / `21.0` (25s), `0.0` wipes).
+  - Downhill: **`95.2/100`** (`100%` survival across all 4 personas).
+- **Blind Shuffled A/B (`021` vs `020`):**
+  - Playability (`iter23-c1`: `Alpha=021, Beta=020`): **`021` WINS (`High`)** — Balance **`8.5 vs 7.3`**, Figure Mastery **`8.2 vs 5.2`**, Results/HUD **`8.6 vs 7.6`**.
+  - Graphics/Art/Perf (`iter23-c2`: `Alpha=020, Beta=021`): **`021` WINS (`Low`)** — Perf **`6.5 vs 6.0`**, `coldLoad 1599.7 vs 1664.8ms`, zero visual regressions.
+- Software Critic Loop 1 `CHANGES REQUESTED` (`2 P2, 2 P3, 1 P4`) → fixed → Loop 2 **`PASS WITH NITS`** (`0` P0–P2, `0` S0–S3; all `[P3]` + `!obs.powersliding` fixed).
+
+

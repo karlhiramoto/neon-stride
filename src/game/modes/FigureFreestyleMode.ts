@@ -49,6 +49,35 @@ interface ZoneElement {
 const FIGURE_BPM = 124;
 const SKID_MAX_AGE_SEC = 3.2;
 
+export const FIGURE_GRADE_THRESHOLDS: ReadonlyArray<{ readonly grade: JudgeScores['grade']; readonly min: number }> = [
+  { grade: 'S+', min: 27.5 },
+  { grade: 'S', min: 24.5 },
+  { grade: 'A', min: 20.5 },
+  { grade: 'B', min: 15.5 },
+  { grade: 'C', min: 0 },
+];
+
+export function getFigureGrade(total: number): JudgeScores['grade'] {
+  if (!Number.isFinite(total)) return 'C';
+  return FIGURE_GRADE_THRESHOLDS.find((tier) => total >= tier.min)?.grade ?? 'C';
+}
+
+export function formatNextRank(total: number): string {
+  const bTier = FIGURE_GRADE_THRESHOLDS[FIGURE_GRADE_THRESHOLDS.length - 2];
+  const fallback = bTier ? `${bTier.grade} +${bTier.min.toFixed(1)}` : 'B +0.0';
+  if (!Number.isFinite(total)) return fallback;
+  for (let i = 0; i < FIGURE_GRADE_THRESHOLDS.length; i += 1) {
+    const tier = FIGURE_GRADE_THRESHOLDS[i];
+    if (tier && total >= tier.min) {
+      if (i === 0) return `MAX ${tier.grade}`;
+      const next = FIGURE_GRADE_THRESHOLDS[i - 1];
+      if (!next) return `MAX ${tier.grade}`;
+      return `${next.grade} +${(next.min - total).toFixed(1)}`;
+    }
+  }
+  return fallback;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -83,6 +112,7 @@ export class FigureFreestyleMode implements MiniGameMode {
   private finaleTriggered = false;
   private wallHits = 0;
   private launchBoostsHit = 0;
+  private highSpinJumpCount = 0;
 
   private moveCounts = {
     carveFrames: 0,
@@ -118,6 +148,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     this.finaleTriggered = false;
     this.wallHits = 0;
     this.launchBoostsHit = 0;
+    this.highSpinJumpCount = 0;
     this.moveCounts = {
       carveFrames: 0,
       jumpCount: 0,
@@ -300,6 +331,9 @@ export class FigureFreestyleMode implements MiniGameMode {
     const events = [...physOut.events];
     for (const ev of events) {
       if (ev.type === 'jump') this.moveCounts.jumpCount += 1;
+      if (ev.type === 'clean_land' && (ev.magnitude ?? 0) >= 540) {
+        this.highSpinJumpCount += 1;
+      }
       if (ev.type === 'perfect_push' || ev.type === 'good_push' || ev.type === 'spotlight_spin') {
         this.moveCounts.pushOrSpinCount += 1;
       }
@@ -516,11 +550,12 @@ export class FigureFreestyleMode implements MiniGameMode {
     const s = this.skater;
     const deductions = round1(s.wipeoutCount * this.tuning.figure.fallPenaltyTech);
     const techRaw =
-      2.2 +
-      Math.min(2.0, s.cleanJumpCount * 0.2) +
-      Math.min(3.8, s.maxSingleSpinDeg / 250) +
-      Math.min(1.5, this.spotlightSpinSec * 0.45) +
-      Math.min(1.2, this.launchBoostsHit * 0.3) +
+      1.9 +
+      Math.min(1.2, s.cleanJumpCount * 0.12) +
+      Math.min(3.4, s.maxSingleSpinDeg / 210) +
+      Math.min(2.2, this.highSpinJumpCount * 0.65) +
+      Math.min(1.4, this.spotlightSpinSec * 0.40) +
+      Math.min(1.2, this.launchBoostsHit * 0.35) +
       (this.finaleTriggered ? 0.85 : 0) -
       deductions;
     const technical = round1(clamp(techRaw, 1.0, 10.0));
@@ -528,11 +563,12 @@ export class FigureFreestyleMode implements MiniGameMode {
     const flowPct = s.elapsedSec > 0 ? (s.flowTimeTotal / s.elapsedSec) * 100 : 0;
     const nodeRatio = clamp(this.ribbonNodesHit / Math.max(1, this.totalRibbonNodes * 0.72), 0, 1);
     const flowRaw =
-      2.8 +
+      2.6 +
       nodeRatio * 3.0 +
       Math.min(2.2, this.ribbonsCompleted * 0.75) +
       Math.min(1.8, flowPct * 0.04) +
-      Math.min(1.2, s.perfectPushCount * 0.07) -
+      Math.min(1.4, s.perfectPushCount * 0.08) +
+      Math.min(1.4, s.snapBoostCount * 0.35) -
       Math.min(1.6, this.wallHits * 0.14);
     const flow = round1(clamp(flowRaw, 1.0, 10.0));
 
@@ -543,26 +579,18 @@ export class FigureFreestyleMode implements MiniGameMode {
       (this.ribbonNodesHit >= 3 ? 1 : 0) +
       (this.launchBoostsHit > 0 ? 1 : 0);
     const styleRaw =
-      2.1 +
-      diversityCount * 0.72 +
-      Math.min(1.9, s.maxCombo * 0.095) +
-      Math.min(1.0, s.powerslideCount * 0.26) +
-      (s.wipeoutCount === 0 ? 0.55 : 0) +
+      1.8 +
+      diversityCount * 0.68 +
+      Math.min(2.0, s.maxCombo * 0.07) +
+      Math.min(1.2, s.powerslideCount * 0.22) +
+      Math.min(1.0, s.snapBoostCount * 0.25) +
+      (s.wipeoutCount === 0 ? 0.5 : 0) +
       (this.finaleTriggered ? 0.9 : 0) -
       Math.min(1.6, s.wipeoutCount * 0.4);
     const style = round1(clamp(styleRaw, 1.0, 10.0));
 
     const total = round1(clamp(technical + flow + style, 3.0, 30.0));
-    const grade: JudgeScores['grade'] =
-      total >= 27.5
-        ? 'S+'
-        : total >= 24.5
-          ? 'S'
-          : total >= 20.5
-            ? 'A'
-            : total >= 15.5
-              ? 'B'
-              : 'C';
+    const grade = getFigureGrade(total);
     return { technical, flow, style, total, grade, deductions };
   }
 

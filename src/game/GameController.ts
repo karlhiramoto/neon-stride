@@ -4,7 +4,7 @@ import { DEFAULT_TUNING, decodeVariantParam, mergeTuning, type TuningConfig } fr
 import { FIXED_DT, type GameModeId, type InputFrame, type MobileControlMode, type RunResult } from './core/types';
 import { InputManager } from './input/InputManager';
 import { DownhillBombMode } from './modes/DownhillBombMode';
-import { FigureFreestyleMode } from './modes/FigureFreestyleMode';
+import { FigureFreestyleMode, formatNextRank } from './modes/FigureFreestyleMode';
 import type { MiniGameMode, ModeHudSnapshot } from './modes/MiniGameMode';
 import { SpeedCardioMode } from './modes/SpeedCardioMode';
 import { createBotPolicy, type BotPersonaId, type BotPolicy } from './playtest/BotPolicies';
@@ -1158,19 +1158,8 @@ export class GameController {
     set('res-score', res.score.toLocaleString());
     set('res-combo', `x${res.maxCombo}`);
     if (res.mode === 'figure' && res.judgeScores) {
-      const t = res.judgeScores.total;
-      const next =
-        t >= 27.5
-          ? 'MAX S+'
-          : t >= 24.5
-            ? `S+ +${(27.5 - t).toFixed(1)}`
-            : t >= 20.5
-              ? `S +${(24.5 - t).toFixed(1)}`
-              : t >= 15.5
-                ? `A +${(20.5 - t).toFixed(1)}`
-                : `B +${(15.5 - t).toFixed(1)}`;
       set('res-speed-label', 'NEXT RANK');
-      set('res-speed', next);
+      set('res-speed', formatNextRank(res.judgeScores.total));
     } else {
       set('res-speed-label', 'TOP SPEED');
       set('res-speed', `${Math.round(res.maxSpeed * 3.6)} KM/H`);
