@@ -141,6 +141,8 @@ export class GameController {
   private readonly comboEl: HTMLElement | null;
   private readonly timerEl: HTMLElement | null;
   private readonly bpmValEl: HTMLElement | null;
+  private readonly bpmWrapEl: HTMLElement | null;
+  private readonly bpmUnitEl: HTMLElement | null;
   private readonly beatDotEl: HTMLElement | null;
   private readonly waveEl: HTMLElement | null;
   private readonly shieldsEl: HTMLElement | null;
@@ -206,6 +208,8 @@ export class GameController {
     this.comboEl = document.getElementById('hud-combo');
     this.timerEl = document.getElementById('hud-timer');
     this.bpmValEl = document.getElementById('hud-bpm-val');
+    this.bpmWrapEl = document.getElementById('hud-bpm');
+    this.bpmUnitEl = document.getElementById('hud-bpm-unit');
     this.beatDotEl = document.querySelector('.beat-dot');
     this.waveEl = document.getElementById('hud-wave');
     this.shieldsEl = document.getElementById('hud-shields');
@@ -1069,7 +1073,7 @@ export class GameController {
     const cells: Array<[string, string]> = [
       ['TOTAL RUNS', String(data.careerStats.totalRuns)],
       ['DAILY STREAK', `${data.streaks.currentDailyStreak}d`],
-      ['CARDIO PB', data.personalBests.cardio.bestScore.toLocaleString()],
+      ['CARDIO PB', data.personalBests.cardio.bestScore > 0 ? data.personalBests.cardio.bestScore.toLocaleString() : '—'],
       ['FIGURE PB', data.personalBests.figure.bestTotal > 0 ? `${data.personalBests.figure.bestTotal.toFixed(1)} (${data.personalBests.figure.bestGrade})` : '—'],
       ['DOWNHILL PB', data.personalBests.downhill.bestTimeMs ? `${(data.personalBests.downhill.bestTimeMs / 1000).toFixed(2)}s` : '—'],
       ['SNAP BOOSTS', String(data.careerStats.totalSnapBoosts)],
@@ -1128,7 +1132,7 @@ export class GameController {
       res.mode === 'figure'
         ? 'ROUTINE COMPLETE!'
         : res.mode === 'downhill'
-          ? `FINISH · ${((res.downhillTimeMs ?? 0) / 1000).toFixed(2)}s`
+          ? `${res.completed ? 'FINISH' : 'DNF'} · ${((res.downhillTimeMs ?? 0) / 1000).toFixed(2)}s`
           : res.survived
             ? 'RUN COMPLETE!'
             : 'SHIELDS DEPLETED',
@@ -1166,12 +1170,25 @@ export class GameController {
           ? `${h.timeRemainingSec.toFixed(1)}s`
           : `${Math.ceil(h.timeRemainingSec)}s`;
     }
-    if (this.bpmValEl) this.bpmValEl.textContent = `${h.bpm}`;
+    if (this.bpmValEl) {
+      if (h.mode === 'cardio' && h.cardioBpm !== undefined) {
+        this.bpmValEl.textContent = h.inTargetZone ? `${h.cardioBpm} ♥` : `${h.cardioBpm}`;
+        if (this.bpmUnitEl) this.bpmUnitEl.textContent = 'HR';
+        if (this.bpmWrapEl) this.bpmWrapEl.dataset['zone'] = h.inTargetZone ? 'true' : 'false';
+      } else {
+        this.bpmValEl.textContent = `${h.bpm}`;
+        if (this.bpmUnitEl) this.bpmUnitEl.textContent = 'BPM';
+        if (this.bpmWrapEl) this.bpmWrapEl.dataset['zone'] = 'false';
+      }
+    }
     if (this.beatDotEl) {
       const pulse = Math.max(0, 1 - snap.beatPhase * 4);
       this.beatDotEl.style.transform = `scale(${1 + pulse * 0.65})`;
     }
-    if (this.waveEl) this.waveEl.textContent = h.waveLabel ?? 'CARDIO';
+    if (this.waveEl) {
+      this.waveEl.textContent =
+        h.mode === 'downhill' ? `${h.waveLabel ?? 'SECTOR'} · TIME` : (h.waveLabel ?? 'CARDIO');
+    }
     if (this.shieldsEl) {
       if (h.mode === 'figure') {
         this.shieldsEl.setAttribute('aria-label', 'Judge Mode');

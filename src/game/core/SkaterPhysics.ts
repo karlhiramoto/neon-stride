@@ -7,6 +7,8 @@ import {
   type TrickEvent,
 } from './types';
 
+export const CURB_MARGIN_M = 0.95;
+
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -291,7 +293,7 @@ export function stepSkaterPhysics(
     }
 
     if (state.mode === 'spline') {
-      const bound = Math.max(0, (ctx.trackHalfWidth ?? 5.5) - 0.55);
+      const bound = Math.max(0, (ctx.trackHalfWidth ?? 5.5) - CURB_MARGIN_M);
       const dist = state.speed * dt;
       state.s += dist;
       state.distanceM += dist;
@@ -616,7 +618,7 @@ export function stepSkaterPhysics(
     state.distanceM += dist;
     state.lateral += state.lateralVel * dt;
 
-    const bound = Math.max(0, halfW - 0.55);
+    const bound = Math.max(0, halfW - CURB_MARGIN_M);
     if (Math.abs(state.lateral) > bound) {
       state.lateral = Math.sign(state.lateral) * bound;
       state.lateralVel *= -0.25;

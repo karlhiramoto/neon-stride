@@ -324,3 +324,33 @@ Addressed the top visual defects from Full Audit #2 (`008`): rigid magenta "rail
 ### Follow-ups
 - `Iter 12`: Paired-seed `npm run ab-test` (`25` seeds) fixing Cardio `skilled 50%` inversion, Figure `0.1` gap, Downhill DNF, powerslide `-57%` drop & curb overhang, live `cardioBpm` HUD, Duck hint, `CHECKPOINT`/`TIME` label, `CARDIO PB: —`.
 - `Iter 13–14`: Fix Figure empty sky slab + blurry `desktop-results.png` cyan blob, tone down road grid horizontal lines, selective bloom & horizon fog, sleeker hero skater silhouette, ground downhill bollards.
+
+---
+
+## ADR-012: Paired-Seed A/B Balance Tuning (`KEEP`, +10.0 pts) & HUD Clarity (Iter 12 / Audit 010)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 12` / `Audit 010` (`PR #12`)
+- **Status:** Accepted
+- **Target Dimension(s):** Core Experience (`7.0→7.5–8.0`), Interface/Mobile UX (`7.5`), Curb Containment (`4.0→6.0`)
+
+### Context & Root Cause
+Full Audit #2 flagged Cardio `skilled_arcade 50%` survival inversion (`drone` hotspot), runaway Flow Overdrive (`54–77%`), brutal `-57%` powerslide speed drop (`79→34 km/h`), curb overhang (`lat=4.95`), missing Downhill DNF cap, static `118 BPM` hiding live `cardioBpm`, unplayed `CARDIO PB: 0`, and missing `C Duck` hint.
+
+### Decision & Paired-Seed A/B Proof (`experiments/tune-iter12.json`, 25 paired seeds × 3 modes × 4 personas)
+- **`DECISION: KEEP`** — Composite jumped **`83.5 → 93.5/100` (+10.0 pts, 0 invariant violations)** (`cardio 93.6`, `figure 91.6`, `downhill 95.2`; **`Core Flow: 25/25/25`**).
+- Promoted winning values into `DEFAULT_TUNING` (`version: '1.2.0'`): `powerslideDecel: 5.4`, `snapBoostImpulse: 14.0`, `flowFillMultiplier: 0.45`, `flowDurationSec: 7.5`, `cardio.obstacleDensity: 2.35`, `figure.fallPenaltyTech: 1.15`.
+- Shared `CURB_MARGIN_M = 0.95` across normal riding, wipeout recovery, and both `auditGeometry()` checks; fixed narrow `trackWidth=3.0` pylons to hug the outer rail.
+- Software Critic (`PASS WITH NITS`, 4 P2 + 3 P3 + 4 P4) fixed: `DNF` scorecard/share label + monotonic floor, `HR` vs `BPM` + cached DOM refs, drone near-miss dead zone (`0.85 * SKATER_RADIUS_M`), Downhill `165s` DNF unit test.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` zero leaks (`174.01 kB` / `50.78 kB` gzip).
+- `Audit 010`: `18/18` IHDR PNGs, `0` console/WebGL errors, SwiftShader `p50=83.3ms p95=83.4ms fps=13.0 coldLoad=1759.3ms`, **`overallComposite: 93.4/100`**.
+- **Blind Shuffled A/B Panel (`010` vs `009`) — Unanimous 3–0 WIN:**
+  - Art (`iter12-c1`): **`010` (`Alpha`) WINS (Low)** — `4.6` vs `4.4` (UI `6.5` vs `6.0`)
+  - Graphics (`iter12-c2`): **`010` (`Beta`) WINS (Mod-High ~75%)** — `5.6` vs `5.2` (curb containment `4.0→6.0`!)
+  - Playability (`iter12-c1`): **`010` (`Alpha`) WINS (High 9/10!)** — Flow **`8.0`** vs `4.5`, Balance **`7.5`** vs `5.0`, HUD **`7.5`** vs `5.5`!
+
+### Follow-ups
+- `Iter 13`: Cut Figure trapezoid spotlight cone & blurry `desktop-results.png` cyan blob, add stadium skyline/sun horizon, slope-align skater ground ring (fix downhill C-arc clip), distinct Flow vs Slide ring hue, diegetic mid-air landing alignment ring, forward `ghostState.pose`.
+- `Iter 14`: Replace road horizontal magenta stripes (eliminates "grid-through-track" illusion!), selective neon bloom, horizon fog, sleeker hero skater silhouette & rim accents.

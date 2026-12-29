@@ -1,0 +1,15 @@
+{
+  "version": "1.2.0-ab-candidate",
+  "physics": {
+    "powerslideDecel": 5.4,
+    "snapBoostImpulse": 14.0,
+    "flowFillMultiplier": 0.45,
+    "flowDurationSec": 7.5
+  },
+  "cardio": {
+    "obstacleDensity": 2.35
+  },
+  "figure": {
+    "fallPenaltyTech": 1.15
+  }
+}

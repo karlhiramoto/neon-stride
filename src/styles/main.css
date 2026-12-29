@@ -471,6 +471,9 @@ button:disabled {
   color: var(--neon-cyan);
 }
 
+.hud-bpm[data-zone='true'] {
+  color: var(--neon-lime);
+}
 .beat-dot {
   width: 7px;
   height: 7px;

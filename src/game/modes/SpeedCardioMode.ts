@@ -2,6 +2,7 @@ import { SeededRandom } from '../core/prng';
 import {
   awardComboAndFlow,
   createInitialSkaterState,
+  CURB_MARGIN_M,
   launchFromRamp,
   stepSkaterPhysics,
   triggerWipeout,
@@ -238,26 +239,28 @@ export class SpeedCardioMode implements MiniGameMode {
           s,
           baseLateral: 0,
           lateral: Math.sin(movePhase) * amp,
-          halfWidth: 0.85,
-          heightBottom: 0.55,
-          heightTop: 1.65,
+          halfWidth: 0.62,
+          heightBottom: 0.58,
+          heightTop: 1.62,
           moveAmp: amp,
-          moveFreq: rng.range(1.1, 1.85),
+          moveFreq: rng.range(0.72, 1.25),
           movePhase,
           passed: false,
           hit: false,
           nearMissed: false,
         });
-      } else if (halfW < 3.4) {
-        // On ultra-narrow tracks, place at most one outer pylon so a wide gap remains
+      } else if (halfW < 4.0) {
+        // On narrow tracks, place one outer pylon hugging the rail so a wide corridor remains
         const side = rng.chance(0.5) ? -1 : 1;
+        const pw = Math.min(0.32, halfW * 0.16);
+        const lat = side * Math.max(0.5, halfW - pw - 0.08);
         this.obstacles.push({
           id: nextId++,
           kind: 'pylon',
           s,
-          baseLateral: side * Math.max(0.5, halfW - 0.55),
-          lateral: side * Math.max(0.5, halfW - 0.55),
-          halfWidth: Math.min(0.45, halfW * 0.2),
+          baseLateral: lat,
+          lateral: lat,
+          halfWidth: pw,
           heightBottom: 0,
           heightTop: 2.0,
           moveAmp: 0,
@@ -470,7 +473,8 @@ export class SpeedCardioMode implements MiniGameMode {
           continue;
         }
 
-        const latOverlap = latDist < obs.halfWidth + SKATER_RADIUS_M;
+        const effectiveRadius = obs.kind === 'drone' ? SKATER_RADIUS_M * 0.85 : SKATER_RADIUS_M;
+        const latOverlap = latDist < obs.halfWidth + effectiveRadius;
         const vertOverlap = skaterY < obs.heightTop && skaterTop > obs.heightBottom;
 
         if (latOverlap && vertOverlap && this.skater.invulnTimer <= 0) {
@@ -505,7 +509,7 @@ export class SpeedCardioMode implements MiniGameMode {
           !obs.hit &&
           this.skater.invulnTimer <= 0 &&
           (obs.kind === 'pylon' || obs.kind === 'drone') &&
-          latDist >= obs.halfWidth + SKATER_RADIUS_M &&
+          latDist >= obs.halfWidth + effectiveRadius &&
           latDist <= obs.halfWidth + this.tuning.physics.nearMissRadius
         ) {
           obs.nearMissed = true;
@@ -764,7 +768,7 @@ export class SpeedCardioMode implements MiniGameMode {
   auditGeometry(): GeometryAuditIssue[] {
     const issues: GeometryAuditIssue[] = [];
     const halfW = this.tuning.cardio.trackWidth * 0.5;
-    const playableBound = Math.max(0, halfW - 0.55);
+    const playableBound = Math.max(0, halfW - CURB_MARGIN_M);
     const sorted = [...this.obstacles].sort((a, b) => a.s - b.s);
     const maxJumpApex =
       (this.tuning.physics.jumpVelocity * this.tuning.physics.jumpVelocity) /
