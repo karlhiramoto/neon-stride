@@ -18,7 +18,7 @@
 
 ## Ship Gates Checklist (Must Hold in 2 Consecutive Full Audits & Merges >= 20)
 
-- [ ] Total PR-gated ship merges `>= 20` (currently `10 / 20` with PR #10)
+- [ ] Total PR-gated ship merges `>= 20` (currently `11 / 20` with PR #11)
 - [ ] Every dimension `>= 7`, and hero dimensions (`Core Experience`, `Lighting / Polish`, `Audio / Feedback`, `First Five Minutes`) `>= 8`
 - [x] Cold-start run completes all 3 modes on Portrait, Landscape, and Desktop without debug tools or blockers
 - [x] Progression (`localStorage` garage, 4 skates, 8 achievements, Daily streaks), Pause/Settings, Export/Import/Reset, and `#ghost=` 3D replay work end-to-end
@@ -27,24 +27,24 @@
 
 ---
 
-## Scorecard Matrix (`Full Audit #2` — `Audit 008` vs `FA#1 003`, Unanimous Win!)
+## Scorecard Matrix (`Audit 009` — Unanimous 3–0 High-Confidence Blind A/B Win over `008`!)
 
-| Dimension | Ship Gate | FA#1 (`003`) | FA#2 (`008`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
+| Dimension | Ship Gate | Prev (`008`) | Latest (`009`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
 | --- | ---: | ---: | ---: | --- | ---: | --- | --- |
-| Core Experience (Fun & Feel) | `>= 8` | 4.5 | **7.0** | Estimate + Verified | 0 | `artifacts/ship-audits/008/` | Fix Cardio `skilled 50%`, Figure `0.1` gap, powerslide `-57%` drop (Iter 12) |
-| Visuals / Art Direction | `>= 7` | 4.0 | **6.0** | Verified | 0 | `artifacts/ship-audits/008/` | Dark-on-dark skater, plank skids, flat ramps, Figure sky slab (Iter 11/13/14) |
-| Lighting / Polish / VFX | `>= 8` | 4.5 | **4.8** | Verified | 0 | `artifacts/ship-audits/008/` | `0.00%` white clip; add rim light, bloom halos, AO/shadows, tapered ribbons (Iter 11/14) |
-| Audio / Feedback | `>= 8` | 3.5 | **3.5** | Verified DSP / Est | 0 | `artifacts/ship-audits/008/audio/` | `setSkateStyle()` wired! Mastering queued Iter 15 (`-15 LUFS`, `+0.35..+0.80` corr, dead hat fix) |
-| Interface / Mobile UX & A11y | `>= 7` | 4.5 | **7.0** | Verified | 0 | `artifacts/ship-audits/008/` | **7/10 UI!** Move `Pause Motion` inside Pause modal; add Duck hint & `CHECKPOINT` label (Iter 11/12) |
-| Modes, Progression & Viral | `>= 7` | 2.5 | **7.0–7.5** | Verified | 0 | `artifacts/ship-audits/008/` | **3 modes, 3 controls, Garage, Career, 8 Ach, Daily, `#ghost=`, ShareCard LIVE!** |
-| Technical / Performance & QA | `>= 7` | 7.5 | **9.0** | Verified | 0 | `artifacts/ship-audits/008/` | `PASS WITH NITS`, `42/42` tests, `coldLoad=1709ms` (`2.08×` faster!), soak `-9.37 MB/min`, `dist/` clean |
-| First Five Minutes | `>= 8` | 4.0 | **7.5** | Estimate | 0 | `artifacts/ship-audits/008/` | Instant 3-mode + `S`-rank `+409 NC` reward loop; add gesture onboarding cues (Iter 16) |
+| Core Experience (Fun & Feel) | `>= 8` | 7.0 | **7.0** | Estimate + Verified | 0 | `artifacts/ship-audits/009/` | Fix Cardio `skilled 50%`, Figure `0.1` gap, powerslide `-57%` drop (Iter 12) |
+| Visuals / Art Direction | `>= 7` | 6.0 | **6.0** | Verified | 0 | `artifacts/ship-audits/009/` | Upgraded bollards, gate plinths, twilight lift; Figure sky & hero skater next (Iter 13/14) |
+| Lighting / Polish / VFX | `>= 8` | 4.8 | **6.0** | Verified | 0 | `artifacts/ship-audits/009/` | **+1.2 JUMP!** Soft plasma streaks, lifted blacks, AO discs; fix road grid contrast & bloom (Iter 14) |
+| Audio / Feedback | `>= 8` | 3.5 | **3.5** | Verified DSP / Est | 0 | `artifacts/ship-audits/009/audio/` | `setSkateStyle()` wired! Mastering queued Iter 15 (`-15 LUFS`, `+0.35..+0.80` corr, dead hat fix) |
+| Interface / Mobile UX & A11y | `>= 7` | 7.0 | **7.0–7.5** | Verified | 0 | `artifacts/ship-audits/009/` | **1-row Portrait Hub (`7.5`)!** Add Duck hint, live `cardioBpm`, `CHECKPOINT` label (Iter 12) |
+| Modes, Progression & Viral | `>= 7` | 7.0–7.5 | **7.0–7.5** | Verified | 0 | `artifacts/ship-audits/009/` | 3 modes, 3 controls, Garage, Career, 8 Ach, Daily, `#ghost=`, ShareCard LIVE! |
+| Technical / Performance & QA | `>= 7` | 9.0 | **9.0** | Verified | 0 | `artifacts/ship-audits/009/` | **Record SwiftShader perf:** `p50=66.7ms`, `p95=83.3ms`, `fps=13.7`, `coldLoad=1678.8ms`! |
+| First Five Minutes | `>= 8` | 7.5 | **7.5** | Estimate | 0 | `artifacts/ship-audits/009/` | Single-row Portrait Hub + fast boot; interactive gesture cues in Iter 16 |
 
 ---
 
 ## Audit History & Merge Counter
 
-- **Total Ship Merges Completed:** 10 *(with PR #10 — Full Audit #2!)*
+- **Total Ship Merges Completed:** 11 *(with PR #11)*
 - **Consecutive Full Audits Passing All Gates:** 0 / 2
 - **Audit Log:**
   - **Iter 01 (`PR #1`):** Repo bootstrap, `docs/ship/`, pure 60 Hz core, `17/17` tests, Software Critic P1–P4 fixed.
@@ -57,3 +57,4 @@
   - **Iter 08 (`PR #8`, `Audit 006`):** `TiltController` (`0°/90°/-90°/180°`, iOS 13+ permission + `enableToken` race guard, 1-tap neutral calibration, low-pass smoothing), safe-area `>=48–52px` **Arcade Thumb Pads** + contextual Figure spin pads, Pause `Mobile Controls` selector, Software Critic P2–P4 fixed (`32/32` tests). **Unanimous 3–0 blind A/B win over `005`:** Art `4.9` vs `4.8` (Med-High), Graphics `5.4` vs `5.2` (Low-Mod 60%, `0` `#FFFFFF` clip across powerslide), Playability `006` WIN (Med-High).
   - **Iter 09 (`PR #9`, `Audit 007`):** `ProgressionStore` (`neon_stride_save_v1`, strict UTC date/bounds/import sanitization, full `experimental` isolation), live 3D rotating **Skate Garage `<dialog>`** (4 models, 4 LED palettes, 4 trails, symmetrical `2×2` cards with swatches & specs, full 3/4 camera showcase), **Career & Achievements `<dialog>`** (8 milestones, collapsed `Save Data & Backup` drawer keeping `PAUSED` clean), `audio.setSkateStyle()` wired, `37/37` tests. Software Critic Loop 1 (`FAIL`, `15` findings) fixed; R1 split verdict reworked. **Unanimous 3–0 blind R2 A/B win over `006`:** Art `6` vs `5` (Low), Graphics `5.0` vs `5.0` (`6.0` vs `5.5` framing/perf, killed `516.8ms` hitch, Low), Playability `6.5` vs `5.5` (High).
   - **Iter 10 (`PR #10`, `Full Audit #2` / `Audit 008`):** `DailyChallenge`, `GhostCodec` (10 Hz `deflate-raw` + raw fallback `#ghost=v1...`, decompression bomb guard, `wrapAngle` modulo, spline tangent yaw, non-sticky `rivalGhost`, async tokens), `ShareCard` (Web Share API + `AbortError` safe + Clipboard fallback), Iter 09 polish nits swept (`desktop-career.png`, `desktop-garage.png`, `desktop-results.png`, `landscape-cardio-rotated.png`). `42/42` tests, clean Release `dist/` zero leaks, `25s` smoke soak PASS (`-9.37 MB/min`). **5-Critic Panel vs FA#1 (`003`):** Art **`6.0` vs `4.0`** (High), Graphics **`4.8` vs `4.5`** (`coldLoad 1709ms` 2.08× faster, Low), Playability **`7.0` vs `3.5`** (High), Audio **`3.5` Tie** (`setSkateStyle()` wired, mastering Iter 15), Software/QA **`9.0/10 PASS WITH NITS`**. `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md` saved.
+  - **Iter 11 (`PR #11`, `Audit 009`):** Soft-alpha longitudinal plasma skid streaks (per-mark tangent/slope + `hDist < 8.0` guard, cross-mode scale reset), thinner additive sparks + high-speed wind streaks, shared radial contact-AO discs, procedural cyan/gold ramp chevron texture, gate plinths, lifted twilight lighting (`0x1c0f45` mountains), `-30m` road lead-in, **2 `InstancedMesh` roadside bollard draw calls** (collapsed from 268–424!), `Pause Motion` moved into Pause modal (`aria-describedby`). `42/42` tests, clean Release `dist/` zero leaks, **record SwiftShader perf (`p50=66.7ms p95=83.3ms fps=13.7 coldLoad=1678.8ms`)**. **Unanimous 3–0 High-Confidence blind A/B win over `008`:** Art `6.0` vs `5.5` (High), Graphics **`6.0` vs `5.0`** (High 85%), Playability `7.0` vs `5.5` (High).
