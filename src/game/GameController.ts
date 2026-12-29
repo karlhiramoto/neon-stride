@@ -1275,6 +1275,7 @@ export class GameController {
               visible: true,
               pos: this.ghostScratchPos.set(gf.x, gf.y, gf.z),
               yaw: gf.yaw,
+              pose: gf.pose,
             }
           : undefined,
     });
