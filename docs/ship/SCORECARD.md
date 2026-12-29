@@ -18,7 +18,7 @@
 
 ## Ship Gates Checklist (Must Hold in 2 Consecutive Full Audits & Merges >= 20)
 
-- [ ] Total PR-gated ship merges `>= 20` (currently `7 / 20` with PR #7)
+- [ ] Total PR-gated ship merges `>= 20` (currently `8 / 20` with PR #8)
 - [ ] Every dimension `>= 7`, and hero dimensions (`Core Experience`, `Lighting / Polish`, `Audio / Feedback`, `First Five Minutes`) `>= 8`
 - [ ] Cold-start run completes all 3 modes on Portrait, Landscape, and Desktop without debug tools or blockers
 - [ ] Progression (`localStorage` garage, 4 skates, 8 achievements, Daily streaks), Pause/Settings, Export/Import/Reset, and `#ghost=` 3D replay work end-to-end
@@ -27,24 +27,24 @@
 
 ---
 
-## Scorecard Matrix (`Audit 005` — Unanimous 3–0 Blind A/B Win over `004`)
+## Scorecard Matrix (`Audit 006` — Unanimous 3–0 Blind A/B Win over `005`)
 
-| Dimension | Ship Gate | Prev (`004`) | Latest (`005`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
+| Dimension | Ship Gate | Prev (`005`) | Latest (`006`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
 | --- | ---: | ---: | ---: | --- | ---: | --- | --- |
-| Core Experience (Fun & Feel) | `>= 8` | 6.0 | **6.0** | Estimate + Verified | 0 | `artifacts/ship-audits/005/` | All 3 modes playable! Fix Cardio `skilled 50%`, Figure `0.1` gap, Downhill DNF & Snap Boost net speed (Iter 12) |
-| Visuals / Art Direction | `>= 7` | 3.75 | **4.5** | Verified | 0 | `artifacts/ship-audits/005/` | Bare monoliths CUT (+0.75!); upgrade Downhill ramp chevrons, Figure backdrop, skater silhouette (Iter 11/13) |
-| Lighting / Polish / VFX | `>= 8` | 5.78 | **6.04** | Verified | 0 | `artifacts/ship-audits/005/` | Cracked **6.0**! `0` `#FFFFFF` clip on all common stills; cut magenta plank skids → tapered ribbons (Iter 11) |
-| Audio / Feedback | `>= 8` | 4.0 | **4.0** | Verified DSP / Est | 0 | `artifacts/ship-audits/005/audio/` | Full mastering queued for Iter 15 (`-15 LUFS`, `+0.35..+0.80` corr, noise drums, tritone fix) |
-| Interface / Mobile UX & A11y | `>= 7` | 6.5 | **7.0** | Verified | 0 | `artifacts/ship-audits/005/` | Clean 3-card Desktop Hub + 3-dot mobile carousel; add Tilt/Pads (Iter 08) & live `cardioBpm` (Iter 12) |
-| Modes, Progression & Viral | `>= 7` | 6.0 | **6.5** | Verified | 0 | `artifacts/ship-audits/005/` | **3/3 modes LIVE!** Add Garage/Progression (Iter 09) & Daily/Ghost/Share (Iter 10) |
-| Technical / Performance & QA | `>= 7` | 6.8 | **7.4** | Verified | 0 | `artifacts/ship-audits/005/` | `14/14` IHDR, `0` errors, `27/27` tests, `coldLoad=1742.6ms`, `120` playtest runs `0` violations |
-| First Five Minutes | `>= 8` | 6.5 | **6.5** | Estimate | 0 | `artifacts/ship-audits/005/` | Single-row keycaps (`Space Jump`), unobstructed skater ring; interactive gesture cues (Iter 16) |
+| Core Experience (Fun & Feel) | `>= 8` | 6.0 | **6.0** | Estimate + Verified | 0 | `artifacts/ship-audits/006/` | Fix Cardio `skilled 50%`, Figure `0.1` gap, Downhill DNF & Snap Boost net speed (Iter 12) |
+| Visuals / Art Direction | `>= 7` | 4.5 | **4.9** | Verified | 0 | `artifacts/ship-audits/006/` | Upgrade ramp chevrons, Figure backdrop, skater silhouette & contact shadows (Iter 11/13) |
+| Lighting / Polish / VFX | `>= 8` | 6.04 | **5.4–6.0** | Verified | 0 | `artifacts/ship-audits/006/` | `0` `#FFFFFF` clip across all powerslide frames; cut plank skids → tapered ribbons + bloom (Iter 11/14) |
+| Audio / Feedback | `>= 8` | 4.0 | **4.0** | Verified DSP / Est | 0 | `artifacts/ship-audits/006/audio/` | Full mastering queued for Iter 15 (`-15 LUFS`, `+0.35..+0.80` corr, noise drums, tritone fix) |
+| Interface / Mobile UX & A11y | `>= 7` | 7.0 | **7.0** | Verified | 0 | `artifacts/ship-audits/006/` | **3 control modes live** (`Gestures / Tilt / Pads` + Figure spin pads); live `cardioBpm` (Iter 12) |
+| Modes, Progression & Viral | `>= 7` | 6.5 | **6.5** | Verified | 0 | `artifacts/ship-audits/006/` | **3/3 modes + 3 controls LIVE!** Add Garage/Progression (Iter 09) & Daily/Ghost/Share (Iter 10) |
+| Technical / Performance & QA | `>= 7` | 7.4 | **7.5** | Verified | 0 | `artifacts/ship-audits/006/` | `15/15` IHDR, `0` errors, `32/32` tests, `p50=66.7ms`, `coldLoad=1783.2ms`, `debugHooksExposed: false` |
+| First Five Minutes | `>= 8` | 6.5 | **6.5** | Estimate | 0 | `artifacts/ship-audits/006/` | Clean Pause `Mobile Controls` selector; add interactive gesture cues (Iter 16) |
 
 ---
 
 ## Audit History & Merge Counter
 
-- **Total Ship Merges Completed:** 7 *(with PR #7)*
+- **Total Ship Merges Completed:** 8 *(with PR #8)*
 - **Consecutive Full Audits Passing All Gates:** 0 / 2
 - **Audit Log:**
   - **Iter 01 (`PR #1`):** Repo bootstrap, `docs/ship/`, pure 60 Hz core, `17/17` tests, Software Critic P1–P4 fixed.
@@ -54,3 +54,4 @@
   - **Iter 05 (`PR #5`, `Full Audit #1` / `Audit 003`):** Clean single-card hub (removed dev-copy placeholders), `"Pause Motion"` label, mobile-width touch hints, balanced bloom halo, grounded `eqTowers` bottom pivots, hardened `scripts/soak-release.ts` (clean `dist/` `25s` smoke soak PASS, `debugHooksExposed: false`, `0` errors). **5-Critic Panel vs `001`:** Art `5.25` vs `3.00` (WIN), Graphics `6.30` vs `3.60` (WIN, `0.00%` white clip 7/8 frames), Playability `6.40` vs `4.40` (WIN visual/UX, flagged drone inversion & hidden `cardioBpm`), Audio `4.00` (flagged `-26 LUFS` & Haas phase cancel), Software/QA `PASS WITH NITS` (all P2–P4 fixed). `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md` saved.
   - **Iter 06 (`PR #6`, `Audit 004`):** `FigureFreestyleMode` (75s `48m×34m` cyber rink, Floor Flow Ribbons, Launch Arcs, Spotlight Spin Rings, Finale Stop, 3-Judge `1.0–10.0` scorecard + animated flip reveal), 2-mode `ModeCarousel`, Software Critic P1–P4 fixed, R1 split-verdict rework fixed bot spin-release timing (Figure `63.3→81.3/100`, Cardio `pro 959k` / `1.1` wipeouts). **Unanimous 3–0 blind R2 A/B win over `003`:** Art `4.5` vs `3.9` (High), Graphics `5.36` vs `5.30` (Low, `2×` faster `coldLoad=1779.8ms`), Playability `004` WIN (High). *(Note: `001` baseline folder was accidentally overwritten during initial capture before `capture-evidence.ts --audit` was made mandatory; `002`/`003`/`004` intact.)*
   - **Iter 07 (`PR #7`, `Audit 005`):** `DownhillBombMode` (2,600m `-12.5°` canyon descent, slalom `-0.4s`, shortcut ramps `1.32×`, 90m `SLIDE RIGHT »»` turn cues, 3 monotonic sector splits), **full 3-mode Hub**, caught & fixed downhill horizon-burying bug (`groundMesh` + `mountainGroup` synced at `-58`, `sunMesh.y=28`), **cut bare `eqTowers` monoliths**, fixed `airSpinStop` on spline modes (`Downhill` wipeouts `6.7→0.0–0.2`, composite `83.5/100`), Software Critic P1–P4 fixed. **Unanimous 3–0 blind R2 A/B win over `004`:** Art `4.5` vs `3.75` (High), Graphics **`6.04` vs `5.78`** (Mod 68%, `0` `#FFFFFF` clip common stills), Playability `005` WIN (High).
+  - **Iter 08 (`PR #8`, `Audit 006`):** `TiltController` (`0°/90°/-90°/180°`, iOS 13+ permission + `enableToken` race guard, 1-tap neutral calibration, low-pass smoothing), safe-area `>=48–52px` **Arcade Thumb Pads** + contextual Figure spin pads, Pause `Mobile Controls` selector, Software Critic P2–P4 fixed (`32/32` tests). **Unanimous 3–0 blind A/B win over `005`:** Art `4.9` vs `4.8` (Med-High), Graphics `5.4` vs `5.2` (Low-Mod 60%, `0` `#FFFFFF` clip across powerslide), Playability `006` WIN (Med-High).

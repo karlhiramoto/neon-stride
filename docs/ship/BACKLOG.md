@@ -8,8 +8,7 @@
 
 - [x] **Iter 06 (`PR #6`, `Audit 004`):** `FigureFreestyleMode` (75s cyber rink, ribbons, jump-spin arcs, spotlights, finale stop, 3-judge flip reveal), 2-mode `ModeCarousel`, R1 split-verdict rework, **3–0 blind R2 A/B win over `003`**.
 - [x] **Iter 07 (`PR #7`, `Audit 005`):** `DownhillBombMode` (2,600m `-12.5°` canyon descent, slalom `-0.4s`, shortcut ramps, 90m turn warnings, 3 monotonic splits), full 3-mode Hub, bare monoliths cut, grounded canyon mountains, **3–0 blind R2 A/B win over `004`** (Graphics cracked `6.04`!).
-- [ ] **Iter 08: Tilt-to-Carve Gyro & Arcade Thumb Pads** *(Target: Interface/Mobile UX, First Five Minutes)*
-  - `src/game/input/TiltController.ts` (`0°/90°/-90°/180°` orientation angle compensation, iOS 13+ permission prompt + fallback, 1-tap neutral calibration, low-pass filter, deadzone) + `>=48×48px` Arcade Thumb Pads + mid-run Portrait↔Landscape rotation tests & evidence.
+- [x] **Iter 08 (`PR #8`, `Audit 006`):** `TiltController` (`0°/90°/-90°/180°`, iOS permission + race guard, 1-tap calibration), `>=48–52px` Arcade Thumb Pads + Figure spin pads, Pause control selector, `32/32` tests, **3–0 blind A/B win over `005`**.
 - [ ] **Iter 09: `localStorage` Progression, 3D Skate Garage & Achievements** *(Target: Modes/Progression, Audio, Art)*
   - `src/game/social/ProgressionStore.ts` (`neon_stride_save_v1`, atomic unlock/equip, PBs, 30-day UTC Daily history/streaks, 8 Achievements, Export/Import/Confirmed Reset `<dialog>`), live 3D rotating Skate Garage `<dialog>` (4 skate models, LED palettes, trails), Career `<dialog>`, **wire `audio.setSkateStyle()`**, `tests/progression.test.ts`.
 - [ ] **Iter 10: UTC Daily Challenge, `#ghost=` 3D Replay & Full Audit #2** *(Target: Modes/Viral, All Dimensions)*

@@ -55,6 +55,21 @@
       </footer>
     </div>
 
+    <!-- Optional Arcade Thumb Pads (visible only in 'pads' mode during active play) -->
+    <div id="arcade-pads" class="arcade-pads" aria-label="Touch arcade controls" hidden>
+      <div class="pad-cluster pad-left">
+        <button type="button" class="pad-btn" data-pad="left" aria-label="Carve Left">◀</button>
+        <button type="button" class="pad-btn" data-pad="right" aria-label="Carve Right">▶</button>
+      </div>
+      <div class="pad-cluster pad-right">
+        <button type="button" class="pad-btn pad-btn-spin" data-pad="spin-l" aria-label="Spin Left" hidden>↺</button>
+        <button type="button" class="pad-btn pad-btn-spin" data-pad="spin-r" aria-label="Spin Right" hidden>↻</button>
+        <button type="button" class="pad-btn pad-btn-slide" data-pad="slide" aria-label="Powerslide or Duck">SLIDE</button>
+        <button type="button" class="pad-btn pad-btn-push" data-pad="push" aria-label="Beat Push">PUSH</button>
+        <button type="button" class="pad-btn pad-btn-jump" data-pad="jump" aria-label="Jump">JUMP</button>
+      </div>
+    </div>
+
     <!-- Mobile-First Arcade Hub with Accessible Scroll-Snap Carousel -->
     <main id="hub-overlay" class="hub-overlay">
       <div class="hub-header">
@@ -148,6 +163,21 @@
       <div class="dialog-setting-row">
         <label for="opt-volume">Audio Volume</label>
         <input id="opt-volume" type="range" min="0" max="100" value="72" />
+      </div>
+      <div class="dialog-setting-row">
+        <label for="opt-control-mode">Mobile Controls</label>
+        <select id="opt-control-mode">
+          <option value="gesture">Gesture Flow</option>
+          <option value="tilt">Tilt-to-Carve</option>
+          <option value="pads">Arcade Thumb Pads</option>
+        </select>
+      </div>
+      <div id="tilt-settings-row" class="dialog-setting-row" hidden>
+        <label for="opt-tilt-sens">Tilt Sensitivity</label>
+        <div class="tilt-controls-inline">
+          <input id="opt-tilt-sens" type="range" min="60" max="180" value="100" />
+          <button id="btn-tilt-calibrate" type="button" class="btn-ghost btn-compact">Calibrate</button>
+        </div>
       </div>
       <div class="dialog-actions">
         <button id="btn-resume" type="button" class="btn-primary" autofocus>Resume</button>

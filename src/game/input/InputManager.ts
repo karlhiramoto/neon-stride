@@ -1,4 +1,5 @@
 import type { InputFrame, MobileControlMode } from '../core/types';
+import { TiltController, type TiltEnableResult } from './TiltController';
 
 interface PointerTrack {
   id: number;
@@ -30,7 +31,11 @@ export class InputManager {
   private readonly keys = new Set<string>();
   private primaryPointer: PointerTrack | null = null;
   private controlMode: MobileControlMode = 'gesture';
+  private readonly tilt = new TiltController();
   private surface: HTMLElement | null = null;
+  private padsContainer: HTMLElement | null = null;
+  private readonly activePadPointers = new Map<number, { pad: string; el: HTMLElement }>();
+  private readonly padHeld = new Set<string>();
   private callbacks: InputCallbacks;
   private pendingJump = false;
   private pendingPush = false;
@@ -46,7 +51,31 @@ export class InputManager {
 
   setControlMode(mode: MobileControlMode): void {
     this.controlMode = mode;
+    if (mode !== 'tilt') {
+      this.tilt.disable();
+    }
     this.clearHeld();
+  }
+
+  async enableTilt(): Promise<TiltEnableResult> {
+    const res = await this.tilt.enable();
+    if (res.ok) {
+      this.controlMode = 'tilt';
+      this.clearHeld();
+    }
+    return res;
+  }
+
+  calibrateTiltNeutral(): number {
+    return this.tilt.calibrateNeutral();
+  }
+
+  setTiltSensitivity(sens: number): void {
+    this.tilt.setSensitivity(sens);
+  }
+
+  getTiltController(): TiltController {
+    return this.tilt;
   }
 
   getControlMode(): MobileControlMode {
@@ -82,7 +111,72 @@ export class InputManager {
     surface.addEventListener('lostpointercapture', this.handleLostCapture);
   }
 
+  attachPads(container: HTMLElement): void {
+    this.detachPads();
+    this.padsContainer = container;
+    container.addEventListener('pointerdown', this.handlePadDown);
+    container.addEventListener('pointerup', this.handlePadUp);
+    container.addEventListener('pointercancel', this.handlePadUp);
+    container.addEventListener('lostpointercapture', this.handlePadUp);
+  }
+
+  private detachPads(): void {
+    if (!this.padsContainer) return;
+    this.padsContainer.removeEventListener('pointerdown', this.handlePadDown);
+    this.padsContainer.removeEventListener('pointerup', this.handlePadUp);
+    this.padsContainer.removeEventListener('pointercancel', this.handlePadUp);
+    this.padsContainer.removeEventListener('lostpointercapture', this.handlePadUp);
+    this.padsContainer.querySelectorAll<HTMLElement>('[data-pressed]').forEach((el) => {
+      delete el.dataset['pressed'];
+    });
+    this.padsContainer = null;
+    this.activePadPointers.clear();
+    this.padHeld.clear();
+  }
+
+  private readonly handlePadDown = (e: PointerEvent): void => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-pad]');
+    const pad = target?.dataset['pad'];
+    if (!pad || !target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.callbacks.onFirstGesture?.();
+    // Clean any stale entry if same pointerId re-enters
+    if (this.activePadPointers.has(e.pointerId)) {
+      this.handlePadUp(e);
+    }
+    try {
+      target.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore synthetic events
+    }
+    this.activePadPointers.set(e.pointerId, { pad, el: target });
+    this.padHeld.add(pad);
+    target.dataset['pressed'] = 'true';
+    if (pad === 'jump') {
+      this.pendingJump = true;
+      this.vibrate(14);
+    } else if (pad === 'push') {
+      this.pendingPush = true;
+      this.vibrate(8);
+    }
+  };
+
+  private readonly handlePadUp = (e: PointerEvent): void => {
+    const entry = this.activePadPointers.get(e.pointerId);
+    if (!entry) return;
+    this.activePadPointers.delete(e.pointerId);
+    const stillHeld = [...this.activePadPointers.values()].some((v) => v.pad === entry.pad);
+    if (!stillHeld) {
+      this.padHeld.delete(entry.pad);
+      delete entry.el.dataset['pressed'];
+    }
+  };
+
   detach(): void {
+    this.detachPads();
+    this.tilt.disable();
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleReset);
@@ -106,8 +200,21 @@ export class InputManager {
         // Ignore if capture already released
       }
     }
+    for (const [id, entry] of this.activePadPointers) {
+      try {
+        entry.el.releasePointerCapture?.(id);
+      } catch {
+        // Ignore if capture already released
+      }
+      delete entry.el.dataset['pressed'];
+    }
     this.keys.clear();
     this.primaryPointer = null;
+    this.activePadPointers.clear();
+    this.padHeld.clear();
+    this.padsContainer?.querySelectorAll<HTMLElement>('[data-pressed]').forEach((el) => {
+      delete el.dataset['pressed'];
+    });
     this.gestureSteer = 0;
     this.gestureDownHeld = false;
     this.gestureSpinDir = 0;
@@ -117,21 +224,25 @@ export class InputManager {
   }
 
   sample(): InputFrame {
-    const kLeft = this.keys.has('ArrowLeft') || this.keys.has('KeyA');
-    const kRight = this.keys.has('ArrowRight') || this.keys.has('KeyD');
+    const kLeft = this.keys.has('ArrowLeft') || this.keys.has('KeyA') || this.padHeld.has('left');
+    const kRight = this.keys.has('ArrowRight') || this.keys.has('KeyD') || this.padHeld.has('right');
     const kSlide =
       this.keys.has('ShiftLeft') ||
       this.keys.has('ShiftRight') ||
       this.keys.has('ArrowDown') ||
-      this.keys.has('KeyS');
+      this.keys.has('KeyS') ||
+      this.padHeld.has('slide');
     const kDuck = this.keys.has('KeyC');
-    const kSpinL = this.keys.has('KeyQ');
-    const kSpinR = this.keys.has('KeyE');
+    const kSpinL = this.keys.has('KeyQ') || this.padHeld.has('spin-l');
+    const kSpinR = this.keys.has('KeyE') || this.padHeld.has('spin-r');
     const kJumpHeld =
-      this.keys.has('Space') || this.keys.has('ArrowUp') || this.keys.has('KeyW');
+      this.keys.has('Space') || this.keys.has('ArrowUp') || this.keys.has('KeyW') || this.padHeld.has('jump');
 
     let steer = (kRight ? 1 : 0) - (kLeft ? 1 : 0);
-    if (Math.abs(this.gestureSteer) > Math.abs(steer)) {
+    if (this.controlMode === 'tilt') {
+      const tSteer = this.tilt.getSteer();
+      if (Math.abs(tSteer) > Math.abs(steer)) steer = tSteer;
+    } else if (Math.abs(this.gestureSteer) > Math.abs(steer)) {
       steer = this.gestureSteer;
     }
 
@@ -222,7 +333,7 @@ export class InputManager {
 
   private readonly handlePointerDown = (e: PointerEvent): void => {
     this.callbacks.onFirstGesture?.();
-    if (this.controlMode !== 'gesture' && this.controlMode !== 'pads') return;
+    if (this.controlMode !== 'gesture' && this.controlMode !== 'tilt') return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     // Ignore secondary touches while a primary thumb is active
     if (this.primaryPointer !== null) return;
@@ -263,10 +374,12 @@ export class InputManager {
     const dy = tr.currentY - tr.startY;
     const vertDominant = Math.abs(dy) > Math.abs(dx) * 1.15 || Math.abs(velY) > 0.55;
 
-    // Smooth responsive drag curve for analog carving
+    // In Tilt mode, horizontal drag does not fight gyro steering, but still drives air/rink spin flicks
     if (!vertDominant || tr.swipedDown) {
       const norm = Math.max(-1, Math.min(1, dx / 72));
-      this.gestureSteer = Math.sign(norm) * Math.pow(Math.abs(norm), 0.85);
+      if (this.controlMode === 'gesture') {
+        this.gestureSteer = Math.sign(norm) * Math.pow(Math.abs(norm), 0.85);
+      }
       this.gestureSpinDir = Math.abs(dx) > 36 ? (dx > 0 ? 1 : -1) : 0;
     }
 
