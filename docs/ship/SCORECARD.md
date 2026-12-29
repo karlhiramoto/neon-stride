@@ -44,7 +44,8 @@
 
 ## Audit History & Merge Counter
 
-- **Total Ship Merges Completed:** 1
+- **Total Ship Merges Completed:** 2
 - **Consecutive Full Audits Passing All Gates:** 0 / 2
 - **Audit Log:**
-  - **Iter 01 (`PR #1`):** Repo bootstrap, `docs/ship/` memory files, pure 60 Hz deterministic core (`TuningConfig`, `prng`, `types`, `TrackSpline`, `SkaterPhysics`), ESLint pure-core import guard, and 17/17 passing Vitest tests. Pre-commit Software Critic caught 1 P1 (inverted road banking), 7 P2 (variant sanitization, spin-reversal exploit, mid-air wipeout gravity, min bounds, powerslide/duck priority, test gaps), 5 P3, and 3 P4 findings — all fixed and verified (plus sideways landing threshold tightened to `>= 55°`).
+  - **Iter 01 (`PR #1`):** Repo bootstrap, `docs/ship/` memory files, pure 60 Hz deterministic core (`TuningConfig`, `prng`, `types`, `TrackSpline`, `SkaterPhysics`), ESLint pure-core import guard, and 17/17 passing Vitest tests. Pre-commit Software Critic caught 1 P1 (inverted road banking), 7 P2, 5 P3, and 3 P4 findings — all fixed and verified.
+  - **Iter 02 (`PR #2`):** Implemented `SpeedCardioMode` (90s 3-wave `118/132/146 BPM`, fairness-validated obstacles, post-ramp 38m exclusion, analytic pylon corridor audit, 3 shields) and full headless AI Playtest / Paired-Seed A/B Engine (`4` personas, `HeadlessSimulator`, `TelemetryMetrics`, `ABTestRunner`, `scripts/playtest.ts`). Baseline 60-run playtest: **`Composite 88/100`**, **`Hard Gate: PASS`**, `0` violations (`novice 73% surv`, `skilled 87%`, `pro 87%` with `569k > 436k > 339k` ladder). Software Critic Loop 1 caught 3 P1, 6 P2, 7 P3, 2 P4 — all fixed and re-verified (`24/24` tests).

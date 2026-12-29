@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0-tune-v2",
+  "physics": {
+    "powerslideChargeSec": 0.78,
+    "snapBoostMinCharge": 0.58,
+    "snapBoostImpulse": 10.6,
+    "flowFillMultiplier": 1.15
+  },
+  "cardio": {
+    "beatWindowSec": 0.165,
+    "obstacleDensity": 2.45
+  }
+}

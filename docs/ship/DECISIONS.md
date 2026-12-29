@@ -43,3 +43,31 @@ Fixed all P1–P4 findings, lowered landing alignment check threshold from `120�
 
 ### Follow-ups
 - Proceed to Iter 02 (`SpeedCardioMode`, 4 AI bot personas, `HeadlessSimulator`, `TelemetryMetrics`, `ABTestRunner`, `scripts/playtest.ts`).
+
+---
+
+## ADR-002: Speed Cardio Rush & Headless AI Playtest / A-B Engine (Iter 02)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 02` (`PR #2`)
+- **Status:** Accepted
+- **Target Dimension(s):** Modes, Technical / Performance & QA, Core Experience
+
+### Context & Root Cause
+Software Critic Loop 1 surfaced 3 P1 (`ramp`→`duck_bar` collision gap, inline ramp launch leaking `slideCharge`/`powerslideDir`/`jumpBufferTimer` and firing during wipeout, degenerate `n=1` `compositeDelta` & non-comparative novice check), 6 P2 (float accumulator for cardio passive points, analytic `auditGeometry()`, rate-normalized/completed-only telemetry, speed-aware bot jump & decoupled beat jitter, strict CLI flag parsing, eliminating duplicate `skilled_arcade` sims), 7 P3, and 2 P4 findings.
+
+### Decision
+Fixed all findings, added `38m` post-ramp exclusion + analytic merged-interval pylon gap checks (also catching a real narrow-track pylon bug), switched ramp launch to the fixed `launchFromRamp()` helper, reused `skilled_arcade` runs in `ABTestRunner`, and upgraded bootstrap CIs to `2000` resamples.
+
+### Verification Metrics
+- **Build / Tests:** `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **24/24 PASS** (5 files, 2.59s).
+- **Playtest (`15 seeds × 4 personas = 60 runs`, 1349ms):** **`Composite 88/100`**, `Hard Gate: PASS`, `0` violations.
+  - `casual_novice`: `338,914` (`73%` surv, `57.0%` flow)
+  - `skilled_arcade`: `435,854` (`87%` surv, `66.7%` flow, `21.9` snaps)
+  - `pro_speedrunner`: `569,484` (`87%` surv, `71.5%` flow, `24.6` snaps, `14.3` near misses)
+  - `chaos_fuzzer`: `4,185` (`0%` surv, `0` violations)
+- **A/B (`tune-v2.json` vs `default`, 15 paired seeds):** `ITERATE` (`-0.9` composite delta; skilled score `+12.5%`, `d=0.451`, 95% CI `[2436.93, 117672.33]`, flow pillar dipped because `flowFillMultiplier` is already above 48%).
+
+### Follow-ups
+- Tune `flowFillMultiplier` downward in Wave 3 A/B experiments (`Iter 12`) to land Flow State squarely inside `20–42%`.
+- Proceed to **Iter 03** (3D Synthwave Renderer, Gesture Flow, Evidence Pack Harness, Baseline Audit `001` & blind Art/Graphics/Playability critics).
