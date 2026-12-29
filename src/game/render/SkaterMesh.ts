@@ -211,8 +211,10 @@ export class SkaterMesh {
     visor.position.set(0, 0.76, -0.12);
     this.torso.add(visor);
 
-    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.36), this.primaryMat);
-    crest.position.set(0, 0.9, 0);
+    const crestGeom = new THREE.CylinderGeometry(0.025, 0.032, 0.24, 8);
+    crestGeom.rotateX(Math.PI / 2 - 0.16);
+    const crest = new THREE.Mesh(crestGeom, this.primaryMat);
+    crest.position.set(0, 0.94, 0.02);
     this.torso.add(crest);
 
     const helmetRim = new THREE.Mesh(
@@ -268,14 +270,14 @@ export class SkaterMesh {
 
     this.root.add(this.body);
 
-    // Grounded contact shadow disc + crisp thin diegetic charge/beat ring
+    // Grounded soft contact shadow disc + hollow crisp diegetic charge/beat ring
     if (!this.isGhost) {
-      const shadowGeom = new THREE.CircleGeometry(0.62, 24);
+      const shadowGeom = new THREE.CircleGeometry(0.56, 24);
       shadowGeom.rotateX(-Math.PI / 2);
       this.shadowMat = new THREE.MeshBasicMaterial({
         color: 0x020108,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.42,
         depthWrite: false,
       });
       this.shadow = new THREE.Mesh(shadowGeom, this.shadowMat);
@@ -548,7 +550,7 @@ export class SkaterMesh {
         this.shadow.position.y = groundOffset + 0.06;
         const heightFade = Math.max(0.25, 1 - skater.y * 0.16);
         this.shadow.scale.setScalar(heightFade);
-        this.shadowMat.opacity = 0.62 * heightFade;
+        this.shadowMat.opacity = 0.42 * heightFade;
       }
 
       // Update world-space wheel ribbon trails in place (zero per-frame alloc)

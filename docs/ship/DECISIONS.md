@@ -485,3 +485,36 @@ Full Audit #3 flagged 3 high-leverage UX blockers (`duck_bar` missing a mobile t
 ### Follow-ups
 - `Iter 17`: Cut 1px detached outer `railL`/`railR` lines & unsupported Figure overhead hoop; fog distant curve off sun; stronger contact AO; hollow powerslide ring; hazard-striped `low_bar`; Garage turntable podium; sleeker helmet fin; warm-gold Figure spotlight beacon.
 - `Iter 18`: Paired-seed A/B balance widening + `Gravity Legend` (`<58s`) + Audio `2–12 kHz` shelf/lead presence + mobile Hub `Duck` hint!
+
+---
+
+## ADR-017: Visual & Lighting Leap — Clean Road Edges, Hazard `low_bar`, Garage Podium & Spotlight Beacon (Iter 17 / Audit 015)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 17` / `Audit 015` (`PR #18`)
+- **Status:** Accepted
+- **Target Dimension(s):** Visuals/Art (`6.1→6.0–6.5`), Lighting/Polish/VFX (`6.0→6.0–6.5`), First-5-Min (`7.5`)
+
+### Context & Root Cause
+Iter 14 & Full Audit #3 critics converged on 5 high-impact visual polish wins: detached parallel 1px outer wireframe rails (`railL`/`railR`/`centerLine`), unanchored floating Figure overhead magenta hoop (`haloRing`), untextured yellow `low_bar` placeholder block with glare dot, bare empty-grid Garage stage, and boxy helmet crest + flat Figure target ring.
+
+### Decision & Software Critic Fixes
+1. Removed `railL`/`railR`/`centerLine` (plus unused point arrays) and Figure overhead `haloRing`.
+2. Added procedural `lowBarTex` diagonal hazard-striped neon texture, neon circular **Garage turntable podium** (`garagePodiumGroup`), stronger contact AO (`aoMat.opacity: 0.94`, wider pylon/low-bar discs), softer hollow skater shadow (`0.42`), sleek swept cylinder helmet fin, tapered Figure volumetric spotlight beacon (`opacity: 0.055`), and `FogExp2(0x11072c, 0.0068)`.
+3. **Software Critic (`FAIL` → all 3 actionable findings fixed & re-captured):**
+   - **F1 (`P2/S3`):** Split dedicated `matLowBarHazard` strictly onto `low_bar` front/back faces (`[matLowBar ×4, matLowBarHazard ×2]`), keeping solid matte amber `matLowBar` for `pylon` collar, `duck_bar` spikes, `drone` vertical ring, and `slalom` gates (eliminating ~15× vertical stretch on slalom posts!).
+   - **F2 (`P3/S3`):** Set `matLowBarHazard.emissive = 0xffffff` so red top stripe stays crisp neon red instead of brown-orange.
+   - **F3 (`P3/S4`):** Set `this.garagePodiumGroup.visible = garageMode;` defensively before mode branches.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` zero leaks (`183.56 kB` / `53.44 kB` gz).
+- `Audit 015`: `18/18` IHDR PNGs, `0` console/WebGL errors, SwiftShader `p50=100ms p95=116.7ms fps=9.9 coldLoad=1943.4ms` (initial pass `p50=83.4ms p95=100.1ms`).
+- **Blind Shuffled A/B Panel (`015` vs `014`) — Unanimous 3–0 HIGH-CONFIDENCE WIN:**
+  - Art (`iter17-c1`: `Alpha=015, Beta=014`): **`015` WINS (`High`)** — Road **`6 vs 3`**, Obstacles **`5 vs 3`**, Garage **`5 vs 3`**, Figure **`4 vs 3`**
+  - Graphics (`iter17-c2`: `Alpha=014, Beta=015`): **`015` WINS (`High`)** — Edge/AO **`6.5 vs 4.5`**, Barrier **`6.0 vs 4.0`**, Showcase/Spotlight **`5.8 vs 4.0`**
+  - Playability (`iter17-c1`: `Alpha=015, Beta=014`): **`015` WINS (`High`)** — Hazard **`6.5 vs 4.5`**, Boundaries **`7.0 vs 4.5`**, Beacon **`6.5 vs 3.5`**, Garage **`4.5 vs 3.5`**
+
+### Follow-ups (Iter 18!)
+- Add vertical alpha-fade `CanvasTexture` to Figure spotlight cone (kills blunt horizontal top edge floating over skyline!).
+- Paired-seed A/B (`25` seeds) widening Figure `pro`/`skilled` & Downhill Time Trial spread; tighten `Gravity Legend` (`<60s`).
+- Mobile Hub `Swipe Down: Slide/Duck` hint + Audio `highshelf` (`3200 Hz`, `+3.5 dB`) brightness pass.
