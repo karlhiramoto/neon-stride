@@ -6,11 +6,7 @@
 
 ## P0 — Wave 4: Pushing All 8 Dimensions Past Ship Gates (Merges 16–20+)
 
-- [ ] **Iter 16: Mobile UX (`DUCK` Pad + Landscape Clearance), Onboarding, Results Pills & Audio `8/10` Polish** *(Targets: First-5-Min `7.5→8.5`, Audio `7.0→8.2`, UX `7.0→8.0`)*
-  - Add explicit **`DUCK`** pad on mobile Arcade Thumb Pads (`portrait-pads-action.png`).
-  - Fix **`844×390` landscape center callout stacking** blocking overhead gates at `148 km/h` (`top`/side positioning).
-  - Compact **Results achievement pill badges** (fix `(+50 / NC)` wrap), surface compact icon-only **`Motion`** toggle on Hub without wrapping Portrait, unify/clarify `BPM`/`HR` cue.
-  - **Audio `8/10` pass:** brighter `>4 kHz` crisp noise hats/gated snare air (`4–8 kHz` lift), deeper rhythmic sidechain breathing (`overdrive` `+1.5..2.0 LU` above `groove`), `-1.5 dB` BS.1770 trim (`-14.0 LUFS`), `20 Hz` post-limiter DC HPF.
+- [x] **Iter 16 (`PR #17`, `Audit 014`):** Explicit mobile **`DUCK`** pad + `<=480px/380px` breakpoints, `844×390` landscape side-docked callout/turn pills (100% clear center road!), compact `#results-badges` pills (`NEW PB`, `★ ... NC`), Audio `>4 kHz` air (`+4.4..+28.2 dB`), deeper `padDuck` (`0.36`), post-limiter `24 Hz` DC-block (**`-98..-109 dBFS`!**), **3–0 High-Confidence win over `013`**.
 - [ ] **Iter 17: Visuals/Lighting `6.0→8.0` Leap — Cleanup, Contact AO, Hazard `low_bar`, Garage Podium** *(Targets: Art `6.1→7.5`, Lighting/VFX `6.0→8.0`)*
   - **Cut** redundant detached 1px `railL`/`railR` outer wireframes & disconnected overhead Figure magenta hoop.
   - Fog/fade distant road curve & lampposts cleanly **before crossing the retro sun disk**.

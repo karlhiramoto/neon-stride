@@ -454,3 +454,34 @@ Full Audit #2 flagged Audio (`3.5/10`, `-26.1 LUFS`, 11 ms full-band Haas `rDela
 - `Iter 18`: Paired-seed A/B widening Figure `pro`/`skilled` & Downhill Time Trial spread; tighten `Gravity Legend` (`<58s`).
 - `Iter 19`: 50-seed `chaos_fuzzer`, **`300s` full Release soak**, strip dead `auditSynthetic` field, `package.json` `1.0.0` RC prep.
 - `Iter 20+`: **Full Audit #4** vs FA#3 (`013`).
+
+---
+
+## ADR-016: Mobile `DUCK` Pad, Landscape Sightline De-Overlap, Results Pills & Audio Air/DC Pass (Iter 16 / Audit 014)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 16` / `Audit 014` (`PR #17`)
+- **Status:** Accepted
+- **Target Dimension(s):** Interface/Mobile UX (`7.0→7.0–7.5`), First-5-Min (`7.5`), Audio/Feedback (`7.0→7.0–7.5`)
+
+### Context & Root Cause
+Full Audit #3 flagged 3 high-leverage UX blockers (`duck_bar` missing a mobile touch pad, `844×390` landscape center callouts blocking overhead gates at `148 km/h`, and wrapped mid-token Results achievement text) plus Audio DC offset (`-46.9 dBFS`) and dark `>4 kHz` air (`groove` `-65.45 dBFS` at `8–16 kHz`).
+
+### Decision & Software Critic Fixes
+1. Added explicit **`DUCK`** pad (`index.html`, `InputManager.ts`, `GameController.ts`, `main.css`), hidden on `figure` and visible on `cardio`/`downhill`.
+2. Docked `.hud-callout` left below `SCORE` and `.hud-turn-warning` right below `Mute/Pause` on compact landscape (`@media (max-height: 520px) and (orientation: landscape)`), leaving the entire center road unobstructed.
+3. Replaced raw wrapping `#results-status` achievement string with flex-wrap `#results-badges` pill badges (`textContent`-safe DOM nodes).
+4. Upgraded `AudioEngine.ts`: `4.8 kHz` snare air layer, 16th-note air shaker in L2–L4, deeper `padDuck` (`0.36`, `0.085s` release), punchier `overdrive` lead (`0.28`, `4200 Hz`), post-limiter `24 Hz` DC-block HPF, and `ceilingGain = 0.56`.
+5. **Software Critic (`FAIL` → all P1/P2/P4 fixed):** Fixed landscape pill vertical clearance (`calc(max(0.6rem, env(safe-area-inset-top, 0px)) + 4.1rem)` + `.hud-top-actions { align-items: flex-start; }`), raised compact pad breakpoint `420px → 480px` + `<=380px` rules (`44×48px`), and restored `NC` unit suffix on achievement pills.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` zero leaks (`182.60 kB` / `53.25 kB` gz).
+- `Audit 014`: `18/18` IHDR PNGs, `0` errors, SwiftShader **`p50=83.4ms p95=100ms fps=11.2 coldLoad=1771.7ms`**.
+- **Blind Shuffled A/B Panel (`014` vs `013`) — Unanimous 3–0 HIGH-CONFIDENCE WIN:**
+  - Art/UI (`iter16-c1`: `Alpha=014, Beta=013`): **`014` WINS (`High`)** — UI Layout **`6.5` vs `4.5`**, Visual Hierarchy **`6.0` vs `4.5`**
+  - Playability (`iter16-c1`: `Alpha=014, Beta=013`): **`014` WINS (`High`)** — Touch Controls **`6.0` vs `3.5`**, Landscape **`7.0` vs `4.5`**, Results **`7.5` vs `5.5`**, First-5-Min **`6.5` vs `5.0`**
+  - Audio (`iter16-c2`: `Alpha=013, Beta=014`): **`014` WINS (`High`)** — DC/Headroom **`8.0` vs `5.5` (`-98.3..-109.4 dBFS`!)**, `>4 kHz` **`5.5` vs `3.5` (`+4.4..+28.2 dB`!)**, Overall **`6.5` vs `5.0`**
+
+### Follow-ups
+- `Iter 17`: Cut 1px detached outer `railL`/`railR` lines & unsupported Figure overhead hoop; fog distant curve off sun; stronger contact AO; hollow powerslide ring; hazard-striped `low_bar`; Garage turntable podium; sleeker helmet fin; warm-gold Figure spotlight beacon.
+- `Iter 18`: Paired-seed A/B balance widening + `Gravity Legend` (`<58s`) + Audio `2–12 kHz` shelf/lead presence + mobile Hub `Duck` hint!

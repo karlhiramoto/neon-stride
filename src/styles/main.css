@@ -384,6 +384,7 @@ button:disabled {
 
 .hud-top-actions {
   display: flex;
+  align-items: flex-start;
   gap: 0.4rem;
 }
 
@@ -762,10 +763,19 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
     padding: 0.24rem 0.56rem;
   }
   .hud-callout {
-    top: max(4.85rem, 23%);
+    top: calc(max(0.6rem, env(safe-area-inset-top, 0px)) + 4.1rem);
+    left: max(0.85rem, env(safe-area-inset-left, 0px));
+    transform: none;
+    font-size: 0.78rem;
+    padding: 0.2rem 0.65rem;
   }
   .hud-turn-warning {
-    top: calc(max(4.85rem, 23%) + 2.25rem);
+    top: calc(max(0.6rem, env(safe-area-inset-top, 0px)) + 4.1rem);
+    left: auto;
+    right: max(0.85rem, env(safe-area-inset-right, 0px));
+    transform: none;
+    font-size: 0.72rem;
+    padding: 0.2rem 0.62rem;
   }
 }
 
@@ -821,11 +831,44 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
 .pad-btn[hidden] {
   display: none;
 }
+.pad-btn-duck {
+  border-color: rgb(255 184 0 / 0.78);
+  color: #ffe399;
+}
 .pad-btn-slide {
   border-color: var(--border-magenta);
 }
 .pad-btn-jump {
   background: linear-gradient(135deg, rgb(0 229 255 / 0.38), rgb(255 43 214 / 0.38));
+}
+.results-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.38rem;
+  margin: 0.2rem 0 0.35rem;
+}
+.results-badges:empty {
+  display: none;
+}
+.result-badge {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.18rem 0.56rem;
+  border-radius: 999px;
+}
+.result-badge-pb {
+  color: #070414;
+  background: linear-gradient(90deg, var(--neon-gold), #ffe066);
+}
+.result-badge-ach {
+  color: var(--neon-cyan);
+  background: rgb(0 229 255 / 0.14);
+  border: 1px solid rgb(0 229 255 / 0.48);
 }
 .tilt-controls-inline {
   display: flex;
@@ -840,15 +883,23 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
   padding: 0.3rem 0.5rem;
   font-size: 0.85rem;
 }
-@media (max-width: 375px) {
+@media (max-width: 480px) {
   .pad-cluster {
-    gap: 0.35rem;
+    gap: 0.32rem;
   }
   .pad-btn {
-    min-inline-size: 48px;
+    min-inline-size: 46px;
     min-block-size: 48px;
-    padding: 0 0.48rem;
-    font-size: 0.72rem;
+    padding: 0 0.42rem;
+    font-size: 0.7rem;
+  }
+}
+@media (max-width: 380px) {
+  .pad-btn {
+    min-inline-size: 44px;
+    padding: 0 0.34rem;
+    letter-spacing: 0;
+    font-size: 0.68rem;
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {

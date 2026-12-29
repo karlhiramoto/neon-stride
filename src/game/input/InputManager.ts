@@ -232,7 +232,7 @@ export class InputManager {
       this.keys.has('ArrowDown') ||
       this.keys.has('KeyS') ||
       this.padHeld.has('slide');
-    const kDuck = this.keys.has('KeyC');
+    const kDuck = this.keys.has('KeyC') || this.padHeld.has('duck');
     const kSpinL = this.keys.has('KeyQ') || this.padHeld.has('spin-l');
     const kSpinR = this.keys.has('KeyE') || this.padHeld.has('spin-r');
     const kJumpHeld =
