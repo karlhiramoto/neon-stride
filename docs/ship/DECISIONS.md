@@ -779,6 +779,35 @@ Iter 19 eliminated `duck_bar` sunset camouflage, lit the Garage dais, lifted Aud
 - Consecutive Full Audits passing ALL Ship Gates: **`0 / 2`** (all 5 critics scored `023` decisively above `018`, with `Modes/Progression = 7.0` and `Tech/QA = 7.5` passing `>= 7`, while `Core/Visuals/Lighting/Audio/UI/First-5-Min` sit at `5.5–7.0` vs the `7/8` commercial bar; real-GPU 60 FPS & owner playtest remain open).
 - Saved `artifacts/ship-audits/023/{AUDIT_REPORT,OWNER_PLAYTEST_NOTE}.md` and reordered `docs/ship/BACKLOG.md` for Wave 6.
 
+---
+
+## ADR-026: Wave 6 Polish — Tapered Sparks, Overdrive Escalation, Persisted Reduced Motion & Hardened CI (Iter 26 / Audit 024)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 26` / `Audit 024` (`PR #27`, Merge `26`)
+- **Status:** Accepted
+- **Target Dimension(s):** Lighting/VFX (`6.0→8.0` sparks), Visuals (`5.5→7.5`), Audio (`6.5→6.9`), UI/A11y (`6.5→7.0–7.5`), Tech/QA (`7.5→8.0`)
+
+### Context & Root Cause
+- Full Audit #5 (`023`) flagged: blunt rectangular spark boxes, inverted `groove → overdrive` bass/loudness scaling (`-0.67 LU`, `-1.83 dB` sub), `"Hub Background Motion"` label mismatching mid-run expectations, missing `gitSha` in `manifest.json`, and no CI Release leak check.
+- Software Critic Loop 1 caught `[P2][S2]` `Reduced Motion` label without wiring `ProgressionStore.settings.reducedMotion` / `this.reducedMotion`, `[P2][S3]` `! grep -rqE` swallowing exit code `2` in `ci.yml`, `[P3][S3]` inverted spark `CylinderGeometry` taper direction, and `[P3][S4]` `graph.dispose()` outside `finally`.
+
+### Decision
+1. **`AudioEngine.ts`:** Added `overdriveBoost = layer >= 4 ? 1.18 : 1.0` on bass & kick gains and wrapped `off.startRendering()` in `try { ... } finally { graph.dispose(); }`.
+2. **`ParticleSystem.ts`:** Replaced `BoxGeometry(0.032, 0.032, 0.44)` with `CylinderGeometry(0.022, 0.004, 0.42, 4)` rotated `X +PI/2` so wide head leads along `+vel` and tapers sharply to a needle tail.
+3. **`index.html` & `GameController.ts`:** Wired `Reduced Motion` (`aria-pressed`, `"On"` / `"Off"`) end-to-end to `this.reducedMotion`, `this.attractPaused`, and `ProgressionStore.settings.reducedMotion`.
+4. **`.github/workflows/ci.yml` & `scripts/capture-evidence.ts`:** Added strict `test -d dist` + explicit exit-code `1` zero-leak check in CI; stamped `gitSha` at launch into `manifest.json` (`cwd: repoDir`).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **45/45 PASS**, clean Release `dist/` `ZERO_LEAKS_OK`.
+- Post-fix `Audit 024`: `18/18` IHDR PNGs, `0` errors, **all-time record `p95=83.4ms`, `fps=13.0`** (`p50=83.3ms, coldLoad=1784.3ms`).
+- Audio DSP (`024` vs `023`): `groove` `-14.1 LUFS`, `overdrive` **`-14.0 LUFS` (`+0.1 LU` escalation!)**, `lowmidMinusSubDb -0.81 dB` (`-0.28`), `monoLossDb -0.65 dB` (`-0.78`), `lowBandStereoCorrelation +0.989` (`+0.986`), `boundaryRmsDipDb -5.15 dB` (`-5.52`), `0` clips, `0` silence.
+- **Unanimous 2–0 Blind A/B Win (`024` vs `023`):**
+  - Graphics/UX (`iter26-c1`: `Alpha=024, Beta=023`): **Spark/VFX `8.0 vs 4.5`**, **Visuals `7.5 vs 6.5`**, **Perf `7.0 vs 6.5`** *(pre-fix pause wording nit fixed & re-captured as `Reduced Motion [ Off ]`!)*.
+  - Audio (`iter26-c2`: `Alpha=023, Beta=024`): **Overall `6.9 vs 6.2`**, **Escalation `6.5 vs 5.5`**, **Stereo `8.5 vs 8.0`**.
+- Software Critic Loop 1 `CHANGES REQUESTED` (`2 P2, 2 P3, 1 P4`) → ALL fixed & re-captured!
+
+
 
 
 

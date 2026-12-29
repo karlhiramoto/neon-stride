@@ -40,3 +40,14 @@ jobs:
 
       - name: Production build check
         run: npm run build
+
+      - name: Release zero-leak check
+        run: |
+          test -d dist
+          if grep -rlE "__NEON_STRIDE_AGENT__|injectSynthetic|applyTiltSample|auditSynthetic|devInputOverride" dist/; then
+            echo "Release leak detected in dist/"
+            exit 1
+          else
+            rc=$?
+            test "$rc" -eq 1
+          fi

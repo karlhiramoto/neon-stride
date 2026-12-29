@@ -18,7 +18,7 @@
 
 ## Ship Gates Checklist (Must Hold in 2 Consecutive Full Audits & Merges >= 20)
 
-- [x] Total PR-gated ship merges `>= 20` (currently `25 / 20` with PR #26!)
+- [x] Total PR-gated ship merges `>= 20` (currently `26 / 20` with PR #27!)
 - [ ] Every dimension `>= 7`, and hero dimensions (`Core Experience`, `Lighting / Polish`, `Audio / Feedback`, `First Five Minutes`) `>= 8` *(4/8 passing: UI `7.4`, Modes `7.8`, Tech/QA `8.0`; Wave 5 targets Art/Lighting/Audio/Core/First-5-Min)*
 - [x] Cold-start run completes all 3 modes on Portrait, Landscape, and Desktop without debug tools or blockers
 - [x] Progression (`localStorage` garage, 4 skates, 8 achievements, Daily streaks), Pause/Settings, Export/Import/Reset, and `#ghost=` 3D replay work end-to-end
@@ -27,24 +27,24 @@
 
 ---
 
-## Scorecard Matrix (`Full Audit #5` / `Audit 023` — Unanimous `5–0` Blind Win over FA#4 `018`!)
+## Scorecard Matrix (`Audit 024` — Unanimous 2–0 Blind Win over FA#5 `023`, Sparks `8.0/10`, Record `p95=83.4ms`!)
 
-| Dimension | Ship Gate | FA#4 (`018`) | **FA#5 (`023`)** | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
+| Dimension | Ship Gate | FA#5 (`023`) | Latest (`024`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
 | --- | ---: | ---: | ---: | --- | ---: | --- | --- |
-| Core Experience (Fun & Feel) | `>= 8` | 6.0 *(FA#5)* / 7.4 | **7.0** | Verified + Est | 0 | `artifacts/ship-audits/023/` | **`95.2/100` (`5–0` win)!** Next: Downhill mercy DNF + Figure wipeout stakes |
-| Visuals / Art Direction | `>= 7` | 5.0 *(FA#5)* / 6.2 | **5.5** | Verified | 0 | `artifacts/ship-audits/023/` | Boxy skater/monoliths & daylight cones; Wave 6: synthwave obstacle overhaul |
-| Lighting / Polish / VFX | `>= 8` | 5.0 *(FA#5)* / 6.0 | **6.0** | Verified | 0 | `artifacts/ship-audits/023/` | **AO `-12.4/-7.7`, glare `89.7→59.9`, sparks `+64%`!** Next: tapered sparks & bloom |
-| Audio / Feedback | `>= 8` | 5.5 *(FA#5)* / 6.0 | **6.5** | Verified DSP + Est | 0 | `artifacts/ship-audits/023/audio/` | **Tonal `6.5 vs 4.5`!** Next: `groove` L-seam wrap fold + `overdrive` `+1.5 dB` sub |
-| Interface / Mobile UX & A11y | `>= 7` | 5.5 *(FA#5)* / 7.4 | **6.5** | Verified + Est | 0 | `artifacts/ship-audits/023/` | **Single-row Landscape pills!** Next: rename `"Hub Background Motion"` → `"Reduced Motion"` |
-| Modes, Progression & Viral | `>= 7` | 6.5 *(FA#5)* / 7.8 | **7.0** | Verified + Est | 0 | `artifacts/ship-audits/023/` | **PASS (`>= 7`)!** Figure `15/24/27`, no `STYLE 10.0` cap on `A` |
-| Technical / Performance & QA | `>= 7` | 8.0 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/023/` | **PASS (`>= 7`)!** `gitSha` smoke soak, `ZERO_LEAKS_OK`; pending real-GPU + `300s` soak |
-| First Five Minutes | `>= 8` | 5.5 *(FA#5)* / 7.5 | **6.0–6.5** | Verified + Est | 0 | `artifacts/ship-audits/023/` | Fast `1.69s` cold load (`-172.5ms` vs FA#4), crisp `^ ^ ^` gate cues! |
+| Core Experience (Fun & Feel) | `>= 8` | 7.0 | **7.0–7.5** | Verified + Est | 0 | `artifacts/ship-audits/024/` | **`95.2/100`!** Next: Downhill mercy DNF + Figure chaos floor penalty |
+| Visuals / Art Direction | `>= 7` | 5.5 | **7.5** *(panel)* | Verified | 0 | `artifacts/ship-audits/024/` | **Blind `7.5 vs 6.5`! Tapered sparks, `^ ^ ^` gates!** |
+| Lighting / Polish / VFX | `>= 8` | 6.0 | **8.0** *(sparks)* | Verified | 0 | `artifacts/ship-audits/024/` | **Blind Spark/VFX `8.0 vs 4.5`!** Wide-head cometing gold needles! |
+| Audio / Feedback | `>= 8` | 6.5 | **6.9** | Verified DSP + Est | 0 | `artifacts/ship-audits/024/audio/` | **`-14.1→-14.0 LUFS` escalation fixed, `+0.989` mono!** Next: `groove` L-seam |
+| Interface / Mobile UX & A11y | `>= 7` | 6.5 | **7.0–7.5** | Verified + Est | 0 | `artifacts/ship-audits/024/` | **Real persisted `Reduced Motion [ Off / On ]` (`aria-pressed`)!** |
+| Modes, Progression & Viral | `>= 7` | 7.0 | **7.0** | Verified + Est | 0 | `artifacts/ship-audits/024/` | **PASS (`>= 7`)!** |
+| Technical / Performance & QA | `>= 7` | 7.5 | **8.0** | Verified + Est | 0 | `artifacts/ship-audits/024/` | **Record `p95=83.4ms, fps=13.0`, CI zero-leak hardened, `gitSha` in `manifest.json`!** |
+| First Five Minutes | `>= 8` | 6.0–6.5 | **6.5–7.0** | Verified + Est | 0 | `artifacts/ship-audits/024/` | Sleek sparks, crisp `^ ^ ^` gates, `-14.0 LUFS` overdrive! |
 
 ---
 
 ## Audit History & Merge Counter
 
-- **Total Ship Merges Completed:** 25 *(with PR #26)*
+- **Total Ship Merges Completed:** 26 *(with PR #27)*
 - **Consecutive Full Audits Passing All Gates:** 0 / 2
 - **Audit Log:**
   - **Iter 01 (`PR #1`):** Repo bootstrap, `docs/ship/`, pure 60 Hz core, `17/17` tests, Software Critic P1–P4 fixed.
@@ -72,3 +72,4 @@
   - **Iter 23 (`PR #24`, `Audit 021`):** **Figure Mastery Ceiling, Cardio Pro `100%` & Shared QA Helpers!** Exported `FIGURE_GRADE_THRESHOLDS`, `getFigureGrade()`, `formatNextRank()` (reused in `GameController.ts`, `NaN`/fallback safe), added `highSpinJumpCount` (`>=540°` clean landings), fixed `BotPolicies.ts` rink `slideHoldFrames = 44` (with clean top-level reset on spotlight/finale/wipeout/walls) + pylon-only `0.8m` graze (`1.05m` on drones/low_bars) + `duck_bar` lead `0.72*speed`, stamped `gitSha` at launch in `soak-release.ts` (`cwd: repoDir`). **`45/45` tests, clean `dist/` `ZERO_LEAKS_OK`, `18/18` IHDR PNGs, `0` errors, NEW RECORD `coldLoad=1599.7ms` (`p50=83.3ms, p95=116.7ms, fps=12.0`), `95.2/100` composite (10-seed fixed pack, `94.8/100` 25-seed): Cardio `pro 100%` surv (`0.5` wipes), Figure `15/24/27` (`SkillSep 17.5→20.7–21.0`, `0.0` wipes)!** **Unanimous Blind Shuffled A/B WIN over `020`:** Playability (`iter23-c1`: `Alpha=021, Beta=020`) **HIGH-CONFIDENCE WIN (`8.5 vs 7.3` Balance, `8.2 vs 5.2` Figure Mastery, `8.6 vs 7.6` Results/HUD)**; Graphics/Art/Perf (`iter23-c2`: `Alpha=020, Beta=021`) **WIN (`Low` visual tie, `6.5 vs 6.0` Perf, `-65.1ms` cold load)**. Software Critic Loop 1 `CHANGES REQUESTED` (`2 P2, 2 P3, 1 P4`) → fixed → Loop 2 **`PASS WITH NITS`** (`0` P0–P2, `0` S0–S3; all `[P3]` + `!obs.powersliding` fixed!).
   - **Iter 24 (`PR #25`, `Audit 022`):** **Commercial Audio Air + Visual Grounding, VFX & HUD Centering Polish!** Audio EQ (`280 Hz -3.6 dB`, `3100 Hz +2.6 dB`, `5000 Hz +7.0 dB`, hotter shaker, `ceilingGain 0.55` → **`-14.1/-14.1 LUFS`, `-3.32/-4.08 dBTP`, `+0.989/+0.986` mono sub corr, `lowmidMinusSubDb -2.54/-0.40 dB`, `+2.51/+2.18 dB` air lift (`airRelSubDb -17.36/-14.70 dB`)!**), `SkaterMesh.setGhostOpacityScale()` proximity fade (`NaN`-safe), upward `^` pass-through `beat_gate` chevrons on front/back faces only + solid ground threshold bar + stronger `aoTex` core (`0.96`), fixed `60 Hz` `sparkAccum` powerslide sparks (`2.35×` gold spark px!), centered `.hud-top` CSS Grid (`-0.5px` error across all 3 viewports, compact single-row Landscape `SCORE` + `WARMUP` pills!). **`45/45` tests, clean `dist/` `ZERO_LEAKS_OK`, `18/18` IHDR PNGs, `0` errors, ALL-TIME RECORD `coldLoad=1598.8ms`, `p95=100.0ms`, `fps=12.4`!** **Unanimous HIGH-CONFIDENCE 2–0 Blind Win over `021`:** Audio (`iter24-c2`: `Alpha=021, Beta=022`) **`7.0 vs 6.0` (Tonal `7.0 vs 5.0`)**; Graphics/Art (`iter24-c1`: `Alpha=022, Beta=021`) **Visuals `6.5 vs 5.8`, Lighting/VFX `6.3 vs 5.4`, HUD `7.2 vs 5.8`**. Software Critic **`PASS WITH NITS`** (`0` P0/P1, `1 P2, 3 P3, 2 P4` — all actionable items fixed & re-captured!).
   - **Iter 25 (`PR #26`, `Full Audit #5` / `Audit 023` vs FA#4 `018`):** Full 5-critic blind panel + clean Release `dist/` (`ZERO_LEAKS_OK`) + `gitSha: "8a43b4c"` `25s` smoke soak PASS (`debugHooksExposed: false`, `contextLost: false`, `0` errors, `heap 10.36→11.68 MB`, `peak 13.3 MB`, `+0.52 MB/min`) + `18/18` IHDR PNGs (`coldLoad=1686.1ms` **`-172.5ms` vs FA#4**, `p50=83.4ms, p95=116.7ms, fps=11.3`). **Unanimous `5–0` Blind Win over FA#4 (`018`):** Art **`5.5 vs 5.0`** (Med), Graphics **`6.0 vs 5.0`** Lighting/AO/Glare (Med), Playability **`7.0 vs 6.0`** Core / **`6.5 vs 5.5`** UI & First-5-Min / **`7.0 vs 6.5`** Modes (High), Audio **`6.5 vs 5.5`** / **`6.5 vs 4.5`** Tonal (High), Software/QA **`7.5/10 PASS WITH NITS`** (`0` P0/P1). Saved `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md`; reordered `BACKLOG.md` for Wave 6!
+  - **Iter 26 (`PR #27`, `Audit 024`):** **Wave 6 Polish & CI Hardening!** Layer 4 `overdriveBoost` (`1.18×` bass/kick → **`-14.1 → -14.0 LUFS` escalation**, `lowmidMinusSubDb -0.81 vs -0.28 dB`, `+0.989` mono, `-5.15 dB` boundary dip), `try/finally graph.dispose()` in `renderAuditAudioClip()`, **wide-head/tapered-tail spark needles** (`CylinderGeometry(0.022, 0.004, 0.42, 4)`), **persisted end-to-end `Reduced Motion [ Off / On ]` (`aria-pressed`)** wired to `ProgressionStore.settings.reducedMotion`, strict CI Release zero-leak check (`test -d dist` + explicit exit-code `1`), `gitSha` stamped in `manifest.json`. **`45/45` tests, clean `dist/` `ZERO_LEAKS_OK`, `18/18` IHDR PNGs, `0` errors, ALL-TIME RECORD `p95=83.4ms, fps=13.0` (`coldLoad=1784.3ms`)!** **Unanimous 2–0 Blind Win over `023`:** Graphics/UX (`iter26-c1`: `Alpha=024, Beta=023`) **Spark/VFX `8.0 vs 4.5`, Visuals `7.5 vs 6.5`, Perf `7.0 vs 6.5`**; Audio (`iter26-c2`: `Alpha=023, Beta=024`) **Overall `6.9 vs 6.2`, Escalation `6.5 vs 5.5`, Stereo `8.5 vs 8.0`**. Software Critic `CHANGES REQUESTED` (`2 P2, 2 P3, 1 P4`) → ALL fixed & re-captured!

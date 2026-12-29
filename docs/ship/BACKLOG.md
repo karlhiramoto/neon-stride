@@ -6,13 +6,10 @@
 
 ## P0 — Wave 6: Closing Commercial Launch Gates (Post-FA#5)
 
+- [x] **Iter 26 (`PR #27`, `Audit 024`):** Layer 4 `overdriveBoost` (`-14.1→-14.0 LUFS` escalation, `lowmidMinusSubDb -0.81 dB`, `+0.989` mono), `try/finally graph.dispose()`, wide-head/tapered-tail spark needles (**blind Spark/VFX `8.0 vs 4.5`!**), real persisted `Reduced Motion [ Off / On ]` (`aria-pressed`), hardened CI zero-leak step (`test -d dist` + exit `1`), `gitSha` in `manifest.json`, **record `p95=83.4ms, fps=13.0`**. **Unanimous 2–0 Blind Win over `023`!**
 - [ ] **Owner Real-Device HTTPS Playtest & GPU Perf Gate (`p95 <= 16.6 ms`):** Test `v1.0.0` on physical iOS/Android + desktop GPU (Tilt-to-Carve permission, haptics, subjective fun/feel sign-off).
-- [ ] **Audio Loop Seam & Intensity Escalation** *(Targets: Audio `6.5→8.0`)*: Fix `groove` L-channel wrap discontinuity (`seamDelta 0.02515`, equal-power tail fold) and boost `overdrive` (Layer 4) sub/bus `+1.5 dB` so Groove→Overdrive escalates instead of dropping `-0.67 LU`.
-- [ ] **Tapered Sparks & Cohesive Synthwave Obstacle Styling** *(Targets: Visuals `5.5→7.0+`, Lighting `6.0→8.0`)*: Replace thick rectangular spark bars with thin tapered additive streaks; upgrade plain cones/construction barriers & Figure Rink monoliths; add subtle cyan Fresnel rim to faded Figure ghost.
-- [ ] **QA / UX Polish & RC Soak Artifact** *(Targets: UI `6.5→7.5`, Core `7.0→8.0`, Tech `7.5→8.5`)*:
-  - Rename `"Hub Background Motion"` → `"Reduced Motion"` in Pause modal; add touch-pad clearance above bottom telemetry cards on `390×844`.
-  - Add Downhill mercy DNF / max-wipeout cutoff & remove Figure `10/30` chaos floor padding.
-  - Stamp `gitSha` into `manifest.json`, add CI `dist/` debug-hook leak check, copy `release-soak.json` into `perf/`, and retain a fresh `300s` full soak artifact on `HEAD`.
+- [ ] **Audio Loop Seam Tail Fold & Overdrive Upper-Air Trim** *(Targets: Audio `6.9→8.0`)*: Fix `groove` L-channel wrap discontinuity (`seamDelta 0.02515`) and trim boundary RMS dip (`-5.15..-5.35 dB`).
+- [ ] **Remaining Polish Items:** Downhill mercy DNF / max-wipeout cutoff & Figure chaos floor penalty; cohesive synthwave obstacle styling; retain fresh `300s` full soak artifact on `HEAD`.
 
 ## Completed (Wave 5: Merges 21–25)
 
