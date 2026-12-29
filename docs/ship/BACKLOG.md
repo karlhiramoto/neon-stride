@@ -7,13 +7,15 @@
 ## P0 — Wave 5: Pushing All 8 Dimensions Over Commercial Ship Gates (Merges 21–25 → FA#5)
 
 - [x] **Iter 21 (`PR #22`, `Audit 019`):** Stall-break pivot — kept tall `3.6m` streetlamps, cut unanchored Figure cone → crisp concentric bullseye + low floating 3D `holoRing` (`y=0.72`), zero-glare `64`-seg matte Garage dais (`0` vs `1,112` glare px) + wide `stridePhase: Math.PI * 0.5` pose (`updateTrails=false`), wider contact AO, `waitForFunction` 3rd-arg fix. **Unanimous HIGH-CONFIDENCE blind win over `018`** (Dais `7 vs 5`, Arena `7 vs 5`, `coldLoad -159.3ms`).
-- [ ] **Iter 22: Audio Commercial Mastering Polish** *(Targets: Audio `6.0→7.5–8.0+`)*
-  - Carve `-2 dB` `250–320 Hz` low-mid mud (`overdrive` `lowmid > sub` fix!), lift `2.5–6 kHz` presence (`+3–4 dB`), target `-14.0 LUFS / -1.5 dBTP`, and refine offline wrap-around loop tail rendering.
+- [x] **Iter 22 (`PR #23`, `Audit 020`):** Audio commercial mastering — `280 Hz -2.5 dB` mud cut, `3100 Hz +3.5 dB` presence, `6500 Hz +4.5 dB` air shelf, `ceilingGain 0.56` → **`-13.9 / -13.9 LUFS`**, **`lowmid -2.11 / -0.03 dB`**, **`+0.987/+0.984` mono corr**, **all-time record `coldLoad=1664.8ms`**. **Blind Audio HIGH-CONFIDENCE win (`8.0 vs 7.0`)**, Graphics/Playability High-Confidence Tie (zero regressions), Software Critic `PASS WITH NITS` (`[P4][S4]` fixed).
 - [ ] **Iter 23: Figure Skill Ceiling, Cardio Pro & Shared QA Helpers** *(Targets: Core `7.4→8.2`, Tech `8.0→9.0`)*
   - Widen Figure `pro`/`skilled` scoring ceiling (fix `17.5/25` `skillSeparation`, let `pro` reach `26.5–27.5` `S+`).
   - Extract shared `FIGURE_GRADE_THRESHOLDS` / `formatNextRank()` helper + Vitest boundary tests; stamp `gitSha` in `scripts/soak-release.ts`; optionally emit `THIRD_PARTY_NOTICES.txt` into `dist/`.
   - Investigate `cardio` `pro` late-course `drone`/`duck_bar` `0.9→1.0` survival.
-- [ ] **Iter 24–25:** Final polish sweep + **Full Audit #5** (compare vs FA#4 `018`).
+- [ ] **Iter 24: Visual/Audio Polish Pass** *(Targets: Audio `6–16 kHz` air, Visuals `6.5→7.5`, Lighting `6.5–7.0→8.0`)*
+  - Lift `6–16 kHz` air shelf (`airRelSubDb` `-19.9/-17.1` → `-12..-14 dB`) and trim another `1–1.5 dB` `250–400 Hz` on overdrive.
+  - Proximity-fade overlapping magenta ghost in Figure Rink; add subtle pass-chevron/ground glow on mint gates; boost powerslide sparks/trails & obstacle contact shadow grounding; nudge landscape `WARMUP` pill clear of sun disc.
+- [ ] **Iter 25:** **Full Audit #5** (compare vs FA#4 `018`).
 
 ## Completed (Wave 4: Merges 16–20)
 

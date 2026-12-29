@@ -18,7 +18,7 @@
 
 ## Ship Gates Checklist (Must Hold in 2 Consecutive Full Audits & Merges >= 20)
 
-- [x] Total PR-gated ship merges `>= 20` (currently `20 / 20` with PR #21!)
+- [x] Total PR-gated ship merges `>= 20` (currently `22 / 20` with PR #23!)
 - [ ] Every dimension `>= 7`, and hero dimensions (`Core Experience`, `Lighting / Polish`, `Audio / Feedback`, `First Five Minutes`) `>= 8` *(4/8 passing: UI `7.4`, Modes `7.8`, Tech/QA `8.0`; Wave 5 targets Art/Lighting/Audio/Core/First-5-Min)*
 - [x] Cold-start run completes all 3 modes on Portrait, Landscape, and Desktop without debug tools or blockers
 - [x] Progression (`localStorage` garage, 4 skates, 8 achievements, Daily streaks), Pause/Settings, Export/Import/Reset, and `#ghost=` 3D replay work end-to-end
@@ -27,24 +27,24 @@
 
 ---
 
-## Scorecard Matrix (`Audit 019` — Unanimous HIGH-CONFIDENCE Blind Win over `018` after Stall-Break Pivot!)
+## Scorecard Matrix (`Audit 020` — Blind Audio High-Confidence Win `8.0 vs 7.0`, Zero Visual/Playtest Regressions!)
 
-| Dimension | Ship Gate | FA#4 (`018`) | Latest (`019`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
+| Dimension | Ship Gate | FA#4 (`018`) | Latest (`020`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
 | --- | ---: | ---: | ---: | --- | ---: | --- | --- |
-| Core Experience (Fun & Feel) | `>= 8` | 7.4 | **7.4–7.6** | Verified + Est | 0 | `artifacts/ship-audits/019/` | **Iter 23:** Widen Figure `pro`/`skilled` ceiling (`S+`) & Cardio `pro 0.9→1.0` |
-| Visuals / Art Direction | `>= 7` | 6.2 | **6.2–6.5** | Verified + Est | 0 | `artifacts/ship-audits/019/` | **Cone-free 3D holo-ring (`5.5 vs 3.5`), zero-glare dais + wide stride (`5.5 vs 3.5`)!** |
-| Lighting / Polish / VFX | `>= 8` | 6.0 | **6.5–7.0** | Verified + Est | 0 | `artifacts/ship-audits/019/` | **`0` vs `1,112–2,749` dais glare px (`7 vs 5`), Figure Arena `7 vs 5`, `coldLoad 1699.3ms`!** |
-| Audio / Feedback | `>= 8` | 6.0 | **6.0** | Verified DSP | 0 | `artifacts/ship-audits/019/audio/` | **NEXT Iter 22:** `-2.5 dB` `280 Hz` carve, `+3.5 dB` `3.1 kHz` presence, `6.5 kHz` air, `-14 LUFS`! |
-| Interface / Mobile UX & A11y | `>= 7` | 7.4 | **7.4** | Verified + Est | 0 | `artifacts/ship-audits/019/` | **PASS (`>= 7`)!** |
-| Modes, Progression & Viral | `>= 7` | 7.8 | **7.8** | Verified + Est | 0 | `artifacts/ship-audits/019/` | **PASS (`>= 7`)!** Garage wheels cleanly showcased! |
-| Technical / Performance & QA | `>= 7` | 8.0 | **8.0–8.5** | Verified | 0 | `artifacts/ship-audits/019/` | **`updateTrails=false` fix, `waitForFunction` 3rd-arg fix, `ZERO_LEAKS_OK`!** |
-| First Five Minutes | `>= 8` | 7.5 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/019/` | Clean hub, tall streetlamps, holo-ring & wide-stride Garage! |
+| Core Experience (Fun & Feel) | `>= 8` | 7.4 | **7.4–7.6** | Verified + Est | 0 | `artifacts/ship-audits/020/` | **Iter 23:** Widen Figure `pro`/`skilled` ceiling (`17.5/25`→`S+`) & Cardio `pro 0.9→1.0` |
+| Visuals / Art Direction | `>= 7` | 6.2 | **6.5** | Verified + Est | 0 | `artifacts/ship-audits/020/` | **Tie vs `019` (zero regressions);** next: Figure skyline/ghost fade + flat mint gates |
+| Lighting / Polish / VFX | `>= 8` | 6.0 | **6.5–7.0** | Verified + Est | 0 | `artifacts/ship-audits/020/` | **Zero regressions;** next: stronger obstacle contact AO + richer powerslide sparks |
+| Audio / Feedback | `>= 8` | 6.0 | **8.0** | Verified DSP + Est | 0 | `artifacts/ship-audits/020/audio/` | **`-13.9/-13.9 LUFS`, `lowmid -2.11/-0.03 dB`, `+0.987/+0.984` mono!** Follow-up: lift `6–16 kHz` air |
+| Interface / Mobile UX & A11y | `>= 7` | 7.4 | **7.4** | Verified + Est | 0 | `artifacts/ship-audits/020/` | **PASS (`>= 7`)!** Minor: nudge landscape `WARMUP` pill clear of sun upper edge |
+| Modes, Progression & Viral | `>= 7` | 7.8 | **7.8** | Verified + Est | 0 | `artifacts/ship-audits/020/` | **PASS (`>= 7`)!** |
+| Technical / Performance & QA | `>= 7` | 8.0 | **8.0–8.5** | Verified | 0 | `artifacts/ship-audits/020/` | **Record `coldLoad=1664.8ms`**, `0` errors, `43/43` tests, `ZERO_LEAKS_OK`! |
+| First Five Minutes | `>= 8` | 7.5 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/020/` | Crisp hub, `-13.9 LUFS` punchy mix, fast `1.66s` cold load! |
 
 ---
 
 ## Audit History & Merge Counter
 
-- **Total Ship Merges Completed:** 21 *(with PR #22)*
+- **Total Ship Merges Completed:** 22 *(with PR #23)*
 - **Consecutive Full Audits Passing All Gates:** 0 / 2
 - **Audit Log:**
   - **Iter 01 (`PR #1`):** Repo bootstrap, `docs/ship/`, pure 60 Hz core, `17/17` tests, Software Critic P1–P4 fixed.
@@ -68,3 +68,4 @@
   - **Iter 19 (`PR #20`, `Audit 017`):** **RC Hardening + Polish!** `duck_bar` obsidian steel backing + cyan-white framing trim + proud warning chevrons (`z=0.22`), dedicated `garageKeyLight`/`garageRimLight` + podium contact shadow (`daisShadow`), `emittingVfx` gating (`screen === 'playing'`), `resultsMode` elevated stadium panorama camera, Audio `3600 Hz +6.0 dB` shelf + brighter shaker/snare/FM hats (`ceilingGain=0.49` → **`-14.9/-14.7 LUFS` BS.1770**, **`airRelSubDb +3.99/+3.91 dB`!**), module-level `devInputOverride` completely stripped from Release `dist/` (`ZERO_LEAKS_OK_INCLUDING_DEV_OVERRIDE`), `package.json`+`package-lock.json` → `1.0.0`. **`43/43` tests, 50-seed 600-run sweep `94.2/100` (`0` viol), `302s` full Release soak PASS (`-0.18 MB/min`, `12.14 MB` peak, `debugHooksExposed: false`, `0` errors), SwiftShader `p50=83.3ms p95=99.9ms fps=12.1 coldLoad=1750.8ms`.** **Unanimous 3–0 blind shuffled win over `016`:** Audio **`High` (`7.3 vs 6.5`, Loudness `8.0`, Air `7.0 vs 5.5`)**, Playability **`High` (`Figure` `0.0` wipes, Cohen's `d 0.27→0.62`, `pro 25.02`)**, Art/Graphics **`Low` (`Garage 5.5 vs 4.0`, `Results 6.5 vs 5.5`, `-134.3ms` coldLoad)**. Software Critic P2/P3/P4 all fixed!
   - **Iter 20 (`PR #21`, `Full Audit #4` / `Audit 018` vs FA#3 `013`):** Satin-matte Figure `floorMat` (`roughness 0.16→0.56, metalness 0.35→0.08` — **eliminated bottom-left cyan corner reflection orb 100%!**) + **`NEXT RANK: S +0.8`** tile replacing `TOP SPEED` on Figure Jam results. `43/43` tests, clean Release `dist/` `ZERO_LEAKS_OK` (positive-control verified!), `25s` smoke soak PASS (`-4.0 MB/min`, `12.02 MB` peak), SwiftShader `p50=83.4ms p95=99.9ms (-14.3%) fps=12.4 coldLoad=1858.6ms`. **Full Audit #4 5-Critic Blind Panel vs FA#3 (`013`) — Unanimous 5–0 HIGH-CONFIDENCE WIN:** Art **`6.2 vs 4.9`**, Graphics **`6.0 vs 5.0`**, Playability **`7.4 vs 6.6`** (UI `7.4`, Modes `7.8`, First-5-Min `7.5`), Audio **`6.0 vs 4.0`** (`+10.36/+10.30 dB` air, DC fixed `47.1/37.9 dB`), Software/QA **`8.0/10 PASS WITH NITS`**. `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md` saved; **`BACKLOG.md` reordered for Wave 5!**
   - **Iter 21 (`PR #22`, `Audit 019`):** **3-Attempt Stall-Break Pivot!** Kept tall `3.6m` dark-indigo streetlamps (unanimously preferred over `1.75m` stubs across R1/R2!), replaced unanchored diagonal Figure spotlight cone with crisp concentric golden bullseye + **low floating 3D `holoRing` (`y=0.72`, `depthWrite: false`)** + fixed `pool` pulse (`0.20 + 0.06*sin`), **zero-glare `64`-seg matte Garage dais (`roughness 0.58`, `0` vs `1,112` glare px!)** + dedicated `garageAngle` + **wide inverted-V `stridePhase: Math.PI * 0.5` pose (`updateTrails = false`, zero trail stretch!)**, wider contact AO (`pylon 1.65`, `low_bar 1.38/1.55`, gates `0.72`), fixed `capture-evidence.ts` `waitForFunction` 3rd-arg options. `43/43` tests, clean `dist/` `ZERO_LEAKS_OK`, SwiftShader **`p50=83.3ms p95=116.7ms fps=12.3 coldLoad=1699.3ms (-159.3ms!)`**. **Unanimous HIGH-CONFIDENCE blind win over `018`:** Art **`High` (`5.2 vs 4.0`, Figure `5.5 vs 3.5`, Garage `5.5 vs 3.5`)**, Graphics/Playability **`High` (`6.5 vs 5.5`, Dais `7 vs 5`, Arena `7 vs 5`)**. Software Critic **`APPROVE WITH MINOR NOTES`** (`0` P0/P1/P2!).
+  - **Iter 22 (`PR #23`, `Audit 020`):** **Commercial Audio Mastering!** Inserted 3-band pre-limiter EQ (`280 Hz -2.5 dB Q=1.1` mud cut, `3100 Hz +3.5 dB Q=0.85` presence boost, `6500 Hz +4.5 dB` air shelf) + `ceilingGain = 0.56` in `buildMasterGraph()` (all disconnected in `dispose()`). **`43/43` tests, clean `dist/` `ZERO_LEAKS_OK`, `18/18` IHDR PNGs, `0` errors, ALL-TIME RECORD `coldLoad=1664.8ms` (`p50=83.3ms, p95=116.6ms, fps=11.5`)!** Audio DSP (`020` vs `019`): **`-13.9 / -13.9 LUFS` BS.1770** (was `-14.9/-14.7`), `-3.1 / -3.8 dBTP`, crest `12.21 / 12.01 dB`, `lowBandStereoCorrelation +0.987 / +0.984`, `lowmidMinusSubDb -2.11 / -0.03 dB` (cleared overdrive mud `+0.80→-0.03`!), `presRelSubDb -13.55 / -11.03 dB`, `0` clips, `0` silence. **Blind Shuffled A/B:** Audio Critic (`iter22-c2`: `Alpha=019, Beta=020`) **HIGH-CONFIDENCE WIN (`8.0 vs 7.0`: Loudness `9.0 vs 7.5`, Tonal `7.0 vs 5.5`, Stereo `9.0 vs 9.0`, Seam `7.0 vs 7.5`)**; Graphics/Playability Critic (`iter22-c1`: `Alpha=020, Beta=019`) **HIGH-CONFIDENCE TIE (zero regressions!)**. Software Critic **`PASS WITH NITS`** (`0` P0–P3, `1` `[P4][S4]` stale JSDoc fixed!).
