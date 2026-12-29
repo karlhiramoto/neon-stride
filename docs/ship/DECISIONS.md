@@ -354,3 +354,34 @@ Full Audit #2 flagged Cardio `skilled_arcade 50%` survival inversion (`drone` ho
 ### Follow-ups
 - `Iter 13`: Cut Figure trapezoid spotlight cone & blurry `desktop-results.png` cyan blob, add stadium skyline/sun horizon, slope-align skater ground ring (fix downhill C-arc clip), distinct Flow vs Slide ring hue, diegetic mid-air landing alignment ring, forward `ghostState.pose`.
 - `Iter 14`: Replace road horizontal magenta stripes (eliminates "grid-through-track" illusion!), selective neon bloom, horizon fog, sleeker hero skater silhouette & rim accents.
+
+---
+
+## ADR-013: Figure 360° Arena Skyline, Slope/Bank Alignment Fix & Diegetic Landing Ring (Iter 13 / Audit 011)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 13` / `Audit 011` (`PR #13`)
+- **Status:** Accepted
+- **Target Dimension(s):** Lighting/Polish (`5.6–6.0→6.0`), Visuals/Art (`Arena 4.5→5.5`), Core Experience
+
+### Context & Root Cause
+Prior audits flagged barren Figure rink horizon & abrupt floating magenta spotlight cone, uncapped corner poles, ground-ring clipping on banked downhill turns, conflated Flow/Slide gold hue, missing mid-air landing alignment signifier, and static ghost skater pose.
+
+### Decision & Software Critic Fixes
+1. Added 360° instanced cyber-stadium skyline (32 towers, 2 draw calls) framing Figure rink from every camera angle, grounded corner arena stanchions (plinth + tapered shaft + glowing cyan halo cap), ground-hugging inner spotlight ring, tighter powerslide ring (`0.95 + slideCharge * 0.35`), distinct Flow neon-lime (`0x39ff88`) vs Slide gold (`0xffb800`), diegetic mid-air landing alignment ring (`0x39ff88` `<=38°` vs `0xff3b5c` `>38°`), `applyPoseCode()` + `ghostState.pose` forwarding, and deterministic `#results-dialog[open]` opacity wait in `capture-evidence.ts`.
+2. **Software Critic Loop 1 (`FAIL`, 1 P1 + 1 P2 + 2 P3 + 1 P4):**
+   - **P1 fixed:** Inverted `bankAngle` sign in `SkaterMesh.setGroundSlope()` and pre-existing obstacle rotation (`SynthwaveScene.ts`) — `-bankAngle` yields `0.00°` tilt error vs `TrackSpline` (was `32.09°`).
+   - **P2 fixed:** Added `if (obj instanceof THREE.InstancedMesh) obj.dispose();` in both `clearGroup()` and `buildCyberRink()` cleanup loops so `instanceMatrix`/`instanceColor` GPU buffers are freed.
+   - **P3 fixed:** Matched landing-ring activation threshold (`>=55°` net or `totalAirSpinDeg >= 55`) to `SkaterPhysics`, and reset `sunMesh.position.y = 62` in `garageMode`.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` zero leaks (`175.98 kB` / `51.40 kB` gzip).
+- `Audit 011`: `18/18` IHDR PNGs, `0` console/WebGL errors, SwiftShader `p50=99.9ms p95=133.3ms fps=10.3 coldLoad=1725ms` (`0.00%` `#FFFFFF` clip 7/8 checked stills, `0.02%` downhill).
+- **Blind Shuffled A/B Panel (`011` vs `010`) — Unanimous 3–0 WIN:**
+  - Art (`iter13-c1`: `Alpha=011, Beta=010`): **`011` WINS (Medium)** — Arena `5.5` vs `4.5`, Cohesion `5.5` vs `5.0`
+  - Graphics (`iter13-c2`: `Alpha=010, Beta=011`): **`011` WINS (Medium)** — Grounding/Slope/Bank **`6.0` vs `4.0` (+2.0 pts, pixel-measured `0.01–0.10°` downhill barrier error vs `4.0–6.8°`!)**, Arena `5.0` vs `4.0`
+  - Playability (`iter13-c1`: `Alpha=011, Beta=010`): **`011` WINS (Medium)** — Sightlines `6.0` vs `5.0`, Results/HUD `6.5` vs `6.3`
+
+### Follow-ups (Queued for Iter 14 & Wave 4)
+- `Iter 14`: Replace horizontal magenta road-texture stripes with sleek dark asphalt + dashed cyan lane dividers; add procedural glowing window facades + haze fog + dead-north sun gap to Figure skyline towers (zero sun occlusion behind `desktop-results.png`); add rim-lit hero skater jacket/shoulder accents; ground downhill bollards onto shoulder edge collars; clear active particles on transition to `results` (eliminates bottom-left cyan orb); re-profile SwiftShader `p50/p95`.
+- `Wave 4`: Widen Figure `pro`/`skilled` spread & Downhill pro time spread, crisp mid-charge ring threshold, compact Results achievement pill badges, unified `BPM`/`HR` cue, subtle warm-gold Figure target beacon, `300s` full Release soak.

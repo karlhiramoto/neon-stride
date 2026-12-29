@@ -371,6 +371,47 @@ export class SkaterMesh {
     this.syncTrailBuffers();
   }
 
+  setGroundSlope(slopeRad: number, bankAngle = 0): void {
+    this.chargeRing.rotation.order = 'YXZ';
+    this.chargeRing.rotation.set(slopeRad, 0, -bankAngle);
+    if (this.shadow) {
+      this.shadow.rotation.order = 'YXZ';
+      this.shadow.rotation.set(slopeRad, 0, -bankAngle);
+    }
+  }
+
+  applyPoseCode(poseCode: number): void {
+    let bodyY = 0;
+    let torsoPitch = 0.2;
+    let bodyYaw = 0;
+    switch (poseCode) {
+      case 5: // powerslide
+        bodyYaw = -0.95;
+        torsoPitch = 0.34;
+        bodyY = -0.18;
+        break;
+      case 6: // duck
+        torsoPitch = 0.92;
+        bodyY = -0.44;
+        break;
+      case 3: // jump
+        torsoPitch = 0.1;
+        break;
+      case 4: // spin
+        torsoPitch = 0.04;
+        break;
+      case 7: // wipeout
+        torsoPitch = -0.5;
+        bodyY = -0.28;
+        break;
+      default:
+        break;
+    }
+    this.body.position.y = bodyY;
+    this.body.rotation.set(0, bodyYaw, 0);
+    this.torso.rotation.x = torsoPitch;
+  }
+
   updatePose(skater: SkaterState, beatPhase: number): void {
     const stride = Math.sin(skater.stridePhase);
     let bodyY = 0;
@@ -447,31 +488,41 @@ export class SkaterMesh {
     this.leftArm.rotation.set(lArmX, 0, lArmZ);
     this.rightArm.rotation.set(rArmX, 0, rArmZ);
 
-    // Update diegetic ring beneath skater (powerslide charge / beat pulse / flow glow)
+    // Update diegetic ring beneath skater (landing alignment / slide charge / flow / beat pulse)
     if (!this.isGhost) {
       const ringMat = this.chargeRing.material as THREE.MeshBasicMaterial;
       const beatPulse = Math.max(0, 1 - beatPhase * 4.5);
+      // Tighter powerslide ring keeps the outer edge cleanly inside the track curb
       const scale = skater.powersliding
-        ? 1.0 + skater.slideCharge * 0.75
-        : 0.9 + beatPulse * 0.28 + (skater.flowActive ? 0.25 : 0);
+        ? 0.95 + skater.slideCharge * 0.35
+        : !skater.grounded
+          ? 0.92 + Math.min(0.35, skater.y * 0.12)
+          : 0.9 + beatPulse * 0.24 + (skater.flowActive ? 0.16 : 0);
       this.chargeRing.scale.set(scale, 1, scale);
-      if (skater.powersliding) {
+      const netSpinDegAbs = Math.abs((skater.airSpinRad * 180) / Math.PI);
+      if (!skater.grounded && (netSpinDegAbs >= 55 || skater.totalAirSpinDeg >= 55)) {
+        const mod180 = ((netSpinDegAbs % 180) + 180) % 180;
+        const alignErr = Math.min(mod180, 180 - mod180);
+        ringMat.color.setHex(alignErr <= 38 ? 0x39ff88 : 0xff3b5c);
+        ringMat.opacity = 0.85;
+      } else if (skater.powersliding) {
         ringMat.color.setHex(
           skater.slideCharge >= 0.85 ? 0xffb800 : skater.slideCharge >= 0.5 ? 0xff2bd6 : 0x00f5ff,
         );
-        ringMat.opacity = 0.5 + skater.slideCharge * 0.45;
+        ringMat.opacity = 0.55 + skater.slideCharge * 0.4;
       } else if (skater.flowActive) {
-        ringMat.color.setHex(0xffb800);
-        ringMat.opacity = 0.55;
+        // Distinct neon lime ring for Flow Overdrive (gold reserved for charged powerslide!)
+        ringMat.color.setHex(0x39ff88);
+        ringMat.opacity = 0.58;
       } else {
         ringMat.color.setHex(this.primaryMat.color.getHex());
         ringMat.opacity = 0.2 + beatPulse * 0.45;
       }
       // Keep ring and contact shadow projected onto ground during jumps
       const groundOffset = Math.max(-skater.y, -2.5);
-      this.chargeRing.position.y = groundOffset + 0.05;
+      this.chargeRing.position.y = groundOffset + 0.09;
       if (this.shadow && this.shadowMat) {
-        this.shadow.position.y = groundOffset + 0.03;
+        this.shadow.position.y = groundOffset + 0.06;
         const heightFade = Math.max(0.25, 1 - skater.y * 0.16);
         this.shadow.scale.setScalar(heightFade);
         this.shadowMat.opacity = 0.62 * heightFade;

@@ -478,6 +478,9 @@ export class SynthwaveScene {
       const child = group.children.pop();
       if (!child) continue;
       child.traverse((obj) => {
+        if (obj instanceof THREE.InstancedMesh) {
+          obj.dispose();
+        }
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
           geoms.add(obj.geometry);
           if (disposeMaterials) {
@@ -697,6 +700,9 @@ export class SynthwaveScene {
       const child = this.rinkGroup.children[i];
       if (!child || child === keep) continue;
       child.traverse((obj) => {
+        if (obj instanceof THREE.InstancedMesh) {
+          obj.dispose();
+        }
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
           geoms.add(obj.geometry);
           const list = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -787,32 +793,83 @@ export class SynthwaveScene {
     east.position.set(hw, wallH * 0.5, 0);
     this.rinkGroup.add(north, south, west, east);
 
-    // Corner arena light pylons + overhead cyber stadium ring (frames skyline dramatically!)
-    const pylonGeom = new THREE.CylinderGeometry(0.28, 0.44, 7.5, 8);
-    pylonGeom.translate(0, 3.75, 0);
+    // Sculpted grounded corner arena stanchions (plinth + tapered shaft + glowing halo cap)
+    const baseGeom = new THREE.CylinderGeometry(0.68, 0.85, 0.4, 8);
+    baseGeom.translate(0, 0.2, 0);
+    const pylonGeom = new THREE.CylinderGeometry(0.24, 0.36, 7.6, 8);
+    pylonGeom.translate(0, 4.0, 0);
+    const capGeom = new THREE.TorusGeometry(0.55, 0.1, 8, 20);
+    capGeom.rotateX(Math.PI / 2);
     const pylonMat = new THREE.MeshStandardMaterial({
-      color: 0x168ea8,
-      emissive: 0x0d7491,
-      emissiveIntensity: 0.9,
-      roughness: 0.3,
+      color: 0x1b2452,
+      emissive: 0x104568,
+      emissiveIntensity: 0.72,
+      roughness: 0.35,
     });
+    const capMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
+        const px = sx * (hw + 0.65);
+        const pz = sz * (hl + 0.65);
+        const b = new THREE.Mesh(baseGeom, pylonMat);
+        b.position.set(px, 0, pz);
         const p = new THREE.Mesh(pylonGeom, pylonMat);
-        p.position.set(sx * (hw + 0.5), 0, sz * (hl + 0.5));
-        this.rinkGroup.add(p);
+        p.position.set(px, 0, pz);
+        const c = new THREE.Mesh(capGeom, capMat);
+        c.position.set(px, 7.75, pz);
+        this.rinkGroup.add(b, p, c);
       }
     }
+
+    // Instanced cyber-stadium skyline towers framing the Figure arena 360° horizon (2 draw calls!)
+    const towerCount = 32;
+    const towerMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshBasicMaterial({ color: 0x140b30 }),
+      towerCount,
+    );
+    const trimMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.04, 0.14, 1.04),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      towerCount,
+    );
+    const dummy = new THREE.Object3D();
+    const cCyan = new THREE.Color(0x00c8e8);
+    const cMag = new THREE.Color(0xd926b8);
+    for (let i = 0; i < towerCount; i += 1) {
+      const ang = (i / towerCount) * Math.PI * 2;
+      const rad = Math.max(hw, hl) + 18 + (i % 3) * 8;
+      const w = 4.2 + (i % 4) * 1.4;
+      const h = 8.5 + ((i * 13) % 17);
+      const tx = Math.cos(ang) * rad * 1.25;
+      const tz = Math.sin(ang) * rad * 1.05;
+      dummy.position.set(tx, h * 0.5 - 2, tz);
+      dummy.rotation.set(0, -ang + Math.PI * 0.5, 0);
+      dummy.scale.set(w, h, 3.6);
+      dummy.updateMatrix();
+      towerMesh.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(tx, h - 2.1, tz);
+      dummy.scale.set(w, 1, 3.6);
+      dummy.updateMatrix();
+      trimMesh.setMatrixAt(i, dummy.matrix);
+      trimMesh.setColorAt(i, i % 2 === 0 ? cCyan : cMag);
+    }
+    towerMesh.instanceMatrix.needsUpdate = true;
+    trimMesh.instanceMatrix.needsUpdate = true;
+    if (trimMesh.instanceColor) trimMesh.instanceColor.needsUpdate = true;
+    this.rinkGroup.add(towerMesh, trimMesh);
+
     const haloRing = new THREE.Mesh(
-      new THREE.TorusGeometry(Math.max(hw, hl) * 0.92, 0.16, 8, 64),
+      new THREE.TorusGeometry(Math.max(hw, hl) * 0.96, 0.14, 8, 64),
       new THREE.MeshBasicMaterial({
         color: 0xff2bd6,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.36,
       }),
     );
     haloRing.rotation.x = Math.PI / 2;
-    haloRing.position.set(0, 10.5, 0);
+    haloRing.position.set(0, 11.2, 0);
     this.rinkGroup.add(haloRing);
   }
 
@@ -880,19 +937,21 @@ export class SynthwaveScene {
           ring.position.set(el.x, 0.09, el.z);
           this.rinkDynamicGroup.add(ring);
           if (el.active) {
-            const cone = new THREE.Mesh(
-              new THREE.CylinderGeometry(el.radius * 0.45, el.radius * 0.92, 8.2, 24, 1, true),
+            // Crisp ground-hugging inner spotlight ring (replaced blurry vertical cylinder cone!)
+            const pool = new THREE.Mesh(
+              new THREE.RingGeometry(0.6, el.radius * 0.72, 32),
               new THREE.MeshBasicMaterial({
                 color: 0xff2bd6,
                 transparent: true,
-                opacity: 0.045,
+                opacity: 0.16,
                 side: THREE.DoubleSide,
                 depthWrite: false,
               }),
             );
-            cone.position.set(el.x, 4.1, el.z);
-            cone.userData['pulse'] = true;
-            this.rinkDynamicGroup.add(cone);
+            pool.rotation.x = -Math.PI / 2;
+            pool.position.set(el.x, 0.07, el.z);
+            pool.userData['pulse'] = true;
+            this.rinkDynamicGroup.add(pool);
           }
         } else if (el.kind === 'finale') {
           const disc = new THREE.Mesh(
@@ -911,7 +970,7 @@ export class SynthwaveScene {
       }
     }
 
-    const pulse = 0.032 + 0.018 * Math.sin(elapsedSec * 4.2);
+    const pulse = 0.12 + 0.06 * Math.sin(elapsedSec * 4.2);
     for (const child of this.rinkDynamicGroup.children) {
       if (child.userData['pulse'] && child instanceof THREE.Mesh && child.material instanceof THREE.MeshBasicMaterial) {
         child.material.opacity = pulse;
@@ -1029,7 +1088,7 @@ export class SynthwaveScene {
     attractPaused: boolean;
     garageMode: boolean;
     reducedMotion: boolean;
-    ghostState?: { pos: THREE.Vector3; yaw: number; visible: boolean };
+    ghostState?: { pos: THREE.Vector3; yaw: number; visible: boolean; pose?: number };
   }): void {
     const { dt, elapsedSec, skater, snapshot, attractMode, attractPaused, garageMode, reducedMotion } = params;
     const uTime = this.skyMat.uniforms['uTime'];
@@ -1062,9 +1121,11 @@ export class SynthwaveScene {
     if (garageMode) {
       this.skaterMesh.root.position.set(0, 0, 0);
       this.skaterMesh.root.rotation.set(0, 0, 0);
+      this.skaterMesh.setGroundSlope(0, 0);
       this.horizonGroup.position.set(0, 0, 0);
       this.groundMesh.position.y = -0.02;
       this.mountainGroup.position.y = 0;
+      this.sunMesh.position.y = 62;
       const uOff = this.groundMat.uniforms['uOffset'];
       if (uOff && uOff.value instanceof THREE.Vector2) {
         uOff.value.set(0, 0);
@@ -1081,9 +1142,13 @@ export class SynthwaveScene {
 
       this.skaterMesh.root.position.set(skater.x, skater.y, skater.z);
       this.skaterMesh.root.rotation.set(0, -skater.heading, 0);
+      this.skaterMesh.setGroundSlope(0, 0);
       this.skaterMesh.updatePose(skater, snapshot.beatPhase);
-      // Offset horizon behind the rink while keeping sun & wireframe mountain backdrop visible
-      this.horizonGroup.position.set(0, -1.8, -120);
+      // Showcase iconic synthwave sun & mountains behind the arena skyline
+      this.horizonGroup.position.set(0, -1.6, -135);
+      this.groundMesh.position.y = -3.4;
+      this.mountainGroup.position.y = 0;
+      this.sunMesh.position.y = 54;
       const uOff = this.groundMat.uniforms['uOffset'];
       if (uOff && uOff.value instanceof THREE.Vector2) {
         uOff.value.set(0, 0);
@@ -1121,6 +1186,7 @@ export class SynthwaveScene {
       this.skaterMesh.root.position.set(wp.x, wp.y, wp.z);
       const yaw = Math.atan2(trackFrame.tangent.x, -trackFrame.tangent.z);
       this.skaterMesh.root.rotation.set(0, -yaw, 0);
+      this.skaterMesh.setGroundSlope(trackFrame.slope, trackFrame.bankAngle);
       this.skaterMesh.updatePose(skater, snapshot.beatPhase);
 
       // Anchor horizon 1:1 horizontally & vertically; sink canyon floor & mountains TOGETHER on steep downhill descents
@@ -1159,7 +1225,7 @@ export class SynthwaveScene {
         const op = snapshot.spline.trackToWorld(obs.s, obs.lateral, 0);
         mesh.position.set(op.x, op.y, op.z);
         const oYaw = Math.atan2(f.tangent.x, -f.tangent.z);
-        mesh.rotation.set(f.slope, -oYaw, f.bankAngle);
+        mesh.rotation.set(f.slope, -oYaw, -f.bankAngle);
         mesh.visible =
           !(obs.hit && obs.kind !== 'ramp') &&
           !(obs.kind === 'beat_gate' && obs.s - skater.s < -0.4);
@@ -1226,11 +1292,14 @@ export class SynthwaveScene {
       }
     }
 
-    // Ghost skater visibility
+    // Ghost skater visibility & pose animation
     if (params.ghostState && params.ghostState.visible) {
       this.ghostMesh.root.visible = true;
       this.ghostMesh.root.position.copy(params.ghostState.pos);
       this.ghostMesh.root.rotation.set(0, params.ghostState.yaw, 0);
+      if (params.ghostState.pose !== undefined) {
+        this.ghostMesh.applyPoseCode(params.ghostState.pose);
+      }
     } else {
       this.ghostMesh.root.visible = false;
     }

@@ -174,9 +174,20 @@ async function main(): Promise<void> {
       ag?.stepFrames(2400);
       ag?.stepFrames(2400);
     });
-    await page.waitForTimeout(320);
     const resState = await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.getState().screen);
     if (resState === 'results') {
+      await page.waitForSelector('#results-dialog[open]', { state: 'visible', timeout: 5000 });
+      await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.stepFrames(6));
+      await page
+        .waitForFunction(
+          () => {
+            const el = document.querySelector('#results-dialog');
+            return el instanceof HTMLElement && parseFloat(getComputedStyle(el).opacity) >= 0.98;
+          },
+          { timeout: 4000 },
+        )
+        .catch(() => undefined);
+      await page.waitForTimeout(200);
       await captureShot('stills/desktop-results.png', 'desktop_results');
       await page.click('#btn-back-hub');
       await page.waitForTimeout(200);
