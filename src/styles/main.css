@@ -232,7 +232,7 @@ button:disabled {
   backdrop-filter: blur(10px);
   border: 1px solid var(--border-neon);
   border-radius: 18px;
-  padding: 1rem 1.15rem;
+  padding: 0.8rem 0.95rem;
   box-shadow: 0 10px 36px rgb(0 0 0 / 0.58);
 }
 

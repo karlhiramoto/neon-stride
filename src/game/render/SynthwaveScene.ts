@@ -108,9 +108,11 @@ export class SynthwaveScene {
 
   private readonly skyMesh: THREE.Mesh;
   private readonly skyMat: THREE.ShaderMaterial;
+  private readonly groundMesh: THREE.Mesh;
   private readonly groundMat: THREE.ShaderMaterial;
   private readonly sunMesh: THREE.Mesh;
   private readonly horizonGroup = new THREE.Group();
+  private readonly mountainGroup = new THREE.Group();
   private readonly trackGroup = new THREE.Group();
   private readonly rinkGroup = new THREE.Group();
   private readonly rinkDynamicGroup = new THREE.Group();
@@ -195,10 +197,10 @@ export class SynthwaveScene {
       uniforms: { uOffset: { value: new THREE.Vector2(0, 0) } },
       depthWrite: true,
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(920, 920), this.groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, -3.4, -80);
-    this.horizonGroup.add(ground);
+    this.groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(920, 920), this.groundMat);
+    this.groundMesh.rotation.x = -Math.PI / 2;
+    this.groundMesh.position.set(0, -3.4, -80);
+    this.horizonGroup.add(this.groundMesh);
 
     // Vaporwave sun anchored cleanly above the horizon line
     const sunMat = new THREE.ShaderMaterial({
@@ -212,8 +214,9 @@ export class SynthwaveScene {
     this.sunMesh.position.set(0, 62, -350);
     this.horizonGroup.add(this.sunMesh);
 
-    // Flanking wireframe neon mountain ranges
+    // Flanking wireframe neon mountain ranges (in dedicated group so steep downhill keeps them grounded!)
     this.buildHorizonMountains();
+    this.horizonGroup.add(this.mountainGroup);
     this.scene.add(this.horizonGroup);
 
     // Dynamic world groups
@@ -327,7 +330,7 @@ export class SynthwaveScene {
           height * 0.5 - 5.2,
           -280 + i * 28,
         );
-        this.horizonGroup.add(group);
+        this.mountainGroup.add(group);
       }
     }
   }
@@ -460,26 +463,9 @@ export class SynthwaveScene {
         indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
 
-      // Roadside synthwave equalizer towers every ~64m (bottom-pivoted, sunk into ground plane)
-      if (i > 2 && i % 16 === 0 && this.eqTowers.length < 40) {
-        const side = (i / 16) % 2 === 0 ? -1 : 1;
-        const tGeom = new THREE.BoxGeometry(1.25, 11.2, 1.25);
-        tGeom.translate(0, 5.6, 0);
-        const tMat = new THREE.MeshStandardMaterial({
-          color: side < 0 ? 0x168ea8 : 0xa62094,
-          emissive: side < 0 ? 0x0b586e : 0x6e0f62,
-          emissiveIntensity: 0.72,
-          roughness: 0.3,
-        });
-        const tower = new THREE.Mesh(tGeom, tMat);
-        tower.position.set(
-          f.pos.x + f.right.x * side * (hw + 5.5),
-          f.pos.y - 3.6,
-          f.pos.z + f.right.z * side * (hw + 5.5),
-        );
-        this.eqTowers.push(tower);
-        this.trackGroup.add(tower);
-      }
+      // Roadside monolith pillars cut per blind Art/Graphics/Playability reviews (Iter 07);
+      // sculpted streetlights + plinths return in Iter 11.
+      void hw;
     }
 
     const roadGeom = new THREE.BufferGeometry();
@@ -952,8 +938,12 @@ export class SynthwaveScene {
       this.skaterMesh.root.rotation.set(0, -yaw, 0);
       this.skaterMesh.updatePose(skater, snapshot.beatPhase);
 
-      // Anchor horizon 1:1 horizontally & scroll ground grid shader smoothly
-      this.horizonGroup.position.set(wp.x, wp.y * 0.85, wp.z);
+      // Anchor horizon 1:1 horizontally & vertically; sink canyon floor & mountains TOGETHER on steep downhill descents
+      this.horizonGroup.position.set(wp.x, wp.y, wp.z);
+      const downhillDrop = snapshot.mode === 'downhill' ? -58 : 0;
+      this.groundMesh.position.y = -3.4 + downhillDrop;
+      this.mountainGroup.position.y = downhillDrop;
+      this.sunMesh.position.y = snapshot.mode === 'downhill' ? 28 : 62;
       const uOff = this.groundMat.uniforms['uOffset'];
       if (uOff && uOff.value instanceof THREE.Vector2) {
         uOff.value.set(wp.x, wp.z);
@@ -1066,6 +1056,7 @@ export class SynthwaveScene {
     this.clearGroup(this.trackGroup);
     this.clearGroup(this.rinkDynamicGroup);
     this.clearGroup(this.rinkGroup);
+    this.clearGroup(this.mountainGroup);
     this.clearGroup(this.horizonGroup);
     this.skyMesh.geometry.dispose();
     this.skyMat.dispose();

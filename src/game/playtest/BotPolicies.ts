@@ -263,10 +263,14 @@ class StandardBot implements BotPolicy {
       duckHeld = true;
     }
 
-    // Mid-air spin targeting clean stomp (capped to safe single 360° airtime target)
-    if (!obs.grounded && this.params.maxSpinDeg >= 180) {
-      const targetDeg = 360;
-      if (obs.airSpinDeg < targetDeg - 14 && (obs.vy > -1.0 || obs.y > 1.2)) {
+    // Mid-air spin targeting clean stomp (stop early to account for ~28° damping coast)
+    if (obs.grounded) {
+      this.airTargetSpinDeg = 0;
+    } else if (this.params.maxSpinDeg >= 180) {
+      if (this.airTargetSpinDeg === 0) {
+        this.airTargetSpinDeg = 360;
+      }
+      if (obs.airSpinDeg < this.airTargetSpinDeg - 30 && (obs.vy > -1.5 || obs.y > 1.0)) {
         spinDir = 1;
       }
     }

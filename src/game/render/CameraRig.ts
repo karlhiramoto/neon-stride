@@ -110,10 +110,10 @@ export class CameraRig {
         const base = this.scratchBase.set(trackFrame.pos.x, trackFrame.pos.y, trackFrame.pos.z);
         desiredPos
           .copy(base)
-          .addScaledVector(fwd, isPortrait ? -12.5 : -9.8)
+          .addScaledVector(fwd, isPortrait ? -12.5 : -10.4)
           .addScaledVector(right, sway)
-          .addScaledVector(up, isPortrait ? 3.8 : 3.2);
-        desiredLook.copy(base).addScaledVector(fwd, 28).addScaledVector(up, isPortrait ? -0.4 : 0.7);
+          .addScaledVector(up, isPortrait ? 3.9 : 3.2);
+        desiredLook.copy(base).addScaledVector(fwd, 28).addScaledVector(up, isPortrait ? -0.9 : -0.15);
       } else {
         desiredPos.set(sway, 4.5, 11);
         desiredLook.set(0, 1.8, -20);

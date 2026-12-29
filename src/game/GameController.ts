@@ -2,6 +2,7 @@ import { AudioEngine, renderAuditAudioClip } from './audio/AudioEngine';
 import { DEFAULT_TUNING, decodeVariantParam, mergeTuning, type TuningConfig } from './core/TuningConfig';
 import { FIXED_DT, type GameModeId, type InputFrame, type RunResult } from './core/types';
 import { InputManager } from './input/InputManager';
+import { DownhillBombMode } from './modes/DownhillBombMode';
 import { FigureFreestyleMode } from './modes/FigureFreestyleMode';
 import type { MiniGameMode, ModeHudSnapshot } from './modes/MiniGameMode';
 import { SpeedCardioMode } from './modes/SpeedCardioMode';
@@ -359,6 +360,10 @@ export class GameController {
       this.audio.unlock();
       this.startRun('figure', this.activeSeed);
     });
+    document.getElementById('btn-play-downhill')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.startRun('downhill', this.activeSeed);
+    });
     document.getElementById('btn-retry')?.addEventListener('click', () => {
       if (this.resultsDialog?.open) void closeDialogAnimated(this.resultsDialog);
       this.startRun(this.mode.id, this.activeSeed);
@@ -433,7 +438,12 @@ export class GameController {
       this.resultsDialog.close();
     }
     this.audio.resetSequencer();
-    this.mode = modeId === 'figure' ? new FigureFreestyleMode() : new SpeedCardioMode();
+    this.mode =
+      modeId === 'figure'
+        ? new FigureFreestyleMode()
+        : modeId === 'downhill'
+          ? new DownhillBombMode()
+          : new SpeedCardioMode();
     this.mode.init(this.activeSeed, this.tuning);
     this.autopilot?.reset(this.activeSeed);
     this.auditSynthetic = null;
@@ -597,8 +607,24 @@ export class GameController {
       const el = document.getElementById(id);
       if (el) el.textContent = val;
     };
-    set('res-mode-tag', res.mode === 'figure' ? 'FIGURE & FREESTYLE JAM' : 'SPEED CARDIO RUSH');
-    set('res-title', res.mode === 'figure' ? 'ROUTINE COMPLETE!' : res.survived ? 'RUN COMPLETE!' : 'SHIELDS DEPLETED');
+    set(
+      'res-mode-tag',
+      res.mode === 'figure'
+        ? 'FIGURE & FREESTYLE JAM'
+        : res.mode === 'downhill'
+          ? 'DOWNHILL POWERSLIDE BOMB'
+          : 'SPEED CARDIO RUSH',
+    );
+    set(
+      'res-title',
+      res.mode === 'figure'
+        ? 'ROUTINE COMPLETE!'
+        : res.mode === 'downhill'
+          ? `FINISH · ${((res.downhillTimeMs ?? 0) / 1000).toFixed(2)}s`
+          : res.survived
+            ? 'RUN COMPLETE!'
+            : 'SHIELDS DEPLETED',
+    );
     set('res-score', res.score.toLocaleString());
     set('res-combo', `x${res.maxCombo}`);
     set('res-speed', `${Math.round(res.maxSpeed * 3.6)} KM/H`);
@@ -626,7 +652,12 @@ export class GameController {
     if (this.scoreEl) this.scoreEl.textContent = h.score.toLocaleString();
     if (this.speedEl) this.speedEl.textContent = `${h.speedKmh}`;
     if (this.comboEl) this.comboEl.textContent = `x${h.combo}`;
-    if (this.timerEl) this.timerEl.textContent = `${Math.ceil(h.timeRemainingSec)}s`;
+    if (this.timerEl) {
+      this.timerEl.textContent =
+        h.mode === 'downhill'
+          ? `${h.timeRemainingSec.toFixed(1)}s`
+          : `${Math.ceil(h.timeRemainingSec)}s`;
+    }
     if (this.bpmValEl) this.bpmValEl.textContent = `${h.bpm}`;
     if (this.beatDotEl) {
       const pulse = Math.max(0, 1 - snap.beatPhase * 4);
@@ -635,8 +666,14 @@ export class GameController {
     if (this.waveEl) this.waveEl.textContent = h.waveLabel ?? 'CARDIO';
     if (this.shieldsEl) {
       if (h.mode === 'figure') {
+        this.shieldsEl.setAttribute('aria-label', 'Judge Mode');
         this.shieldsEl.textContent = h.spinRpm && h.spinRpm > 0 ? `${h.spinRpm} RPM` : '3 JUDGES';
+      } else if (h.mode === 'downhill') {
+        this.shieldsEl.setAttribute('aria-label', 'Distance Remaining');
+        const remM = Math.max(0, (h.courseLengthM ?? 2600) - h.distanceM);
+        this.shieldsEl.textContent = `${remM}m LEFT`;
       } else {
+        this.shieldsEl.setAttribute('aria-label', 'Energy Shields');
         const cur = h.shieldsRemaining ?? 0;
         const max = h.maxShields ?? 3;
         this.shieldsEl.textContent = '◆'.repeat(cur) + '◇'.repeat(Math.max(0, max - cur));

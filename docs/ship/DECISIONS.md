@@ -183,3 +183,30 @@ Completed Wave 1 vertical slice (5 merges) and executed the full 5-critic panel 
 ### Follow-ups
 - Wave 2 next: `Iter 07` (`DownhillBombMode`, 3-mode Hub), `Iter 08` (Tilt-to-Carve + Arcade Thumb Pads), `Iter 09` (`ProgressionStore` + 3D Garage), `Iter 10` (Daily + `#ghost=` + Full Audit #2).
 - Wave 3: Cut/replace bare prism monoliths & ladder-rung skid bars, add sun/mountain skybox to Figure rink, widen Figure `skilled` vs `pro` spread, fix Cardio `skilled` 50% survival & hidden `cardioBpm`, master Audio (`Iter 15`).
+
+---
+
+## ADR-007: Downhill Powerslide Bomb Mode, Full 3-Mode Hub & Monolith Cut (Iter 07 / Audit 005)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 07` / `Audit 005` (`PR #7`)
+- **Status:** Accepted
+- **Target Dimension(s):** Modes, Interface/Mobile UX, Lighting/Polish, Art
+
+### Context & Root Cause
+1. Built `DownhillBombMode.ts` (2,600m `-12.5°` canyon descent, slalom gates `-0.4s`, shortcut ramps `1.32×`, 90m `SLIDE RIGHT »»` turn warnings, 3 monotonic sector splits) and enabled the full 3-mode Hub `ModeCarousel`.
+2. **Caught major 3D downhill bug via visual inspection:** flat `groundMesh` (`wp.y * 0.85 - 3.4`) buried the `-12.5°` road & skater. Fixed to anchor `horizonGroup.y = wp.y` 1:1 and sink `groundMesh` + `mountainGroup` together to `-58` (`sunMesh.y = 28`) on Downhill.
+3. **Software Critic Loop 1 (`CHANGES REQUESTED`, `P1=1, P2=3, P3=3, P4=3`):** Fixed narrow-track (`2.5–4.0m`) spawning & complete `auditGeometry()`, deep-cloned snapshots/callouts, monotonic splits + unified 1000ms floor, world-coord `crashHotspots`, powerslide yaw offset on `skidMarks`, dynamic `#hud-shields` `aria-label`, Downhill tenths timer (`5.1s`), and real skid-mark timing check in `tests/modes.test.ts`.
+4. **R1 Split Verdict Rework:** Cut bare untextured `eqTowers` slab monoliths (requested as "One Thing to Cut" by every critic across `003–005`), tightened 3-card Desktop Hub framing & single-row keycaps above skater's ring, and decoupled `airSpinStop` in `BotPolicies.ts` (`Downhill` wipeouts `6.7→0.0–0.2`, composite `80.6→83.5/100`).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **27/27 PASS**, clean Release `dist/` zero debug-hook leaks (`129.99 kB` / `37.28 kB` gzip).
+- **Playtest (`10 seeds × 4 personas × 3 modes = 120 runs`):** `Hard Gate: PASS`, `Overall: 83.6/100` (`cardio 86.0`, `figure 81.3`, `downhill 83.5`), `0` violations.
+- **Blind Shuffled R2 Panel (`005` vs `004`) — Unanimous 3–0 WIN:**
+  - Art (`iter07-r2-c1`): **`005` WINS (High)** — `4.5` vs `3.75`
+  - Graphics (`iter07-r2-c2`): **`005` WINS (Mod 68%)** — **`6.04` vs `5.78`** (`0` `#FFFFFF` clip on all common stills, `14/14` IHDR, `0` errors)
+  - Playability (`iter07-r2-c1`): **`005` WINS (High)** — all 3 modes live, clean 3-card Hub & rotation parity
+
+### Follow-ups
+- Wave 2 remaining: `Iter 08` (Tilt-to-Carve + Arcade Thumb Pads), `Iter 09` (`ProgressionStore` + 3D Garage + Career + 8 Achievements + `audio.setSkateStyle()`), `Iter 10` (Daily + `#ghost=` + Share Card + Full Audit #2).
+- Wave 3: Cut magenta plank skids → tapered plasma ribbons, add ramp directional chevrons & contact shadows, Figure rink skybox/arena lights, fix Cardio `skilled 50%` & hidden `cardioBpm`, widen Figure `skilled`/`pro` spread, Downhill DNF timer, Snap Boost net speed/VFX, lighter callout typography, Audio mastering (`Iter 15`).
