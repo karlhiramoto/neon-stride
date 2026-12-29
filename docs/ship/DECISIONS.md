@@ -156,3 +156,30 @@ Completed Wave 1 vertical slice (5 merges) and executed the full 5-critic panel 
 ### Follow-ups
 - Wave 2 (`Iter 06–10`): Ship Figure, Downhill, Tilt/Pads, Progression/Garage, Daily/Ghost + Full Audit #2.
 - Wave 3 (`Iter 11–15`): Fix hub road-start seam, bare prism monoliths, ladder-rung skids, drone survival inversion, live `cardioBpm` HUD, and full Audio mix mastering (`-14..-16 LUFS`, `+0.35..+0.80` stereo corr) + Full Audit #3.
+
+---
+
+## ADR-006: Figure & Freestyle Jam Mode, R1 Split-Verdict Rework & Capture Guard (Iter 06 / Audit 004)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 06` / `Audit 004` (`PR #6`)
+- **Status:** Accepted
+- **Target Dimension(s):** Modes, Core Experience, Interface/Mobile UX
+
+### Context & Root Cause
+1. Built `FigureFreestyleMode.ts` (75s `48m×34m` cyber rink, Floor Flow Ribbons, Launch Arcs, Spotlight Spin Rings, Golden Finale Stop, 3-Judge `1.0–10.0` flip scorecard) and enabled the 2-mode `ModeCarousel`.
+2. **Software Critic Loop 1 (`CHANGES REQUESTED`, `P1=1, P2=3, P3=5, P4=2`):** Caught stray `}` in `src/styles/main.css` (hiding carousel footer & breaking `#gesture-surface` z-index), unconditionally closed S-arc ribbon #3, `goToHub()` leaving rink frozen, mutable snapshot/result array leaks, non-deduplicated rink disposal, raw-input `moveCounts`, spotlights glowing during finale, transient `vy` spin check, and reduced-motion judge card. All fixed!
+3. **Blind R1 Split Verdict (`Art: 004`, `Graphics: 003`, `Playability: 003`):** Playability caught `Figure` `skillSeparation: 2.3/25` (`novice 20.2 > skilled 19.5 / pro 19.7`) caused by bot `reactionFrames` delaying mid-air spin release past `landingToleranceDeg`. Decoupling mid-air spin stop in `BotPolicies.ts` dropped Figure wipeouts `17.6→0.6` (`21→26→27/30`, composite `63.3→81.3`) and Cardio wipeouts `8.4–8.5→1.1–1.9` (`pro 959k`, `100%` surv!). Also added overhead stadium halo ring, dual-ring launch arcs, `128`-seg ribbons, `3 JUDGES`/`EDGE CHARGE` HUD labels, and better Hub camera framing.
+4. **Honest Mistake Logged:** Passing `--out` instead of `--audit 004` on the initial capture defaulted `capture-evidence.ts` to `--audit 001` and overwrote `artifacts/ship-audits/001/` (`002`, `003`, and `004` remain 100% intact). Hardened `scripts/capture-evidence.ts` to strictly require `--audit <NNN>` and reject unknown flags.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **26/26 PASS**, zero CSS warnings, clean Release `dist/` zero debug-hook leaks (`117.88 kB` / `35.05 kB` gzip).
+- **Playtest (`10 seeds × 4 personas × 2 modes`):** `Hard Gate: PASS`, `Overall: 83.7/100` (`cardio 86.0`, `figure 81.3`), `0` violations.
+- **Blind Shuffled R2 Panel (`004` vs `003`) — Unanimous 3–0 WIN:**
+  - Art (`iter06-r2-c1`): **`004` WINS (High)** — `4.5` vs `3.9`
+  - Graphics (`iter06-r2-c2`): **`004` WINS (Low 55%)** — `5.36` vs `5.30` (`coldLoad=1779.8ms` 2× faster, `0.00%` white clip 11/13 shots)
+  - Playability (`iter06-r2-c1`): **`004` WINS (High)** — Cardio `pro 959k` / `1.1` wipes vs `564k` / `8.5` wipes
+
+### Follow-ups
+- Wave 2 next: `Iter 07` (`DownhillBombMode`, 3-mode Hub), `Iter 08` (Tilt-to-Carve + Arcade Thumb Pads), `Iter 09` (`ProgressionStore` + 3D Garage), `Iter 10` (Daily + `#ghost=` + Full Audit #2).
+- Wave 3: Cut/replace bare prism monoliths & ladder-rung skid bars, add sun/mountain skybox to Figure rink, widen Figure `skilled` vs `pro` spread, fix Cardio `skilled` 50% survival & hidden `cardioBpm`, master Audio (`Iter 15`).

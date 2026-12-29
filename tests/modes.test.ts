@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING, mergeTuning } from '../src/game/core/TuningConfig';
 import { launchFromRamp, triggerWipeout } from '../src/game/core/SkaterPhysics';
 import { EMPTY_INPUT, FIXED_DT, type TrickEvent } from '../src/game/core/types';
+import { FigureFreestyleMode } from '../src/game/modes/FigureFreestyleMode';
 import { SpeedCardioMode } from '../src/game/modes/SpeedCardioMode';
 
 describe('SpeedCardioMode', () => {
@@ -88,5 +89,78 @@ describe('SpeedCardioMode', () => {
     const res = mode.buildResult();
     expect(res.creditsEarned).toBeGreaterThanOrEqual(15);
     expect(Number.isFinite(res.score)).toBe(true);
+  });
+});
+
+describe('FigureFreestyleMode', () => {
+  it('passes geometry audit across multiple seeds, preserves determinism/cloning, and clamps 3-judge scores to 1.0..10.0', () => {
+    for (const seed of [7, 42, 20261229]) {
+      const m = new FigureFreestyleMode();
+      m.init(seed, DEFAULT_TUNING);
+      expect(m.auditGeometry()).toEqual([]);
+    }
+
+    const mode = new FigureFreestyleMode();
+    const twin = new FigureFreestyleMode();
+    const cfg = mergeTuning(DEFAULT_TUNING, { figure: { durationSec: 14 } });
+    mode.init(42, cfg);
+    twin.init(42, cfg);
+    for (let i = 0; i < 60 * 15; i += 1) {
+      const obs = mode.getObservation();
+      const inp = {
+        ...EMPTY_INPUT,
+        steer: 0.35,
+        jumpPressed: i % 120 === 20,
+        spinDir: !obs.grounded || obs.inSpotlight ? (1 as const) : (0 as const),
+        powerslideHeld: Boolean(obs.finaleActive && obs.inFinaleZone),
+      };
+      mode.step(FIXED_DT, inp);
+      twin.step(FIXED_DT, inp);
+      if (mode.isFinished()) break;
+    }
+    expect(mode.isFinished()).toBe(true);
+    expect(mode.skater.score).toBe(twin.skater.score);
+    const snap = mode.getRenderSnapshot();
+    const r0 = snap.rinkElements.find((e) => e.kind === 'ribbon');
+    if (r0?.points[0]) {
+      const origX = r0.points[0].x;
+      r0.points[0].x = 999999;
+      expect(mode.getRenderSnapshot().rinkElements.find((e) => e.kind === 'ribbon')?.points[0]?.x).toBe(origX);
+    }
+    const res = mode.buildResult();
+    const js = res.judgeScores;
+    expect(js).toBeDefined();
+    if (!js) return;
+    expect(js.technical).toBeGreaterThanOrEqual(1.0);
+    expect(js.technical).toBeLessThanOrEqual(10.0);
+    expect(js.flow).toBeGreaterThanOrEqual(1.0);
+    expect(js.flow).toBeLessThanOrEqual(10.0);
+    expect(js.style).toBeGreaterThanOrEqual(1.0);
+    expect(js.style).toBeLessThanOrEqual(10.0);
+    expect(js.total).toBeGreaterThanOrEqual(3.0);
+    expect(js.total).toBeLessThanOrEqual(30.0);
+    expect(['S+', 'S', 'A', 'B', 'C']).toContain(js.grade);
+  });
+
+  it('activates finale zone during final 10 seconds and credits finale stop powerslide', () => {
+    const mode = new FigureFreestyleMode();
+    mode.init(99, mergeTuning(DEFAULT_TUNING, { figure: { durationSec: 12 } }));
+    let sawFinale = false;
+    for (let i = 0; i < 60 * 13; i += 1) {
+      if (mode.skater.elapsedSec >= 2.2 && !mode.isFinished()) {
+        // Place skater inside center finale zone to verify trigger deterministically
+        mode.skater.x = 0;
+        mode.skater.z = 0;
+      }
+      mode.step(FIXED_DT, {
+        ...EMPTY_INPUT,
+        steer: 0.8,
+        powerslideHeld: mode.skater.elapsedSec >= 2.3,
+      });
+      if (mode.getHudState().finaleActive) sawFinale = true;
+      if (mode.isFinished()) break;
+    }
+    expect(sawFinale).toBe(true);
+    expect(mode.buildResult().finaleStopTriggered).toBe(true);
   });
 });

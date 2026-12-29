@@ -45,7 +45,7 @@
             <span class="hud-unit">KM/H</span>
             <span id="hud-bpm" class="hud-bpm"><span class="beat-dot" aria-hidden="true"></span><span id="hud-bpm-val">118</span> BPM</span>
           </div>
-          <div class="hud-bar-label">SLIDE CHARGE</div>
+          <div id="hud-slide-label" class="hud-bar-label">SLIDE CHARGE</div>
           <div class="hud-bar"><div id="hud-slide-fill" class="hud-bar-fill hud-slide-fill"></div></div>
         </div>
         <div class="hud-pill hud-flow-box">
@@ -67,9 +67,9 @@
         </button>
       </div>
 
-      <section id="mode-carousel" class="carousel carousel-single" aria-label="Skating mode">
-        <div class="carousel-track" role="group" aria-label="Mode cards">
-          <article class="hub-mode-card" role="group" aria-label="Speed Cardio Rush">
+      <section id="mode-carousel" class="carousel" aria-roledescription="carousel" aria-label="Skating modes">
+        <div class="carousel-track" tabindex="0" role="group" aria-label="Mode cards">
+          <article class="hub-mode-card" role="group" aria-roledescription="slide" aria-label="1 of 2" data-marker-name="Speed Cardio Rush">
             <span class="mode-tag">CARDIO · 90S · 118–146 BPM</span>
             <h2>Speed Cardio Rush</h2>
             <p>Pump on the beat, carve hairpins, dodge laser bars, and snap-boost past 115 km/h.</p>
@@ -89,8 +89,29 @@
               SKATE NOW
             </button>
           </article>
+
+          <article class="hub-mode-card" role="group" aria-roledescription="slide" aria-label="2 of 2" data-marker-name="Figure &amp; Freestyle Jam">
+            <span class="mode-tag">FREESTYLE · 75S · 3 JUDGES</span>
+            <h2>Figure &amp; Freestyle Jam</h2>
+            <p>Trace glowing rink ribbons, stomp Axel jump-spins, and nail the golden finale stop.</p>
+            <div class="hub-controls-hint hint-touch">
+              <span>Drag: Carve</span>
+              <span>Swipe Up: Axel</span>
+              <span>Hold Down: Slide</span>
+              <span>Q/E: Spin</span>
+            </div>
+            <div class="hub-controls-hint hint-desktop">
+              <span>A/D: Carve</span>
+              <span>Space: Jump</span>
+              <span>Q/E: Spin</span>
+              <span>Shift: Finale Stop</span>
+            </div>
+            <button id="btn-play-figure" type="button" class="btn-primary btn-cta">
+              ENTER RINK
+            </button>
+          </article>
         </div>
-        <div class="carousel-footer" hidden>
+        <div class="carousel-footer">
           <button type="button" class="carousel-nav-btn" data-direction="previous" aria-label="Previous mode">‹</button>
           <nav class="carousel-markers" aria-label="Choose a mode"></nav>
           <button type="button" class="carousel-nav-btn" data-direction="next" aria-label="Next mode">›</button>
@@ -116,8 +137,19 @@
 
     <!-- Native Modal <dialog>: Post-Run Scorecard -->
     <dialog id="results-dialog" class="modal-dialog" aria-labelledby="res-title">
-      <span class="mode-tag">SPEED CARDIO RUSH</span>
+      <span id="res-mode-tag" class="mode-tag">SPEED CARDIO RUSH</span>
       <h1 id="res-title">RUN COMPLETE!</h1>
+      <div id="res-judges" class="judge-panel" hidden>
+        <div class="judge-row">
+          <div class="judge-card"><span class="hud-label">TECH</span><strong id="judge-tech">0.0</strong></div>
+          <div class="judge-card"><span class="hud-label">FLOW</span><strong id="judge-flow">0.0</strong></div>
+          <div class="judge-card"><span class="hud-label">STYLE</span><strong id="judge-style">0.0</strong></div>
+        </div>
+        <div class="judge-total-row">
+          <strong id="judge-total">0.0 / 30</strong>
+          <span id="judge-grade" class="judge-grade">A</span>
+        </div>
+      </div>
       <div class="results-grid">
         <div><span class="hud-label">SCORE</span><strong id="res-score">0</strong></div>
         <div><span class="hud-label">MAX COMBO</span><strong id="res-combo">x1</strong></div>

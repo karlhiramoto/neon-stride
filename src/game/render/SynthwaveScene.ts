@@ -112,10 +112,14 @@ export class SynthwaveScene {
   private readonly sunMesh: THREE.Mesh;
   private readonly horizonGroup = new THREE.Group();
   private readonly trackGroup = new THREE.Group();
+  private readonly rinkGroup = new THREE.Group();
+  private readonly rinkDynamicGroup = new THREE.Group();
   private readonly obstacleGroup = new THREE.Group();
   private readonly skidGroup = new THREE.Group();
   private readonly eqTowers: THREE.Mesh[] = [];
   private builtSpline: TrackSpline | null = null;
+  private builtRinkKey = '';
+  private lastRinkDynamicSig = '';
   private readonly scratchAliveIds = new Set<number>();
   private readonly scratchBackDir = new THREE.Vector3();
   private readonly scratchSparkPos = new THREE.Vector3();
@@ -214,6 +218,9 @@ export class SynthwaveScene {
 
     // Dynamic world groups
     this.scene.add(this.trackGroup);
+    this.rinkGroup.add(this.rinkDynamicGroup);
+    this.rinkGroup.visible = false;
+    this.scene.add(this.rinkGroup);
     this.scene.add(this.obstacleGroup);
     this.scene.add(this.skidGroup);
 
@@ -538,6 +545,237 @@ export class SynthwaveScene {
     this.trackGroup.add(railL, railR, centerLine);
   }
 
+  private buildCyberRink(hw: number, hl: number): void {
+    const keep = this.rinkDynamicGroup;
+    const geoms = new Set<THREE.BufferGeometry>();
+    const mats = new Set<THREE.Material>();
+    const texs = new Set<THREE.Texture>();
+    for (let i = this.rinkGroup.children.length - 1; i >= 0; i -= 1) {
+      const child = this.rinkGroup.children[i];
+      if (!child || child === keep) continue;
+      child.traverse((obj) => {
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+          geoms.add(obj.geometry);
+          const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of list) {
+            mats.add(m);
+            if ('map' in m && m.map instanceof THREE.Texture) texs.add(m.map);
+            if ('emissiveMap' in m && m.emissiveMap instanceof THREE.Texture) texs.add(m.emissiveMap);
+          }
+        }
+      });
+      this.rinkGroup.remove(child);
+    }
+    for (const g of geoms) g.dispose();
+    for (const t of texs) t.dispose();
+    for (const m of mats) m.dispose();
+
+    // Mirrored dark indigo-glass rink surface
+    const rCanvas = document.createElement('canvas');
+    rCanvas.width = 512;
+    rCanvas.height = 512;
+    const ctx = rCanvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#0e0a2b';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.24)';
+      ctx.lineWidth = 2;
+      for (let p = 0; p <= 512; p += 64) {
+        ctx.beginPath();
+        ctx.moveTo(p, 0);
+        ctx.lineTo(p, 512);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, p);
+        ctx.lineTo(512, p);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(255, 43, 214, 0.55)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(256, 256, 92, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.42)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 256);
+      ctx.lineTo(512, 256);
+      ctx.stroke();
+    }
+    const rTex = new THREE.CanvasTexture(rCanvas);
+    rTex.colorSpace = THREE.SRGBColorSpace;
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: rTex,
+      emissive: 0x18104a,
+      emissiveMap: rTex,
+      emissiveIntensity: 0.78,
+      roughness: 0.16,
+      metalness: 0.35,
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, hl * 2), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    this.rinkGroup.add(floor);
+
+    // Perimeter neon glass boards
+    const wallH = 1.1;
+    const matCyan = new THREE.MeshStandardMaterial({
+      color: 0x0b364f,
+      emissive: 0x008fb3,
+      emissiveIntensity: 0.7,
+      transparent: true,
+      opacity: 0.68,
+      roughness: 0.25,
+    });
+    const matMag = new THREE.MeshStandardMaterial({
+      color: 0x451042,
+      emissive: 0xc220a8,
+      emissiveIntensity: 0.7,
+      transparent: true,
+      opacity: 0.68,
+      roughness: 0.25,
+    });
+    const north = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, wallH, 0.35), matCyan);
+    north.position.set(0, wallH * 0.5, -hl);
+    const south = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, wallH, 0.35), matCyan);
+    south.position.set(0, wallH * 0.5, hl);
+    const west = new THREE.Mesh(new THREE.BoxGeometry(0.35, wallH, hl * 2), matMag);
+    west.position.set(-hw, wallH * 0.5, 0);
+    const east = new THREE.Mesh(new THREE.BoxGeometry(0.35, wallH, hl * 2), matMag);
+    east.position.set(hw, wallH * 0.5, 0);
+    this.rinkGroup.add(north, south, west, east);
+
+    // Corner arena light pylons + overhead cyber stadium ring (frames skyline dramatically!)
+    const pylonGeom = new THREE.CylinderGeometry(0.28, 0.44, 7.5, 8);
+    pylonGeom.translate(0, 3.75, 0);
+    const pylonMat = new THREE.MeshStandardMaterial({
+      color: 0x168ea8,
+      emissive: 0x0d7491,
+      emissiveIntensity: 0.9,
+      roughness: 0.3,
+    });
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const p = new THREE.Mesh(pylonGeom, pylonMat);
+        p.position.set(sx * (hw + 0.5), 0, sz * (hl + 0.5));
+        this.rinkGroup.add(p);
+      }
+    }
+    const haloRing = new THREE.Mesh(
+      new THREE.TorusGeometry(Math.max(hw, hl) * 0.92, 0.16, 8, 64),
+      new THREE.MeshBasicMaterial({
+        color: 0xff2bd6,
+        transparent: true,
+        opacity: 0.42,
+      }),
+    );
+    haloRing.rotation.x = Math.PI / 2;
+    haloRing.position.set(0, 10.5, 0);
+    this.rinkGroup.add(haloRing);
+  }
+
+  private syncRinkElements(snapshot: ModeRenderSnapshot, elapsedSec: number): void {
+    const sig = snapshot.rinkElements
+      .map((el) => `${el.kind}:${el.x.toFixed(1)},${el.z.toFixed(1)}:${el.active ? 1 : 0}:${el.closed ? 1 : 0}:${el.points.length}:${Math.round(el.progress * 20)}`)
+      .join('|');
+    if (sig !== this.lastRinkDynamicSig) {
+      this.lastRinkDynamicSig = sig;
+      this.clearGroup(this.rinkDynamicGroup);
+
+      for (const el of snapshot.rinkElements) {
+        if (el.kind === 'ribbon' && el.points.length >= 2) {
+          const pts = el.points.map((p) => new THREE.Vector3(p.x, 0.09, p.z));
+          const first = pts[0];
+          if (el.closed && first) pts.push(first.clone());
+          const curve = new THREE.CatmullRomCurve3(pts, false);
+          const tube = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 128, 0.24, 8, false),
+            new THREE.MeshBasicMaterial({
+              color: el.progress >= 0.8 ? 0xffb800 : 0x00e5ff,
+              transparent: true,
+              opacity: 0.88,
+            }),
+          );
+          this.rinkDynamicGroup.add(tube);
+        } else if (el.kind === 'launch_arc') {
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(el.radius * 0.72, el.radius, 36),
+            new THREE.MeshBasicMaterial({
+              color: el.active ? 0x39ff88 : 0x245e42,
+              transparent: true,
+              opacity: el.active ? 0.92 : 0.24,
+              side: THREE.DoubleSide,
+            }),
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(el.x, 0.08, el.z);
+          this.rinkDynamicGroup.add(ring);
+          if (el.active) {
+            const inner = new THREE.Mesh(
+              new THREE.RingGeometry(el.radius * 0.35, el.radius * 0.48, 32),
+              new THREE.MeshBasicMaterial({
+                color: 0x00e5ff,
+                transparent: true,
+                opacity: 0.78,
+                side: THREE.DoubleSide,
+              }),
+            );
+            inner.rotation.x = -Math.PI / 2;
+            inner.position.set(el.x, 0.09, el.z);
+            this.rinkDynamicGroup.add(inner);
+          }
+        } else if (el.kind === 'spotlight') {
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(el.radius * 0.84, el.radius, 36),
+            new THREE.MeshBasicMaterial({
+              color: !el.active ? 0x45204d : el.progress > 0 ? 0xffb800 : 0xff2bd6,
+              transparent: true,
+              opacity: el.active ? 0.82 : 0.22,
+              side: THREE.DoubleSide,
+            }),
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(el.x, 0.09, el.z);
+          this.rinkDynamicGroup.add(ring);
+          if (el.active) {
+            const cone = new THREE.Mesh(
+              new THREE.CylinderGeometry(el.radius * 0.45, el.radius * 0.92, 8.2, 24, 1, true),
+              new THREE.MeshBasicMaterial({
+                color: 0xff2bd6,
+                transparent: true,
+                opacity: 0.045,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+              }),
+            );
+            cone.position.set(el.x, 4.1, el.z);
+            cone.userData['pulse'] = true;
+            this.rinkDynamicGroup.add(cone);
+          }
+        } else if (el.kind === 'finale') {
+          const disc = new THREE.Mesh(
+            new THREE.RingGeometry(0.4, el.radius, 40),
+            new THREE.MeshBasicMaterial({
+              color: 0xffb800,
+              transparent: true,
+              opacity: el.active ? 0.44 : 0.14,
+              side: THREE.DoubleSide,
+            }),
+          );
+          disc.rotation.x = -Math.PI / 2;
+          disc.position.set(0, 0.11, 0);
+          this.rinkDynamicGroup.add(disc);
+        }
+      }
+    }
+
+    const pulse = 0.032 + 0.018 * Math.sin(elapsedSec * 4.2);
+    for (const child of this.rinkDynamicGroup.children) {
+      if (child.userData['pulse'] && child instanceof THREE.Mesh && child.material instanceof THREE.MeshBasicMaterial) {
+        child.material.opacity = pulse;
+      }
+    }
+  }
+
   private buildObstacleMesh(obs: ModeObstacleRender): THREE.Group {
     const g = new THREE.Group();
     if (obs.kind === 'pylon') {
@@ -648,16 +886,63 @@ export class SynthwaveScene {
       this.clearGroup(this.trackGroup);
     }
 
+    if (snapshot.mode === 'figure') {
+      const rKey = `${snapshot.rinkHalfWidth}x${snapshot.rinkHalfLength}`;
+      if (rKey !== this.builtRinkKey) {
+        this.builtRinkKey = rKey;
+        this.lastRinkDynamicSig = '';
+        this.buildCyberRink(snapshot.rinkHalfWidth, snapshot.rinkHalfLength);
+      }
+    }
+
     // Place skater mesh in world coordinates
     const trackFrame = snapshot.spline ? snapshot.spline.sample(skater.s) : null;
     if (garageMode) {
       this.skaterMesh.root.position.set(0, 0, 0);
       this.skaterMesh.root.rotation.set(0, 0, 0);
       this.trackGroup.visible = false;
+      this.rinkGroup.visible = false;
       this.obstacleGroup.visible = false;
       this.skidGroup.visible = false;
+    } else if (snapshot.mode === 'figure') {
+      this.trackGroup.visible = false;
+      this.obstacleGroup.visible = false;
+      this.rinkGroup.visible = true;
+      this.skidGroup.visible = true;
+
+      this.skaterMesh.root.position.set(skater.x, skater.y, skater.z);
+      this.skaterMesh.root.rotation.set(0, -skater.heading, 0);
+      this.skaterMesh.updatePose(skater, snapshot.beatPhase);
+      // Offset horizon behind the rink while keeping sun & wireframe mountain backdrop visible
+      this.horizonGroup.position.set(0, -1.8, -120);
+      const uOff = this.groundMat.uniforms['uOffset'];
+      if (uOff && uOff.value instanceof THREE.Vector2) {
+        uOff.value.set(0, 0);
+      }
+      this.syncRinkElements(snapshot, elapsedSec);
+
+      if (skater.powersliding && skater.grounded && !attractMode && !reducedMotion) {
+        this.scratchBackDir.set(-Math.sin(skater.heading), 0.25, Math.cos(skater.heading));
+        this.scratchSparkPos.set(skater.x, skater.y + 0.12, skater.z);
+        this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, skater.slideCharge, 4);
+      }
+
+      const marks = snapshot.skidMarks;
+      for (let i = 0; i < this.skidPool.length; i += 1) {
+        const sm = this.skidPool[i];
+        if (!sm) continue;
+        const m = marks[marks.length - 1 - i];
+        if (!m) {
+          sm.visible = false;
+          continue;
+        }
+        sm.visible = true;
+        sm.position.set(m.x, m.y, m.z);
+        sm.rotation.set(0, -m.heading, 0);
+      }
     } else if (snapshot.spline && trackFrame) {
       this.trackGroup.visible = true;
+      this.rinkGroup.visible = false;
       this.obstacleGroup.visible = true;
       this.skidGroup.visible = true;
 
@@ -779,6 +1064,8 @@ export class SynthwaveScene {
     this.disposeComposer();
     this.clearObstaclePool();
     this.clearGroup(this.trackGroup);
+    this.clearGroup(this.rinkDynamicGroup);
+    this.clearGroup(this.rinkGroup);
     this.clearGroup(this.horizonGroup);
     this.skyMesh.geometry.dispose();
     this.skyMat.dispose();

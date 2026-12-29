@@ -59,16 +59,22 @@ function startStaticServer(rootDir: string): Promise<{ server: http.Server; url:
 }
 
 function parseAuditFlag(argv: string[]): { auditId: string; distDir: string } {
-  let auditId = '001';
+  let auditId = '';
   let distDir = path.resolve('dist-audit');
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--audit' && argv[i + 1]) {
+    const arg = argv[i];
+    if (arg === '--audit' && argv[i + 1]) {
       auditId = argv[i + 1] as string;
       i += 1;
-    } else if (argv[i] === '--dist' && argv[i + 1]) {
+    } else if (arg === '--dist' && argv[i + 1]) {
       distDir = path.resolve(argv[i + 1] as string);
       i += 1;
+    } else {
+      throw new Error(`Unknown or incomplete flag "${arg}". Usage: capture-evidence.ts --audit <NNN> [--dist <dir>]`);
     }
+  }
+  if (!/^\d{3,}$/.test(auditId)) {
+    throw new Error('Explicit --audit <NNN> is required (e.g. --audit 005) to prevent overwriting prior audits.');
   }
   return { auditId, distDir };
 }
@@ -204,6 +210,17 @@ async function main(): Promise<void> {
       ag?.stepFrames(12);
     });
     await captureShot('stills/landscape-cardio-rotated.png', 'landscape_cardio_rotated', true);
+
+    // 4b. Desktop Figure & Freestyle Jam preview shot
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.resizeNow(1280, 800);
+      ag?.startRun('figure', 20261229);
+      ag?.setAutopilot('skilled_arcade');
+      ag?.stepFrames(240);
+    });
+    await captureShot('stills/desktop-figure-action.png', 'desktop_figure_action', true);
 
     // 5. Return to Hub in Portrait for mobile hub check
     await page.setViewportSize({ width: 390, height: 844 });

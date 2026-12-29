@@ -2,6 +2,7 @@ import { AudioEngine, renderAuditAudioClip } from './audio/AudioEngine';
 import { DEFAULT_TUNING, decodeVariantParam, mergeTuning, type TuningConfig } from './core/TuningConfig';
 import { FIXED_DT, type GameModeId, type InputFrame, type RunResult } from './core/types';
 import { InputManager } from './input/InputManager';
+import { FigureFreestyleMode } from './modes/FigureFreestyleMode';
 import type { MiniGameMode, ModeHudSnapshot } from './modes/MiniGameMode';
 import { SpeedCardioMode } from './modes/SpeedCardioMode';
 import { createBotPolicy, type BotPersonaId, type BotPolicy } from './playtest/BotPolicies';
@@ -354,6 +355,10 @@ export class GameController {
       this.audio.unlock();
       this.startRun('cardio', this.activeSeed);
     });
+    document.getElementById('btn-play-figure')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.startRun('figure', this.activeSeed);
+    });
     document.getElementById('btn-retry')?.addEventListener('click', () => {
       if (this.resultsDialog?.open) void closeDialogAnimated(this.resultsDialog);
       this.startRun(this.mode.id, this.activeSeed);
@@ -399,6 +404,10 @@ export class GameController {
   private goToHub(): void {
     this.screen = 'hub';
     this.input.clearHeld();
+    if (this.mode.id !== 'cardio') {
+      this.mode = new SpeedCardioMode();
+      this.mode.init(this.activeSeed, this.tuning);
+    }
     this.syncOverlays();
   }
 
@@ -412,7 +421,7 @@ export class GameController {
     }
   }
 
-  startRun(_modeId: GameModeId = 'cardio', seed = this.activeSeed): void {
+  startRun(modeId: GameModeId = 'cardio', seed = this.activeSeed): void {
     this.activeSeed = seed;
     this.lastResult = null;
     if (this.pauseDialog?.open) {
@@ -424,17 +433,21 @@ export class GameController {
       this.resultsDialog.close();
     }
     this.audio.resetSequencer();
-    this.mode = new SpeedCardioMode();
+    this.mode = modeId === 'figure' ? new FigureFreestyleMode() : new SpeedCardioMode();
     this.mode.init(this.activeSeed, this.tuning);
     this.autopilot?.reset(this.activeSeed);
     this.auditSynthetic = null;
     this.input.clearHeld();
     this.screen = 'playing';
     this.syncOverlays();
-    const wp = this.mode.spline?.trackToWorld(0, 0, 0);
-    if (wp) {
+    if (this.mode.spline) {
+      const wp = this.mode.spline.trackToWorld(0, 0, 0);
       this.scene.skaterMesh.resetTrails(
         this.scene.skaterMesh.root.position.set(wp.x, wp.y, wp.z),
+      );
+    } else {
+      this.scene.skaterMesh.resetTrails(
+        this.scene.skaterMesh.root.position.set(this.mode.skater.x, 0, this.mode.skater.z),
       );
     }
   }
@@ -584,12 +597,26 @@ export class GameController {
       const el = document.getElementById(id);
       if (el) el.textContent = val;
     };
-    set('res-title', res.survived ? 'RUN COMPLETE!' : 'SHIELDS DEPLETED');
+    set('res-mode-tag', res.mode === 'figure' ? 'FIGURE & FREESTYLE JAM' : 'SPEED CARDIO RUSH');
+    set('res-title', res.mode === 'figure' ? 'ROUTINE COMPLETE!' : res.survived ? 'RUN COMPLETE!' : 'SHIELDS DEPLETED');
     set('res-score', res.score.toLocaleString());
     set('res-combo', `x${res.maxCombo}`);
     set('res-speed', `${Math.round(res.maxSpeed * 3.6)} KM/H`);
     set('res-snaps', String(res.snapBoostCount));
     set('res-credits', `+${res.creditsEarned} NC`);
+    const judgePanel = document.getElementById('res-judges');
+    if (judgePanel) {
+      if (res.judgeScores) {
+        judgePanel.hidden = false;
+        set('judge-tech', res.judgeScores.technical.toFixed(1));
+        set('judge-flow', res.judgeScores.flow.toFixed(1));
+        set('judge-style', res.judgeScores.style.toFixed(1));
+        set('judge-total', `${res.judgeScores.total.toFixed(1)} / 30`);
+        set('judge-grade', res.judgeScores.grade);
+      } else {
+        judgePanel.hidden = true;
+      }
+    }
   }
 
   private updateHud(): void {
@@ -607,9 +634,18 @@ export class GameController {
     }
     if (this.waveEl) this.waveEl.textContent = h.waveLabel ?? 'CARDIO';
     if (this.shieldsEl) {
-      const cur = h.shieldsRemaining ?? 0;
-      const max = h.maxShields ?? 3;
-      this.shieldsEl.textContent = '◆'.repeat(cur) + '◇'.repeat(Math.max(0, max - cur));
+      if (h.mode === 'figure') {
+        this.shieldsEl.textContent = h.spinRpm && h.spinRpm > 0 ? `${h.spinRpm} RPM` : '3 JUDGES';
+      } else {
+        const cur = h.shieldsRemaining ?? 0;
+        const max = h.maxShields ?? 3;
+        this.shieldsEl.textContent = '◆'.repeat(cur) + '◇'.repeat(Math.max(0, max - cur));
+      }
+    }
+    const slideLabelEl = document.getElementById('hud-slide-label');
+    if (slideLabelEl) {
+      slideLabelEl.textContent =
+        h.mode === 'figure' ? (h.finaleActive ? 'FINALE CHARGE' : 'EDGE CHARGE') : 'SLIDE CHARGE';
     }
     if (this.flowFillEl) {
       this.flowFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, h.flowMeter))})`;

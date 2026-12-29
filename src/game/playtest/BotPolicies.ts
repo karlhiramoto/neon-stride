@@ -138,6 +138,7 @@ class StandardBot implements BotPolicy {
   private lastBeatSign = false;
   private slideHoldFrames = 0;
   private lastJumpedBarS = -1000;
+  private airTargetSpinDeg = 0;
 
   constructor(id: Exclude<BotPersonaId, 'chaos_fuzzer'>) {
     this.id = id;
@@ -150,20 +151,25 @@ class StandardBot implements BotPolicy {
     this.lastBeatSign = false;
     this.slideHoldFrames = 0;
     this.lastJumpedBarS = -1000;
+    this.airTargetSpinDeg = 0;
   }
 
   decide(obs: PlaytestObservation): InputFrame {
     const raw =
       obs.mode === 'figure' ? this.decideRink(obs) : this.decideSpline(obs);
     const pushTap = raw.pushTap;
+    const airSpinStop = !obs.grounded ? raw.spinDir : undefined;
     raw.pushTap = false;
     this.delayQueue.push(raw);
     const delayed =
       this.delayQueue.length <= this.params.reactionFrames
         ? { ...EMPTY_INPUT }
         : (this.delayQueue.shift() ?? { ...EMPTY_INPUT });
-    // Decouple musical beat-tap accuracy from visual hazard reaction delay
+    // Decouple musical beat-tap and rhythmic mid-air spin release from visual hazard reaction delay
     delayed.pushTap = pushTap;
+    if (airSpinStop !== undefined) {
+      delayed.spinDir = airSpinStop;
+    }
     return delayed;
   }
 
@@ -330,8 +336,15 @@ class StandardBot implements BotPolicy {
       jumpPressed = true;
     }
 
-    if (!obs.grounded && this.params.maxSpinDeg >= 180) {
-      if (obs.airSpinDeg < this.params.maxSpinDeg - 18 && obs.vy > -4.0) {
+    if (obs.grounded) {
+      this.airTargetSpinDeg = 0;
+    } else if (this.params.maxSpinDeg >= 180) {
+      if (this.airTargetSpinDeg === 0) {
+        this.airTargetSpinDeg = this.params.maxSpinDeg >= 720 && obs.vy > 11.8 ? 540 : 360;
+      }
+      // Account for ~28° angular damping coast + persona noise so novice/skilled/pro differentiate cleanly
+      const stopMargin = this.id === 'pro_speedrunner' ? 30 : 32;
+      if (obs.airSpinDeg < this.airTargetSpinDeg - stopMargin && (obs.vy > -2.5 || obs.y > 0.8)) {
         spinDir = 1;
       }
     }

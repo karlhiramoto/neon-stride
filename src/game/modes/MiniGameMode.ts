@@ -27,6 +27,7 @@ export interface ModeObstacleRender {
 export interface ModeRinkElementRender {
   kind: 'ribbon' | 'launch_arc' | 'spotlight' | 'finale';
   points: Array<{ x: number; z: number }>;
+  closed?: boolean;
   x: number;
   z: number;
   radius: number;
