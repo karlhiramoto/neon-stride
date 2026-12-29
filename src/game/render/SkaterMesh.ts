@@ -149,6 +149,7 @@ export class SkaterMesh {
       metalness: 0.55,
       transparent,
       opacity,
+      depthWrite: !this.isGhost,
     });
     this.secondaryMat = new THREE.MeshStandardMaterial({
       color: pal.secondary,
@@ -158,15 +159,17 @@ export class SkaterMesh {
       metalness: 0.5,
       transparent,
       opacity,
+      depthWrite: !this.isGhost,
     });
     this.darkMat = new THREE.MeshStandardMaterial({
-      color: 0x363168,
-      emissive: 0x161238,
-      emissiveIntensity: 0.45,
-      roughness: 0.32,
-      metalness: 0.58,
+      color: 0x4a4482,
+      emissive: 0x241f56,
+      emissiveIntensity: 0.58,
+      roughness: 0.3,
+      metalness: 0.52,
       transparent,
       opacity: this.isGhost ? 0.25 : 1.0,
+      depthWrite: !this.isGhost,
       wireframe: this.isGhost,
     });
 
@@ -178,6 +181,18 @@ export class SkaterMesh {
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.28), this.primaryMat);
     stripe.position.set(0, 0.42, 0);
     this.torso.add(stripe);
+
+    // Crisp shoulder rim-light plates so hero silhouette pops against dark track & skyline
+    const shoulderGeom = new THREE.BoxGeometry(0.16, 0.07, 0.3);
+    for (const sx of [-0.24, 0.24]) {
+      const sh = new THREE.Mesh(shoulderGeom, this.primaryMat);
+      sh.position.set(sx, 0.54, 0);
+      this.torso.add(sh);
+    }
+
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.28), this.secondaryMat);
+    collar.position.set(0, 0.58, 0);
+    this.torso.add(collar);
 
     const belt = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.05, 0.27), this.primaryMat);
     belt.position.set(0, 0.08, 0);
@@ -199,6 +214,14 @@ export class SkaterMesh {
     const crest = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.36), this.primaryMat);
     crest.position.set(0, 0.9, 0);
     this.torso.add(crest);
+
+    const helmetRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.205, 0.022, 8, 24),
+      this.secondaryMat,
+    );
+    helmetRim.rotation.x = Math.PI / 2;
+    helmetRim.position.set(0, 0.71, -0.01);
+    this.torso.add(helmetRim);
 
     this.torso.position.set(0, 0.92, 0);
     this.body.add(this.torso);

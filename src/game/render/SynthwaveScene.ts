@@ -159,7 +159,7 @@ export class SynthwaveScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.99;
 
-    this.scene.fog = new THREE.FogExp2(0x09041b, 0.0044);
+    this.scene.fog = new THREE.FogExp2(0x0b0522, 0.0052);
 
     this.cameraRig = new CameraRig(this.width, this.height);
 
@@ -487,10 +487,8 @@ export class SynthwaveScene {
             const list = Array.isArray(obj.material) ? obj.material : [obj.material];
             for (const m of list) {
               mats.add(m);
-              if (m instanceof THREE.MeshStandardMaterial) {
-                if (m.map) texs.add(m.map);
-                if (m.emissiveMap) texs.add(m.emissiveMap);
-              }
+              if ('map' in m && m.map instanceof THREE.Texture) texs.add(m.map);
+              if ('emissiveMap' in m && m.emissiveMap instanceof THREE.Texture) texs.add(m.emissiveMap);
             }
           }
         }
@@ -595,6 +593,11 @@ export class SynthwaveScene {
     }
 
     if (bollardStations.length > 0) {
+      const collarMesh = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.18, 0.24, 0.22, 6),
+        new THREE.MeshBasicMaterial({ color: 0x3b2478 }),
+        bollardStations.length,
+      );
       const poleMesh = new THREE.InstancedMesh(
         new THREE.CylinderGeometry(0.08, 0.11, 3.6, 6),
         new THREE.MeshBasicMaterial({ color: 0x2a1858 }),
@@ -611,9 +614,13 @@ export class SynthwaveScene {
       for (let b = 0; b < bollardStations.length; b += 1) {
         const st = bollardStations[b];
         if (!st) continue;
-        dummy.position.set(st.px, st.py, st.pz);
+        dummy.position.set(st.px, st.py - 1.69, st.pz);
         dummy.rotation.set(0, st.yaw, 0);
         dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        collarMesh.setMatrixAt(b, dummy.matrix);
+
+        dummy.position.set(st.px, st.py, st.pz);
         dummy.updateMatrix();
         poleMesh.setMatrixAt(b, dummy.matrix);
 
@@ -622,10 +629,11 @@ export class SynthwaveScene {
         tipMesh.setMatrixAt(b, dummy.matrix);
         tipMesh.setColorAt(b, st.side < 0 ? cyan : magenta);
       }
+      collarMesh.instanceMatrix.needsUpdate = true;
       poleMesh.instanceMatrix.needsUpdate = true;
       tipMesh.instanceMatrix.needsUpdate = true;
       if (tipMesh.instanceColor) tipMesh.instanceColor.needsUpdate = true;
-      this.trackGroup.add(poleMesh, tipMesh);
+      this.trackGroup.add(collarMesh, poleMesh, tipMesh);
     }
 
     const roadGeom = new THREE.BufferGeometry();
@@ -634,43 +642,61 @@ export class SynthwaveScene {
     roadGeom.setIndex(indices);
     roadGeom.computeVertexNormals();
 
-    // Neon grid asphalt canvas texture (procedural, zero external files)
+    // Sleek matte-sheen asphalt deck with dashed cyan lane dividers (no horizontal grid bleed!)
     const gridCanvas = document.createElement('canvas');
     gridCanvas.width = 256;
     gridCanvas.height = 256;
     const gctx = gridCanvas.getContext('2d');
     if (gctx) {
-      gctx.fillStyle = '#0e0829';
+      gctx.fillStyle = '#120d2f';
       gctx.fillRect(0, 0, 256, 256);
-      gctx.strokeStyle = 'rgba(0, 229, 255, 0.58)';
-      gctx.lineWidth = 3;
-      for (let gx = 0; gx <= 256; gx += 64) {
-        gctx.beginPath();
-        gctx.moveTo(gx, 0);
-        gctx.lineTo(gx, 256);
-        gctx.stroke();
+
+      // Subtle shoulder gradient & tactile micro-sheen asphalt grain
+      const shoulder = gctx.createLinearGradient(0, 0, 256, 0);
+      shoulder.addColorStop(0, 'rgba(0, 229, 255, 0.14)');
+      shoulder.addColorStop(0.08, 'rgba(18, 13, 47, 0)');
+      shoulder.addColorStop(0.5, 'rgba(56, 38, 110, 0.12)');
+      shoulder.addColorStop(0.92, 'rgba(18, 13, 47, 0)');
+      shoulder.addColorStop(1, 'rgba(255, 43, 214, 0.14)');
+      gctx.fillStyle = shoulder;
+      gctx.fillRect(0, 0, 256, 256);
+
+      for (let i = 0; i < 420; i += 1) {
+        const px = (i * 97) % 256;
+        const py = (i * 53) % 256;
+        gctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.028)' : 'rgba(0,229,255,0.024)';
+        gctx.fillRect(px, py, 2, 2);
       }
-      gctx.strokeStyle = 'rgba(255, 43, 214, 0.42)';
-      gctx.lineWidth = 2;
-      for (let gy = 0; gy <= 256; gy += 64) {
-        gctx.beginPath();
-        gctx.moveTo(0, gy);
-        gctx.lineTo(256, gy);
-        gctx.stroke();
+
+      // Crisp solid outer edge curb lines
+      gctx.fillStyle = 'rgba(0, 229, 255, 0.78)';
+      gctx.fillRect(0, 0, 5, 256);
+      gctx.fillStyle = 'rgba(255, 43, 214, 0.78)';
+      gctx.fillRect(251, 0, 5, 256);
+
+      // Clean longitudinal dashed lane dividers
+      gctx.fillStyle = 'rgba(0, 229, 255, 0.44)';
+      for (const lx of [84, 170]) {
+        gctx.fillRect(lx, 12, 4, 84);
+        gctx.fillRect(lx, 140, 4, 84);
       }
+      gctx.fillStyle = 'rgba(160, 132, 255, 0.25)';
+      gctx.fillRect(126, 28, 3, 48);
+      gctx.fillRect(126, 156, 3, 48);
     }
     const tex = new THREE.CanvasTexture(gridCanvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
 
     const roadMat = new THREE.MeshStandardMaterial({
       map: tex,
-      emissive: 0x160f3d,
+      emissive: 0x5c68a8,
       emissiveMap: tex,
-      emissiveIntensity: 0.92,
-      roughness: 0.88,
-      metalness: 0.08,
+      emissiveIntensity: 0.42,
+      roughness: 0.76,
+      metalness: 0.14,
       side: THREE.DoubleSide,
     });
     this.trackGroup.add(new THREE.Mesh(roadGeom, roadMat));
@@ -821,26 +847,59 @@ export class SynthwaveScene {
       }
     }
 
-    // Instanced cyber-stadium skyline towers framing the Figure arena 360° horizon (2 draw calls!)
-    const towerCount = 32;
+    // Procedural cyber-stadium skyline window facade texture
+    const wCanvas = document.createElement('canvas');
+    wCanvas.width = 64;
+    wCanvas.height = 128;
+    const wctx = wCanvas.getContext('2d');
+    if (wctx) {
+      wctx.fillStyle = '#170f3b';
+      wctx.fillRect(0, 0, 64, 128);
+      for (let row = 6; row < 120; row += 10) {
+        for (let col = 6; col < 58; col += 12) {
+          const lit = ((row * 7 + col * 13) % 11) > 4;
+          if (!lit) continue;
+          wctx.fillStyle =
+            (row + col) % 3 === 0
+              ? 'rgba(0, 229, 255, 0.42)'
+              : (row * col) % 5 === 0
+                ? 'rgba(255, 184, 0, 0.34)'
+                : 'rgba(255, 43, 214, 0.34)';
+          wctx.fillRect(col, row, 7, 4);
+        }
+      }
+    }
+    const wTex = new THREE.CanvasTexture(wCanvas);
+    wTex.colorSpace = THREE.SRGBColorSpace;
+
+    // Instanced cyber-stadium skyline towers framing the Figure arena (open dead-north gap for sun!)
+    const towerAngles: number[] = [];
+    const totalSlots = 32;
+    for (let i = 0; i < totalSlots; i += 1) {
+      const ang = (i / totalSlots) * Math.PI * 2;
+      // Leave ±26° dead-north (-PI/2 = 1.5*PI) clear so vaporwave sun stays unobstructed!
+      const distFromNorth = Math.abs(Math.atan2(Math.sin(ang + Math.PI * 0.5), Math.cos(ang + Math.PI * 0.5)));
+      if (distFromNorth < 0.45) continue;
+      towerAngles.push(ang);
+    }
     const towerMesh = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshBasicMaterial({ color: 0x140b30 }),
-      towerCount,
+      new THREE.MeshBasicMaterial({ map: wTex, fog: true }),
+      towerAngles.length,
     );
     const trimMesh = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1.04, 0.14, 1.04),
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      towerCount,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true }),
+      towerAngles.length,
     );
     const dummy = new THREE.Object3D();
     const cCyan = new THREE.Color(0x00c8e8);
     const cMag = new THREE.Color(0xd926b8);
-    for (let i = 0; i < towerCount; i += 1) {
-      const ang = (i / towerCount) * Math.PI * 2;
-      const rad = Math.max(hw, hl) + 18 + (i % 3) * 8;
+    for (let i = 0; i < towerAngles.length; i += 1) {
+      const ang = towerAngles[i] ?? 0;
+      const rad = Math.max(hw, hl) + 22 + (i % 3) * 8;
       const w = 4.2 + (i % 4) * 1.4;
-      const h = 8.5 + ((i * 13) % 17);
+      const h = 8.5 + ((i * 13) % 16);
       const tx = Math.cos(ang) * rad * 1.25;
       const tz = Math.sin(ang) * rad * 1.05;
       dummy.position.set(tx, h * 0.5 - 2, tz);

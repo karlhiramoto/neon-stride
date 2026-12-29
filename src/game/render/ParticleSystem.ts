@@ -140,6 +140,17 @@ export class ParticleSystem {
     }
   }
 
+  clear(): void {
+    for (let i = 0; i < this.capacity; i += 1) {
+      const s = this.slots[i];
+      if (!s) continue;
+      s.active = false;
+      s.life = 0;
+      this.mesh.setMatrixAt(i, this.zeroMatrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
   dispose(): void {
     this.mesh.geometry.dispose();
     (this.mesh.material as THREE.Material).dispose();

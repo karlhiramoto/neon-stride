@@ -655,6 +655,7 @@ export class GameController {
 
   private goToHub(): void {
     this.screen = 'hub';
+    this.scene.particles.clear();
     this.input.clearHeld();
     if (this.mode.id !== 'cardio') {
       this.mode = new SpeedCardioMode();
@@ -716,6 +717,7 @@ export class GameController {
     }
     this.autopilot?.reset(this.activeSeed);
     this.auditSynthetic = null;
+    this.scene.particles.clear();
     this.input.clearHeld();
     this.screen = 'playing';
     this.syncOverlays();
@@ -905,6 +907,7 @@ export class GameController {
       const resStatus = document.getElementById('results-status');
       if (resStatus) resStatus.textContent = notes.join('  ');
       this.screen = 'results';
+      this.scene.particles.clear();
       this.input.clearHeld();
       this.renderResults();
       this.syncOverlays();

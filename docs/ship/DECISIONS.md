@@ -385,3 +385,37 @@ Prior audits flagged barren Figure rink horizon & abrupt floating magenta spotli
 ### Follow-ups (Queued for Iter 14 & Wave 4)
 - `Iter 14`: Replace horizontal magenta road-texture stripes with sleek dark asphalt + dashed cyan lane dividers; add procedural glowing window facades + haze fog + dead-north sun gap to Figure skyline towers (zero sun occlusion behind `desktop-results.png`); add rim-lit hero skater jacket/shoulder accents; ground downhill bollards onto shoulder edge collars; clear active particles on transition to `results` (eliminates bottom-left cyan orb); re-profile SwiftShader `p50/p95`.
 - `Wave 4`: Widen Figure `pro`/`skilled` spread & Downhill pro time spread, crisp mid-charge ring threshold, compact Results achievement pill badges, unified `BPM`/`HR` cue, subtle warm-gold Figure target beacon, `300s` full Release soak.
+
+---
+
+## ADR-014: Clean Matte Asphalt, Windowed Skyline w/ Sun Gap & Hero Rim-Lit Silhouette (Iter 14 / Audit 012)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 14` / `Audit 012` (`PR #15`)
+- **Status:** Accepted
+- **Target Dimension(s):** Visuals/Art (`5.5–6.0→6.5`), Lighting/Polish (`6.0→6.0–6.5`), Technical/Perf (`8.5–9.0→9.0`)
+
+### Context & Root Cause
+Iter 13 critics unanimously pinpointed the top remaining visual ceiling: horizontal magenta road-texture stripes mimicking world-grid bleed-through, flat windowless black Figure skyline slabs occluding the retro sun, dark-on-dark hero skater silhouettes, ungrounded roadside bollard bases, and stray particles lingering on transition to `results`.
+
+### Decision & Software Critic Fixes
+1. Replaced `gridCanvas` horizontal stripes with matte-sheen asphalt grain + `ClampToEdgeWrapping` solid cyan/magenta curbs + dashed cyan lane dividers (`anisotropy <= 4`, `emissive: 0x5c68a8` @ `0.42`).
+2. Added procedural glowing window facade texture (`wTex`, `fog: true`) to Figure skyline towers with a `±26°` dead-north gap keeping the retro sun unobstructed behind `desktop-results.png`.
+3. Added grounded `collarMesh` `InstancedMesh` plinths under every roadside bollard; tuned `FogExp2(0x0b0522, 0.0052)`.
+4. Lifted `SkaterMesh.darkMat`, added shoulder/collar rim plates, replaced boxy `helmetRim` with round `TorusGeometry(0.205, 0.022, 8, 24)` collar, and set `depthWrite: !this.isGhost` for cleaner holographic ghosts.
+5. Added `ParticleSystem.clear()` on `results`, `startRun()`, and `goToHub()`; fixed `clearGroup()` texture disposal for `MeshBasicMaterial.map`.
+6. **Software Critic (`PASS WITH NITS`, 0 P0/P1/P2):** Applied all P3 nits (`ClampToEdgeWrapping`, `anisotropy`, `startRun`/`goToHub` clears, ghost `depthWrite`).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` zero leaks (`178.00 kB` / `51.98 kB` gzip).
+- `Audit 012`: `18/18` IHDR PNGs, `0` console/WebGL errors, SwiftShader **`p50=100ms p95=100ms (-25% hitch!) fps=10.7 coldLoad=1821.9ms`**.
+- **Blind Shuffled A/B Panel (`012` vs `011`) — Unanimous 3–0 HIGH-CONFIDENCE WIN:**
+  - Art (`iter14-c1`: `Alpha=012, Beta=011`): **`012` WINS (`High`)** — Track **`6.5` vs `3.5`**, Skyline **`6.5` vs `4.0`**, Hero **`5.5` vs `3.5`**, Cohesion **`6.5` vs `4.0`**
+  - Graphics (`iter14-c2`: `Alpha=011, Beta=012`): **`012` WINS (`High`)** — Road **`6.0` vs `3.5`**, Skyline **`5.5` vs `3.5`**, Hero **`5.8` vs `4.5`**, Perf **`6.0` vs `5.5`**
+  - Playability (`iter14-c1`: `Alpha=012, Beta=011`): **`012` WINS (`High`)** — Sightlines **`6.5` vs `4.5`**, Contrast **`6.5` vs `5.0`**, Arena/Results **`7.0` vs `5.5`**, Balance **`7.0` (`93.4/100`)**
+
+### Follow-ups (Wave 4 After Iter 15 Full Audit #3)
+- Cut redundant detached 1px `railL`/`railR` outer wireframes & disconnected overhead Figure magenta hoop.
+- Fix `844×390` landscape center callout stacking blocking approaching overhead gates at `148 km/h`!
+- Upgrade `low_bar` yellow/red hurdle texture (hazard stripes + darker contact AO), cones/gates shading, Garage turntable podium, wider skate trail ribbons, and compact Results achievement pill badges.
+- Widen Figure `pro`/`skilled` ceiling (`25.16` vs `24.79`) & Downhill pro Time Trial spread.
