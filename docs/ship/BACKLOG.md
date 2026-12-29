@@ -9,17 +9,9 @@
 - [x] **Iter 01: Core Deterministic Physics & Ship Memory** *(Target: Technical / Perf, Core Experience)* — Completed in Iter 01 (`17/17` tests, Software Critic P1–P4 fixed).
 - [x] **Iter 02: Speed Cardio Rush & Headless AI Playtest/A-B Engine** *(Target: Modes, Technical / Perf, Core Experience)* — Completed in Iter 02 (`24/24` tests, `Composite 88/100`, `0` violations, Software Critic P1–P4 fixed).
 - [x] **Iter 03: 3D Synthwave Renderer, Gesture Flow & Evidence Harness** *(Target: Visuals / Art, Lighting / Polish, First Five Minutes)* — Completed in Iter 03 (`Audit 001`: 12 IHDR-verified PNGs, `0` console/WebGL errors, debug hooks stripped from `dist/`, Software Critic P1–P4 fixed; baseline scores **Art 3.0 / Graphics 4.0 / Playability 4.2**).
-- [ ] **Iter 04: 4-Layer Procedural Web Audio, DSP Analyzer, Visual/Bloom Overhaul & Modern Web UI Shell** *(Target: Audio 0->8, Art 3->6+, Graphics 4->6+, Playability 4.2->6+)*
-  - **Acceptance Criteria:**
-    - Calibrate sun shader & `UnrealBloomPass` threshold so pure-white clipping drops from `5.5–8.5%` to `< 1%`.
-    - Add dark synthwave horizon grid ground plane grounding mountains (zero floating pink void gaps).
-    - Replace blocky sky stars, harsh left-rail cyan glare wash, and stair-step opaque pink skid quads with crisp circles, tight rail stroke, glowing ribbons + bright sparks, brighter skater jacket + contact shadow.
-    - Fix yellow callout contrast (dark pill + clear of sun), same-tick callout sync, cut ambiguous `cardioBpm` readout, fix Portrait Hub & Landscape framing.
-    - Boost **Snap Boost** payoff well **above** cruise speed with clear FOV punch & speed streaks.
-    - Implement `AudioEngine.ts` (4-layer BPM synth + skate foley + `OfflineAudioContext` WAV render) + `scripts/analyze-audio.py` DSP analyzer.
-    - Implement Modern Web Guidance `<dialog>` modals (`DialogHelpers.ts`), `[popover="manual"]` toasts (`ToastManager.ts`), and accessible `ModeCarousel.ts`.
-- [ ] **Iter 05: Release Debug-Strip Gate, Baseline Fixes & Full Audit #1** *(Target: All Dimensions)*
-  - **Acceptance Criteria:** Prod `dist/` strips debug/agent hooks, `scripts/soak-release.ts` passes clean smoke soak, Full Audit #1 (5-critic panel + `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md`) completed, backlog reordered.
+- [x] **Iter 04: 4-Layer Procedural Web Audio, DSP Analyzer, Visual/Bloom Overhaul & Modern Web UI Shell** *(Target: Audio, Art, Graphics, Playability)* — Completed in Iter 04 (**Unanimous 3–0 blind A/B win over `001`**; `0.00%` white clip, `p50=66.7ms`, `0` clips/silence gaps, Software Critic P1–P4 fixed).
+- [ ] **Iter 05: Release Smoke Soak, Iter 04 Critic Fixes & Full Audit #1** *(Target: All Dimensions)*
+  - **Acceptance Criteria:** Remove `"Next Wave (Iter 06/07)"` dev-copy placeholders on Hub until real modes ship (keep single clean hero card until Iter 06); fix `"Pause Motion"` hub label & mobile touch hints (`max-width: 760px`); tune balanced bloom halo (`threshold: 0.68, strength: 0.34`); fix `FLOW METER` consistent labeling; add `scripts/soak-release.ts` on clean Release `dist/` (`debugHooksExposed: false`); run **Full Audit #1** (5-critic panel: Art, Graphics, Playability, Audio, Software/QA), write `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md`, and reorder `BACKLOG.md`.
 
 ## P1 — Full 3-Mode Game, Controls, Progression & Viral Loops (Wave 2: Merges 6–10)
 

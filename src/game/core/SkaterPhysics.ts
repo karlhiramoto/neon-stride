@@ -394,19 +394,20 @@ export function stepSkaterPhysics(
       state.speed,
       tuning.powerslideDecel,
       dt,
-      tuning.baseSpeed * 0.42,
+      tuning.baseSpeed * 0.64,
     );
   } else {
     if (state.powersliding) {
-      // Release Snap Boost if sufficiently charged
+      // Release Snap Boost clearly ABOVE cruise speed for an unmistakable payoff
       if (state.slideCharge >= tuning.snapBoostMinCharge) {
-        const chargeBonus = 0.75 + 0.45 * state.slideCharge;
-        state.speed = Math.min(
+        const chargeBonus = 0.8 + 0.45 * state.slideCharge;
+        const boostTarget = Math.min(
           tuning.maxSpeed + 8,
-          state.speed + tuning.snapBoostImpulse * chargeBonus,
+          Math.max(tuning.baseSpeed * 1.38, state.speed + tuning.snapBoostImpulse * chargeBonus),
         );
+        state.speed = boostTarget;
         state.snapBoostCount += 1;
-        state.snapBoostTimer = 0.55;
+        state.snapBoostTimer = 1.15;
         releasedSnapBoost = true;
         const pts = awardComboAndFlow(
           state,

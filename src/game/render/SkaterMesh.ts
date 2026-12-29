@@ -109,6 +109,8 @@ export class SkaterMesh {
   private leftSkateGroup: THREE.Group;
   private rightSkateGroup: THREE.Group;
   private readonly chargeRing: THREE.Mesh;
+  private readonly shadow: THREE.Mesh | null = null;
+  private readonly shadowMat: THREE.MeshBasicMaterial | null = null;
   private readonly primaryMat: THREE.MeshStandardMaterial;
   private readonly secondaryMat: THREE.MeshStandardMaterial;
   private readonly darkMat: THREE.MeshStandardMaterial;
@@ -142,51 +144,61 @@ export class SkaterMesh {
     this.primaryMat = new THREE.MeshStandardMaterial({
       color: pal.primary,
       emissive: pal.primary,
-      emissiveIntensity: this.isGhost ? 1.5 : 1.8,
-      roughness: 0.2,
-      metalness: 0.6,
+      emissiveIntensity: this.isGhost ? 0.9 : 0.72,
+      roughness: 0.25,
+      metalness: 0.55,
       transparent,
       opacity,
     });
     this.secondaryMat = new THREE.MeshStandardMaterial({
       color: pal.secondary,
       emissive: pal.secondary,
-      emissiveIntensity: this.isGhost ? 1.2 : 1.5,
-      roughness: 0.25,
-      metalness: 0.55,
+      emissiveIntensity: this.isGhost ? 0.85 : 0.68,
+      roughness: 0.28,
+      metalness: 0.5,
       transparent,
       opacity,
     });
     this.darkMat = new THREE.MeshStandardMaterial({
-      color: 0x161233,
-      roughness: 0.35,
-      metalness: 0.72,
+      color: 0x363168,
+      emissive: 0x161238,
+      emissiveIntensity: 0.45,
+      roughness: 0.32,
+      metalness: 0.58,
       transparent,
       opacity: this.isGhost ? 0.25 : 1.0,
       wireframe: this.isGhost,
     });
 
-    // Torso & jacket
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.26), this.darkMat);
+    // Torso & high-contrast cyber jacket with shoulder trims
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 0.26), this.darkMat);
     chest.position.set(0, 0.28, 0);
     this.torso.add(chest);
 
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.28), this.primaryMat);
-    stripe.position.set(0, 0.36, 0);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.28), this.primaryMat);
+    stripe.position.set(0, 0.42, 0);
     this.torso.add(stripe);
 
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.14), this.secondaryMat);
-    pack.position.set(0, 0.32, 0.16);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.05, 0.27), this.primaryMat);
+    belt.position.set(0, 0.08, 0);
+    this.torso.add(belt);
+
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.12), this.secondaryMat);
+    pack.position.set(0, 0.31, 0.17);
     this.torso.add(pack);
 
-    // Helmet + glowing visor
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 12), this.darkMat);
+    // Helmet + wraparound glowing visor + crest stripe
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 14), this.darkMat);
     helmet.position.set(0, 0.76, -0.02);
     this.torso.add(helmet);
 
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.16), this.primaryMat);
-    visor.position.set(0, 0.76, -0.14);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.18), this.primaryMat);
+    visor.position.set(0, 0.76, -0.12);
     this.torso.add(visor);
+
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.36), this.primaryMat);
+    crest.position.set(0, 0.9, 0);
+    this.torso.add(crest);
 
     this.torso.position.set(0, 0.92, 0);
     this.body.add(this.torso);
@@ -233,15 +245,27 @@ export class SkaterMesh {
 
     this.root.add(this.body);
 
-    // Grounded diegetic charge/alignment/beat ring beneath skater
-    const ringGeom = new THREE.RingGeometry(0.65, 0.86, 32);
+    // Grounded contact shadow disc + crisp thin diegetic charge/beat ring
+    if (!this.isGhost) {
+      const shadowGeom = new THREE.CircleGeometry(0.62, 24);
+      shadowGeom.rotateX(-Math.PI / 2);
+      this.shadowMat = new THREE.MeshBasicMaterial({
+        color: 0x020108,
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+      });
+      this.shadow = new THREE.Mesh(shadowGeom, this.shadowMat);
+      this.shadow.position.set(0, 0.03, 0);
+      this.root.add(this.shadow);
+    }
+    const ringGeom = new THREE.RingGeometry(0.62, 0.71, 40);
     ringGeom.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
       color: pal.primary,
       transparent: true,
-      opacity: this.isGhost ? 0 : 0.45,
+      opacity: this.isGhost ? 0 : 0.42,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     this.chargeRing = new THREE.Mesh(ringGeom, ringMat);
@@ -443,8 +467,15 @@ export class SkaterMesh {
         ringMat.color.setHex(this.primaryMat.color.getHex());
         ringMat.opacity = 0.2 + beatPulse * 0.45;
       }
-      // Keep ring projected near ground
-      this.chargeRing.position.y = Math.max(-skater.y + 0.05, -2.5);
+      // Keep ring and contact shadow projected onto ground during jumps
+      const groundOffset = Math.max(-skater.y, -2.5);
+      this.chargeRing.position.y = groundOffset + 0.05;
+      if (this.shadow && this.shadowMat) {
+        this.shadow.position.y = groundOffset + 0.03;
+        const heightFade = Math.max(0.25, 1 - skater.y * 0.16);
+        this.shadow.scale.setScalar(heightFade);
+        this.shadowMat.opacity = 0.62 * heightFade;
+      }
 
       // Update world-space wheel ribbon trails in place (zero per-frame alloc)
       this.scratchFootL.set(-0.18, 0.06, 0.12);
@@ -477,6 +508,7 @@ export class SkaterMesh {
     this.primaryMat.dispose();
     this.secondaryMat.dispose();
     this.darkMat.dispose();
+    this.shadowMat?.dispose();
     (this.chargeRing.material as THREE.Material).dispose();
     this.trailLeft.geometry.dispose();
     (this.trailLeft.material as THREE.Material).dispose();

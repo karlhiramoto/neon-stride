@@ -1,10 +1,14 @@
+import { AudioEngine, renderAuditAudioClip } from './audio/AudioEngine';
 import { DEFAULT_TUNING, decodeVariantParam, mergeTuning, type TuningConfig } from './core/TuningConfig';
-import { FIXED_DT, type GameModeId, type RunResult } from './core/types';
+import { FIXED_DT, type GameModeId, type InputFrame, type RunResult } from './core/types';
 import { InputManager } from './input/InputManager';
 import type { MiniGameMode, ModeHudSnapshot } from './modes/MiniGameMode';
 import { SpeedCardioMode } from './modes/SpeedCardioMode';
 import { createBotPolicy, type BotPersonaId, type BotPolicy } from './playtest/BotPolicies';
 import { SynthwaveScene } from './render/SynthwaveScene';
+import { closeDialogAnimated, enhanceDialog } from '../ui/DialogHelpers';
+import { initModeCarousel } from '../ui/ModeCarousel';
+import { ToastManager } from '../ui/ToastManager';
 
 export type AppScreen = 'hub' | 'playing' | 'paused' | 'results';
 
@@ -37,8 +41,9 @@ export interface AgentDebugAPI {
   };
   startRun: (mode?: GameModeId, seed?: number) => void;
   setAutopilot: (persona: BotPersonaId | null) => void;
-  injectInput: (frame: Partial<Parameters<InputManager['injectSynthetic']>[0]>) => void;
+  injectInput: (frame: Partial<InputFrame> | null) => void;
   stepFrames: (count: number) => void;
+  renderAudioClipB64: (bpm: number, bars: number, layer: 1 | 2 | 3 | 4) => Promise<{ b64: string; sampleRate: number; channels: number; durationSec: number }>;
   getPerfStats: () => {
     samples: number;
     p50Ms: number;
@@ -63,6 +68,8 @@ export class GameController {
   private readonly canvas: HTMLCanvasElement;
   private readonly scene: SynthwaveScene;
   private readonly input: InputManager;
+  private readonly audio = new AudioEngine();
+  private readonly toasts: ToastManager | null;
   private mode: MiniGameMode;
   private tuning: TuningConfig;
   private screen: AppScreen = 'hub';
@@ -72,7 +79,9 @@ export class GameController {
   private reducedMotion = false;
   private reducedMotionQuery: MediaQueryList | null = null;
   private contextLost = false;
+  private muted = false;
   private autopilot: BotPolicy | null = null;
+  private auditSynthetic: Partial<InputFrame> | null = null;
 
   private rafId = 0;
   private lastFrameMs = 0;
@@ -85,18 +94,21 @@ export class GameController {
   private webglErrors = 0;
   private resizeObserver: ResizeObserver | null = null;
 
-  // Lightweight HUD DOM refs (upgraded to full UIManager in Iter 04)
+  // DOM refs
   private readonly hudEl: HTMLElement | null;
   private readonly hubEl: HTMLElement | null;
-  private readonly resultsEl: HTMLElement | null;
+  private readonly pauseDialog: HTMLDialogElement | null;
+  private readonly resultsDialog: HTMLDialogElement | null;
   private readonly scoreEl: HTMLElement | null;
   private readonly speedEl: HTMLElement | null;
   private readonly comboEl: HTMLElement | null;
   private readonly timerEl: HTMLElement | null;
-  private readonly bpmEl: HTMLElement | null;
+  private readonly bpmValEl: HTMLElement | null;
+  private readonly beatDotEl: HTMLElement | null;
   private readonly waveEl: HTMLElement | null;
   private readonly shieldsEl: HTMLElement | null;
   private readonly flowFillEl: HTMLElement | null;
+  private readonly flowLabelEl: HTMLElement | null;
   private readonly slideFillEl: HTMLElement | null;
   private readonly calloutEl: HTMLElement | null;
   private readonly turnWarnEl: HTMLElement | null;
@@ -145,18 +157,47 @@ export class GameController {
 
     this.hudEl = document.getElementById('hud-layer');
     this.hubEl = document.getElementById('hub-overlay');
-    this.resultsEl = document.getElementById('results-overlay');
+    this.pauseDialog = document.getElementById('pause-dialog') as HTMLDialogElement | null;
+    this.resultsDialog = document.getElementById('results-dialog') as HTMLDialogElement | null;
     this.scoreEl = document.getElementById('hud-score');
     this.speedEl = document.getElementById('hud-speed');
     this.comboEl = document.getElementById('hud-combo');
     this.timerEl = document.getElementById('hud-timer');
-    this.bpmEl = document.getElementById('hud-bpm');
+    this.bpmValEl = document.getElementById('hud-bpm-val');
+    this.beatDotEl = document.querySelector('.beat-dot');
     this.waveEl = document.getElementById('hud-wave');
     this.shieldsEl = document.getElementById('hud-shields');
     this.flowFillEl = document.getElementById('hud-flow-fill');
+    this.flowLabelEl = document.getElementById('hud-flow-label');
     this.slideFillEl = document.getElementById('hud-slide-fill');
     this.calloutEl = document.getElementById('hud-callout');
     this.turnWarnEl = document.getElementById('hud-turn-warning');
+
+    const toastRegion = document.getElementById('toast-region');
+    const liveFallback = document.getElementById('aria-live-fallback');
+    this.toasts =
+      toastRegion && liveFallback ? new ToastManager(toastRegion, liveFallback) : null;
+
+    const carouselRoot = document.getElementById('mode-carousel');
+    if (carouselRoot) initModeCarousel(carouselRoot);
+
+    if (this.pauseDialog) {
+      enhanceDialog(this.pauseDialog, () => {
+        if (this.screen === 'paused' && !this.pauseDialog?.open) {
+          this.screen = 'playing';
+          this.syncOverlays();
+        }
+        this.toasts?.flushQueue();
+      });
+    }
+    if (this.resultsDialog) {
+      enhanceDialog(this.resultsDialog, () => {
+        if (this.screen === 'results') {
+          this.goToHub();
+        }
+        this.toasts?.flushQueue();
+      });
+    }
 
     const w = window.innerWidth || 1280;
     const h = window.innerHeight || 720;
@@ -165,6 +206,7 @@ export class GameController {
     this.mode.init(this.activeSeed, this.tuning);
 
     this.input = new InputManager({
+      onFirstGesture: () => this.audio.unlock(),
       onRestart: () => {
         if (this.screen !== 'hub') this.startRun(this.mode.id, this.activeSeed);
       },
@@ -185,7 +227,7 @@ export class GameController {
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
     window.addEventListener('error', this.handleWindowError);
 
-    // Audit/Dev-only autopilot & inspection hook (stripped from clean prod dist/!)
+    // Audit/Dev-only autopilot & inspection hook (completely stripped from clean prod dist/)
     if (import.meta.env.DEV || import.meta.env.VITE_AUDIT_MODE === '1') {
       const auto = params.get('autopilot') as BotPersonaId | null;
       if (auto && ['casual_novice', 'skilled_arcade', 'pro_speedrunner', 'chaos_fuzzer'].includes(auto)) {
@@ -237,7 +279,7 @@ export class GameController {
           this.autopilot.reset(this.activeSeed);
         },
         injectInput: (frame) => {
-          this.input.injectSynthetic(frame);
+          this.auditSynthetic = frame;
         },
         stepFrames: (count) => {
           const n = Math.max(0, Math.min(3600, Math.floor(count)));
@@ -256,6 +298,21 @@ export class GameController {
             reducedMotion: this.reducedMotion,
           });
           this.updateHud();
+        },
+        renderAudioClipB64: async (bpm, bars, layer) => {
+          const clip = await renderAuditAudioClip({ bpm, bars, layer });
+          let binary = '';
+          const bytes = clip.wavBytes;
+          const chunk = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+          }
+          return {
+            b64: btoa(binary),
+            sampleRate: clip.sampleRate,
+            channels: clip.channels,
+            durationSec: clip.durationSec,
+          };
         },
         getPerfStats: () => {
           const sorted = [...this.frameTimesMs].sort((a, b) => a - b);
@@ -294,15 +351,16 @@ export class GameController {
 
   private bindButtons(): void {
     document.getElementById('btn-play-cardio')?.addEventListener('click', () => {
+      this.audio.unlock();
       this.startRun('cardio', this.activeSeed);
     });
     document.getElementById('btn-retry')?.addEventListener('click', () => {
+      if (this.resultsDialog?.open) void closeDialogAnimated(this.resultsDialog);
       this.startRun(this.mode.id, this.activeSeed);
     });
     document.getElementById('btn-back-hub')?.addEventListener('click', () => {
-      this.screen = 'hub';
-      this.input.clearHeld();
-      this.syncOverlays();
+      if (this.resultsDialog?.open) void closeDialogAnimated(this.resultsDialog);
+      this.goToHub();
     });
     document.getElementById('btn-pause-toggle')?.addEventListener('click', () => {
       this.setPaused(this.screen === 'playing');
@@ -310,11 +368,38 @@ export class GameController {
     document.getElementById('btn-resume')?.addEventListener('click', () => {
       this.setPaused(false);
     });
+    document.getElementById('btn-pause-restart')?.addEventListener('click', () => {
+      if (this.pauseDialog?.open) void closeDialogAnimated(this.pauseDialog);
+      this.startRun(this.mode.id, this.activeSeed);
+    });
+    document.getElementById('btn-pause-hub')?.addEventListener('click', () => {
+      if (this.pauseDialog?.open) void closeDialogAnimated(this.pauseDialog);
+      this.goToHub();
+    });
+    const muteBtn = document.getElementById('btn-mute-toggle');
+    muteBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.muted = !this.muted;
+      this.audio.setMuted(this.muted);
+      muteBtn.textContent = this.muted ? '✕' : '♪';
+      this.toasts?.show(this.muted ? 'Audio muted' : 'Audio enabled', 1800);
+    });
+    const volInput = document.getElementById('opt-volume') as HTMLInputElement | null;
+    volInput?.addEventListener('input', () => {
+      this.audio.unlock();
+      this.audio.setVolume(Number(volInput.value) / 100);
+    });
     const motionBtn = document.getElementById('btn-motion-toggle');
     motionBtn?.addEventListener('click', () => {
       this.attractPaused = !this.attractPaused;
-      motionBtn.textContent = this.attractPaused ? 'Play Motion' : 'Pause Motion';
+      motionBtn.textContent = this.attractPaused ? 'Play' : 'Pause';
     });
+  }
+
+  private goToHub(): void {
+    this.screen = 'hub';
+    this.input.clearHeld();
+    this.syncOverlays();
   }
 
   private bindResize(): void {
@@ -330,9 +415,19 @@ export class GameController {
   startRun(_modeId: GameModeId = 'cardio', seed = this.activeSeed): void {
     this.activeSeed = seed;
     this.lastResult = null;
+    if (this.pauseDialog?.open) {
+      this.pauseDialog.removeAttribute('data-closing');
+      this.pauseDialog.close();
+    }
+    if (this.resultsDialog?.open) {
+      this.resultsDialog.removeAttribute('data-closing');
+      this.resultsDialog.close();
+    }
+    this.audio.resetSequencer();
     this.mode = new SpeedCardioMode();
     this.mode.init(this.activeSeed, this.tuning);
     this.autopilot?.reset(this.activeSeed);
+    this.auditSynthetic = null;
     this.input.clearHeld();
     this.screen = 'playing';
     this.syncOverlays();
@@ -348,20 +443,35 @@ export class GameController {
     if (this.screen === 'hub' || this.screen === 'results') return;
     this.screen = paused ? 'paused' : 'playing';
     this.input.clearHeld();
+    if (paused) {
+      if (this.pauseDialog) {
+        this.pauseDialog.removeAttribute('data-closing');
+        if (!this.pauseDialog.open) this.pauseDialog.showModal();
+      }
+    } else if (this.pauseDialog?.open) {
+      void closeDialogAnimated(this.pauseDialog);
+    }
     this.syncOverlays();
   }
 
   private syncOverlays(): void {
     if (this.hubEl) this.hubEl.hidden = this.screen !== 'hub';
     if (this.hudEl) this.hudEl.hidden = this.screen !== 'playing' && this.screen !== 'paused';
-    if (this.resultsEl) this.resultsEl.hidden = this.screen !== 'results';
-    const pauseBanner = document.getElementById('pause-banner');
-    if (pauseBanner) pauseBanner.hidden = this.screen !== 'paused';
+  }
+
+  private sampleInput(): InputFrame {
+    if (this.autopilot) {
+      return this.autopilot.decide(this.mode.getObservation());
+    }
+    const base = this.input.sample();
+    if ((import.meta.env.DEV || import.meta.env.VITE_AUDIT_MODE === '1') && this.auditSynthetic) {
+      return { ...base, ...this.auditSynthetic };
+    }
+    return base;
   }
 
   private stepSimulation(dt: number): void {
     if (this.screen === 'hub') {
-      // Gentle attract motion when not paused
       if (!this.attractPaused && !this.reducedMotion) {
         this.mode.skater.elapsedSec += dt;
         const prevS = this.mode.skater.s;
@@ -377,16 +487,62 @@ export class GameController {
         this.mode.skater.stridePhase += dt * 4.5;
         this.mode.skater.speed = 21;
       }
+      this.audio.update({
+        dt,
+        playing: false,
+        speed: 0,
+        grounded: true,
+        powersliding: false,
+        slideCharge: 0,
+        bpm: 118,
+        flowActive: false,
+        combo: 1,
+      });
       return;
     }
-    if (this.screen !== 'playing') return;
+    if (this.screen !== 'playing') {
+      this.audio.update({
+        dt,
+        playing: false,
+        speed: 0,
+        grounded: true,
+        powersliding: false,
+        slideCharge: 0,
+        bpm: 118,
+        flowActive: false,
+        combo: 1,
+      });
+      return;
+    }
 
-    const inputFrame = this.autopilot
-      ? this.autopilot.decide(this.mode.getObservation())
-      : this.input.sample();
+    const inputFrame = this.sampleInput();
     const out = this.mode.step(dt, inputFrame);
+    const hud = this.mode.getHudState();
+
+    this.audio.update({
+      dt,
+      playing: true,
+      speed: this.mode.skater.speed,
+      grounded: this.mode.skater.grounded,
+      powersliding: this.mode.skater.powersliding,
+      slideCharge: this.mode.skater.slideCharge,
+      bpm: hud.bpm,
+      flowActive: this.mode.skater.flowActive,
+      combo: this.mode.skater.combo,
+    });
+
+    for (const ev of out.events) {
+      if (ev.type === 'perfect_push') this.audio.playSfx('perfect_push');
+      else if (ev.type === 'good_push') this.audio.playSfx('push');
+      else if (ev.type === 'jump' || ev.type === 'ramp_launch') this.audio.playSfx('jump');
+      else if (ev.type === 'snap_boost') this.audio.playSfx('snap_boost');
+      else if (ev.type === 'near_miss') this.audio.playSfx('near_miss');
+      else if (ev.type === 'flow_enter') this.audio.playSfx('flow_enter');
+    }
+
     if (out.shieldHit) {
-      this.scene.cameraRig.triggerShake(0.45, 0.28);
+      this.audio.playSfx('shield_hit');
+      this.scene.cameraRig.triggerShake(0.42, 0.25);
       const wp = this.mode.spline?.trackToWorld(
         this.mode.skater.s,
         this.mode.skater.lateral,
@@ -402,20 +558,22 @@ export class GameController {
       }
     }
     if (out.releasedSnapBoost) {
-      this.scene.cameraRig.triggerShake(0.18, 0.16);
+      this.scene.cameraRig.triggerShake(0.2, 0.18);
       this.scene.particles.emitBurst(
         this.scene.skaterMesh.root.position.clone(),
         0xffb800,
-        16,
-        8,
+        18,
+        9,
       );
     }
     if (out.finished) {
+      this.audio.playSfx('finish');
       this.lastResult = this.mode.buildResult();
       this.screen = 'results';
       this.input.clearHeld();
       this.renderResults();
       this.syncOverlays();
+      if (this.resultsDialog && !this.resultsDialog.open) this.resultsDialog.showModal();
     }
   }
 
@@ -429,7 +587,7 @@ export class GameController {
     set('res-title', res.survived ? 'RUN COMPLETE!' : 'SHIELDS DEPLETED');
     set('res-score', res.score.toLocaleString());
     set('res-combo', `x${res.maxCombo}`);
-    set('res-zone', `${Math.round(res.cardioZonePct ?? 0)}%`);
+    set('res-speed', `${Math.round(res.maxSpeed * 3.6)} KM/H`);
     set('res-snaps', String(res.snapBoostCount));
     set('res-credits', `+${res.creditsEarned} NC`);
   }
@@ -437,13 +595,15 @@ export class GameController {
   private updateHud(): void {
     if (this.screen !== 'playing' && this.screen !== 'paused') return;
     const h = this.mode.getHudState();
+    const snap = this.mode.getRenderSnapshot();
     if (this.scoreEl) this.scoreEl.textContent = h.score.toLocaleString();
     if (this.speedEl) this.speedEl.textContent = `${h.speedKmh}`;
     if (this.comboEl) this.comboEl.textContent = `x${h.combo}`;
     if (this.timerEl) this.timerEl.textContent = `${Math.ceil(h.timeRemainingSec)}s`;
-    if (this.bpmEl) {
-      this.bpmEl.textContent = `${h.cardioBpm ?? h.bpm} BPM`;
-      this.bpmEl.dataset['zone'] = h.inTargetZone ? 'on' : 'off';
+    if (this.bpmValEl) this.bpmValEl.textContent = `${h.bpm}`;
+    if (this.beatDotEl) {
+      const pulse = Math.max(0, 1 - snap.beatPhase * 4);
+      this.beatDotEl.style.transform = `scale(${1 + pulse * 0.65})`;
     }
     if (this.waveEl) this.waveEl.textContent = h.waveLabel ?? 'CARDIO';
     if (this.shieldsEl) {
@@ -455,16 +615,19 @@ export class GameController {
       this.flowFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, h.flowMeter))})`;
       this.flowFillEl.dataset['active'] = h.flowActive ? 'true' : 'false';
     }
+    if (this.flowLabelEl) {
+      this.flowLabelEl.textContent = h.flowActive ? 'FLOW OVERDRIVE x2' : 'FLOW METER';
+    }
     if (this.slideFillEl) {
       this.slideFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, h.slideCharge))})`;
     }
     if (this.calloutEl) {
-      const latest = h.callouts[h.callouts.length - 1];
+      const latest = this.screen === 'playing' ? h.callouts[h.callouts.length - 1] : undefined;
       this.calloutEl.textContent = latest?.label ?? '';
       this.calloutEl.hidden = !latest;
     }
     if (this.turnWarnEl) {
-      if (h.turnWarning) {
+      if (this.screen === 'playing' && h.turnWarning) {
         this.turnWarnEl.hidden = false;
         this.turnWarnEl.textContent =
           h.turnWarning.dir > 0 ? 'SLIDE RIGHT »»' : '«« SLIDE LEFT';
@@ -517,6 +680,7 @@ export class GameController {
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     window.removeEventListener('error', this.handleWindowError);
     this.input.detach();
+    this.audio.dispose();
     this.scene.dispose();
   }
 }

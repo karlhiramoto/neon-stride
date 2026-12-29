@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -75,7 +76,7 @@ function parseAuditFlag(argv: string[]): { auditId: string; distDir: string } {
 async function main(): Promise<void> {
   const { auditId, distDir } = parseAuditFlag(process.argv.slice(2));
   const outRoot = path.resolve('/Users/karlh/Work/skating/artifacts/ship-audits', auditId);
-  const dirs = ['stills', 'motion', 'parity', 'perf', 'playtest'];
+  const dirs = ['stills', 'motion', 'parity', 'perf', 'playtest', 'audio'];
   for (const d of dirs) {
     fs.mkdirSync(path.join(outRoot, d), { recursive: true });
   }
@@ -189,9 +190,11 @@ async function main(): Promise<void> {
     await captureShot('stills/portrait-cardio-action.png', 'portrait_cardio_action', true);
 
     await page.click('#btn-pause-toggle');
+    await page.waitForTimeout(300);
     await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.stepFrames(2));
     await captureShot('stills/portrait-paused.png', 'portrait_paused');
-    await page.click('#btn-pause-toggle');
+    await page.click('#btn-resume');
+    await page.waitForTimeout(300);
 
     // 4. Mid-run Mobile Rotation: Portrait -> Landscape (844x390)
     await page.setViewportSize({ width: 844, height: 390 });
@@ -211,6 +214,34 @@ async function main(): Promise<void> {
       ag?.stepFrames(4);
     });
     await captureShot('stills/portrait-hub.png', 'portrait_hub', true);
+
+    // 5b. Render runtime Web Audio WAV clips & run objective DSP analyzer
+    const grooveClip = await page.evaluate(() =>
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(118, 2, 2),
+    );
+    const overdriveClip = await page.evaluate(() =>
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(146, 2, 4),
+    );
+    if (grooveClip) {
+      fs.writeFileSync(
+        path.join(outRoot, 'audio', 'groove-118bpm-l2.wav'),
+        Buffer.from(grooveClip.b64, 'base64'),
+      );
+    }
+    if (overdriveClip) {
+      fs.writeFileSync(
+        path.join(outRoot, 'audio', 'overdrive-146bpm-l4.wav'),
+        Buffer.from(overdriveClip.b64, 'base64'),
+      );
+    }
+    const dspScript = path.resolve('scripts/analyze-audio.py');
+    if (fs.existsSync(dspScript) && grooveClip) {
+      execFileSync(
+        'python3',
+        [dspScript, path.join(outRoot, 'audio'), '--out', path.join(outRoot, 'audio', 'audio_dsp_report.json')],
+        { stdio: 'inherit' },
+      );
+    }
 
     // Save perf report
     fs.writeFileSync(

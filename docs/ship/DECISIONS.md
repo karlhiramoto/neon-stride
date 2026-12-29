@@ -97,3 +97,36 @@ Loop 1 `CHANGES REQUESTED` (`P0=0, P1=6, P2=9, P3=9, P4=3`) — fixed all P1/P2/
 2. Fix Powerslide→Snap Boost payoff (launch **above** cruise speed with crisp FOV kick & speedlines) and cut ambiguous `cardioBpm` clutter from the bottom-left speed gauge.
 3. Add dark high-contrast callout pill positioned cleanly off the sun, fix landscape vertical framing + portrait hub card spacing, and fix same-tick callout clearing.
 4. Build 4-layer procedural Web Audio + DSP analyzer + Modern Web Guidance UI shell (Iter 04).
+
+---
+
+## ADR-004: Web Audio, Modern Web UI Shell & Visual/Bloom Overhaul (Iter 04 / Audit 002)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 04` / `Audit 002` (`PR #4`)
+- **Status:** Accepted
+- **Target Dimension(s):** Art, Graphics, Playability, Audio, UI/UX
+
+### Context & Root Cause
+Baseline `Audit 001` scored Art `3.0`, Graphics `4.0` (`5.47–8.45%` pure-white clipping), and Playability `4.2` (weak Snap Boost payoff, unreadable callouts, missing ground grid).
+
+### Decision
+Calibrated sun shader + `UnrealBloomPass(0.84, 0.22, 0.32)` + matte `roadMat(roughness: 0.88, metalness: 0.08)`, added grounded wireframe horizon plane, pinpoint circular stars, upgraded skater jacket + ground-projected contact shadow, distinct hazard collars/spikes/drone rings, dark frosted callout pill, cut ambiguous `cardioBpm`, upgraded Snap Boost payoff (`baseSpeed * 1.38`), added 4-layer procedural `AudioEngine` + `scripts/analyze-audio.py`, and adopted native `<dialog>` / `[popover="manual"]` / `ModeCarousel`.
+
+### Verification Metrics
+- **Clean Release `dist/`:** ZERO `__NEON_STRIDE_AGENT__` or `injectSynthetic` leaks.
+- **Audio DSP (`48 kHz` stereo):** `groove-118bpm-l2.wav` (`-26.1 LUFS`, `-5.11 dBTP`, `0` clips, `0` silence gaps, `seamSlopeRatio=2.0`); `overdrive-146bpm-l4.wav` (`-25.2 LUFS`, `-4.52 dBTP`, `0` clips, `0` silence gaps).
+- **Perf (SwiftShader):** `p50=66.7ms` (down 33% from `100ms`), `coldLoad=1625.9ms`, `0` console/WebGL errors.
+- **White clipping:** **`0.00%` `#FFFFFF`** across all 8 frames (down from `5.47%–8.45%`).
+
+### Blind Shuffled A/B Critic Verdict (`001` vs `002`)
+- **Blind Art Critic (`Alpha=002, Beta=001`):** **`Alpha` (002) WINS — High confidence** (`Color 2→6`, `Silhouette 3→4`, `Grounding 2→4`, `UI 4→6`).
+- **Blind Graphics Critic (`Alpha=001, Beta=002`):** **`Beta` (002) WINS — High confidence** (`Shaders 3→6`, `Lighting 2→6`, `VFX 4→5`, `Framing 4→6`, `Tech 4→6`).
+- **Blind Playability Critic (`Alpha=002, Beta=001`):** **`Alpha` (002) WINS — High confidence** (`5-min 5→6`, `HUD 4→7`, `Obstacles 4→6`, `Balance 7→6`, `Slide 4→5`).
+- **Software Critic Loop 1:** `CHANGES REQUESTED` (`P1=4, P2=5, P3=4, P4=2`) — all P1–P3 fixed (ground grid double-scroll & fade bug, `Escape` on results blank screen, `.carousel-track` `position: relative`, `CameraRig` ternary precedence, modal close/reopen race, `AudioEngine` full `dispose()` & `onended` disconnects, floating contact shadow projection + disposal, `ToastManager` `[open]` style & queue drain, `InputManager` `Escape` double-handle guard).
+
+### Follow-ups (For Iter 05 — Full Audit #1)
+- Cut `"Next Wave (Iter 06/07)"` dev-milestone cards from Hub until modes ship.
+- Switch mobile hint CSS to `@media (pointer: coarse), (max-width: 760px)`.
+- Restore gentle glowing bloom sweet spot (`threshold 0.68, strength 0.34, radius 0.42`) while staying `< 0.5%` white clip.
+- Build `scripts/soak-release.ts` and run full 5-critic **Full Audit #1**!
