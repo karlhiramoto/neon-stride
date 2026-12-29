@@ -117,7 +117,16 @@ export function summarizePersonaRuns(
     ]);
   });
 
-  const completedTimes = runs.filter((r) => r.result.completed).map((r) => r.result.elapsedSec);
+  const completedTimes =
+    mode === 'downhill'
+      ? runs
+          .filter((r) => r.result.completed)
+          .map((r) =>
+            r.result.downhillTimeMs !== undefined
+              ? r.result.downhillTimeMs / 1000
+              : r.result.elapsedSec,
+          )
+      : [];
 
   return {
     mode,

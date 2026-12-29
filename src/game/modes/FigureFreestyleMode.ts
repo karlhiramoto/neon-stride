@@ -516,12 +516,12 @@ export class FigureFreestyleMode implements MiniGameMode {
     const s = this.skater;
     const deductions = round1(s.wipeoutCount * this.tuning.figure.fallPenaltyTech);
     const techRaw =
-      2.6 +
-      Math.min(2.2, s.cleanJumpCount * 0.22) +
-      Math.min(3.2, s.maxSingleSpinDeg / 340) +
-      Math.min(1.6, this.spotlightSpinSec * 0.45) +
+      2.2 +
+      Math.min(2.0, s.cleanJumpCount * 0.2) +
+      Math.min(3.8, s.maxSingleSpinDeg / 250) +
+      Math.min(1.5, this.spotlightSpinSec * 0.45) +
       Math.min(1.2, this.launchBoostsHit * 0.3) +
-      (this.finaleTriggered ? 0.9 : 0) -
+      (this.finaleTriggered ? 0.85 : 0) -
       deductions;
     const technical = round1(clamp(techRaw, 1.0, 10.0));
 
@@ -543,13 +543,13 @@ export class FigureFreestyleMode implements MiniGameMode {
       (this.ribbonNodesHit >= 3 ? 1 : 0) +
       (this.launchBoostsHit > 0 ? 1 : 0);
     const styleRaw =
-      2.6 +
-      diversityCount * 0.8 +
-      Math.min(2.2, s.maxCombo * 0.11) +
-      Math.min(1.2, s.powerslideCount * 0.3) +
-      (s.wipeoutCount === 0 ? 0.5 : 0) +
-      (this.finaleTriggered ? 1.0 : 0) -
-      Math.min(1.5, s.wipeoutCount * 0.35);
+      2.1 +
+      diversityCount * 0.72 +
+      Math.min(1.9, s.maxCombo * 0.095) +
+      Math.min(1.0, s.powerslideCount * 0.26) +
+      (s.wipeoutCount === 0 ? 0.55 : 0) +
+      (this.finaleTriggered ? 0.9 : 0) -
+      Math.min(1.6, s.wipeoutCount * 0.4);
     const style = round1(clamp(styleRaw, 1.0, 10.0));
 
     const total = round1(clamp(technical + flow + style, 3.0, 30.0));

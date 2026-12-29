@@ -117,13 +117,18 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   limiter.attack.value = 0.001;
   limiter.release.value = 0.045;
 
+  const highShelf = ctx.createBiquadFilter();
+  highShelf.type = 'highshelf';
+  highShelf.frequency.value = 3200;
+  highShelf.gain.value = 3.5;
+
   const dcBlock = ctx.createBiquadFilter();
   dcBlock.type = 'highpass';
   dcBlock.frequency.value = 24;
   dcBlock.Q.value = 0.707;
 
   const ceilingGain = ctx.createGain();
-  ceilingGain.gain.value = 0.56;
+  ceilingGain.gain.value = 0.54;
 
   const masterGain = ctx.createGain();
   masterGain.gain.value = initialGain;
@@ -132,7 +137,8 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   sfxBus.connect(highpass);
   highpass.connect(glueComp);
   glueComp.connect(makeupGain);
-  makeupGain.connect(limiter);
+  makeupGain.connect(highShelf);
+  highShelf.connect(limiter);
   limiter.connect(dcBlock);
   dcBlock.connect(ceilingGain);
   ceilingGain.connect(masterGain);
@@ -158,6 +164,7 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
       highpass.disconnect();
       glueComp.disconnect();
       makeupGain.disconnect();
+      highShelf.disconnect();
       limiter.disconnect();
       dcBlock.disconnect();
       ceilingGain.disconnect();
@@ -496,8 +503,8 @@ function schedulePadChord(
 
     filtL.type = 'lowpass';
     filtR.type = 'lowpass';
-    filtL.frequency.setValueAtTime(1350, t);
-    filtR.frequency.setValueAtTime(1850, t);
+    filtL.frequency.setValueAtTime(1650, t);
+    filtR.frequency.setValueAtTime(2150, t);
 
     rSpread.delayTime.setValueAtTime(0.0085, t);
     panL.pan.setValueAtTime(-0.92, t);
@@ -559,8 +566,8 @@ function scheduleSynthStep(
   const octave = s32 % 2 === 1 && layer >= 3 ? 2 : 1;
   bassOsc.frequency.setValueAtTime(bassFreq * octave, t);
   bassFilter.type = 'lowpass';
-  bassFilter.frequency.setValueAtTime(layer >= 4 ? 780 : 480, t);
-  bassFilter.frequency.exponentialRampToValueAtTime(175, t + sixteenthSec * 0.92);
+  bassFilter.frequency.setValueAtTime(layer >= 4 ? 1080 : 780, t);
+  bassFilter.frequency.exponentialRampToValueAtTime(240, t + sixteenthSec * 0.92);
   bassGain.gain.setValueAtTime(0.28, t);
   bassGain.gain.exponentialRampToValueAtTime(0.055, t + sixteenthSec * 0.94);
   bassGain.gain.exponentialRampToValueAtTime(0.001, t + sixteenthSec * 0.996);
@@ -786,12 +793,12 @@ export async function renderAuditAudioClip(opts: {
   const startFrame = Math.round(preRollSteps * sixteenthSec * sampleRate);
   const loopFrames = Math.round(loopSteps * sixteenthSec * sampleRate);
   const xfadeFrames = Math.min(
-    Math.round(0.014 * sampleRate),
+    Math.round(0.0025 * sampleRate),
     loopFrames,
     Math.max(0, rendered.length - (startFrame + loopFrames)),
   );
-  // Linear circular wrap crossfade: prevents +3 dB coherent downbeat overshoot
-  // while keeping sample[N-1] -> sample[0] continuous with zero click!
+  // Short 2.5ms linear circular wrap micro-crossfade: eliminates seam click without
+  // smearing the beat-1 kick transient or high-frequency air across 14ms!
   for (let c = 0; c < rendered.numberOfChannels; c += 1) {
     const ch = rendered.getChannelData(c);
     for (let i = 0; i < xfadeFrames; i += 1) {

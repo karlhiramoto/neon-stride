@@ -112,15 +112,21 @@ function pickSafeLateral(
         if (Math.abs(dist - grazeIdeal) < 0.35) score += 2.6;
       }
     }
-    // Slight preference for rewards if safe
+    // Slight preference for rewards if safe (prioritize slalom lines in Downhill for pro time trial)
     const reward = obs.hazards.find(
       (h) =>
         h.distAhead >= 2 &&
-        h.distAhead <= 42 &&
+        h.distAhead <= 46 &&
         (h.kind === 'slalom' || h.kind === 'beat_gate' || h.kind === 'ramp'),
     );
     if (reward) {
-      score -= Math.abs(candidate - reward.lateralCenter) * 0.25;
+      const pull =
+        wantNearMiss && reward.kind === 'slalom'
+          ? 0.85
+          : wantNearMiss && obs.mode === 'downhill' && reward.kind === 'ramp'
+            ? 0.5
+            : 0.3;
+      score -= Math.abs(candidate - reward.lateralCenter) * pull;
     }
     if (score > bestScore) {
       bestScore = score;
@@ -231,6 +237,7 @@ class StandardBot implements BotPolicy {
         h.kind === 'beat_gate' ||
         h.kind === 'ramp',
     );
+    const shouldSlide = inSharpCurve || this.params.powerslideSkill >= 0.75;
     if (this.slideHoldFrames > 0) {
       if (duckHeld || hasImmediateObstacle) {
         // Cancel slide safely to react to imminent obstacle
@@ -244,10 +251,10 @@ class StandardBot implements BotPolicy {
       obs.grounded &&
       !duckHeld &&
       clearForSlide &&
-      (inSharpCurve || this.params.powerslideSkill >= 0.75) &&
-      this.rng.chance(this.params.powerslideSkill * (inSharpCurve ? 0.12 : 0.035))
+      shouldSlide &&
+      this.rng.chance(this.params.powerslideSkill * (inSharpCurve ? 0.14 : 0.035))
     ) {
-      this.slideHoldFrames = this.id === 'pro_speedrunner' ? 48 : 42;
+      this.slideHoldFrames = this.id === 'pro_speedrunner' ? 36 : 42;
       powerslideHeld = true;
     }
 
@@ -335,7 +342,7 @@ class StandardBot implements BotPolicy {
       obs.grounded &&
       !obs.finaleActive &&
       this.params.maxSpinDeg >= 360 &&
-      this.rng.chance(0.015)
+      this.rng.chance(this.id === 'pro_speedrunner' ? 0.026 : 0.015)
     ) {
       jumpPressed = true;
     }
@@ -344,12 +351,19 @@ class StandardBot implements BotPolicy {
       this.airTargetSpinDeg = 0;
     } else if (this.params.maxSpinDeg >= 180) {
       if (this.airTargetSpinDeg === 0) {
-        this.airTargetSpinDeg = this.params.maxSpinDeg >= 720 && obs.vy > 11.8 ? 540 : 360;
+        // Compute physically reachable spin from launch vy (avoids suicidal over-rotation!)
+        this.airTargetSpinDeg =
+          this.id === 'pro_speedrunner' && obs.vy > 12.6
+            ? 540
+            : 360;
       }
-      // Account for ~28° angular damping coast + persona noise so novice/skilled/pro differentiate cleanly
-      const stopMargin = this.id === 'pro_speedrunner' ? 30 : 32;
-      if (obs.airSpinDeg < this.airTargetSpinDeg - stopMargin && (obs.vy > -2.5 || obs.y > 0.8)) {
+      // Account for angular damping coast cleanly; explicitly clear spotlight latch airborne
+      const stopMargin = this.id === 'pro_speedrunner' ? 38 : 34;
+      const minY = this.airTargetSpinDeg >= 540 ? 0.35 : 0.65;
+      if (obs.airSpinDeg < this.airTargetSpinDeg - stopMargin && (obs.vy > -1.2 || obs.y > minY)) {
         spinDir = 1;
+      } else {
+        spinDir = 0;
       }
     }
 

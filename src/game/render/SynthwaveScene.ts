@@ -137,6 +137,7 @@ export class SynthwaveScene {
   private readonly aoGeom = new THREE.CircleGeometry(1, 20);
   private readonly rampTex: THREE.CanvasTexture;
   private readonly lowBarTex: THREE.CanvasTexture;
+  private readonly beaconFadeTex: THREE.CanvasTexture;
 
   // Shared obstacle materials
   private readonly matPylon: THREE.MeshStandardMaterial;
@@ -412,6 +413,25 @@ export class SynthwaveScene {
     }
     this.rampTex = new THREE.CanvasTexture(rCanvas);
     this.rampTex.colorSpace = THREE.SRGBColorSpace;
+
+    // Vertical opaque grayscale alphaMap for Figure spotlight cone (black top -> white bottom)
+    const bfCanvas = document.createElement('canvas');
+    bfCanvas.width = 16;
+    bfCanvas.height = 128;
+    const bfCtx = bfCanvas.getContext('2d');
+    if (bfCtx) {
+      bfCtx.fillStyle = '#000000';
+      bfCtx.fillRect(0, 0, 16, 128);
+      const grad = bfCtx.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0.0, '#000000');
+      grad.addColorStop(0.32, '#141414');
+      grad.addColorStop(0.68, '#5a5a5a');
+      grad.addColorStop(1.0, '#ffffff');
+      bfCtx.fillStyle = grad;
+      bfCtx.fillRect(0, 0, 16, 128);
+    }
+    this.beaconFadeTex = new THREE.CanvasTexture(bfCanvas);
+    this.beaconFadeTex.colorSpace = THREE.NoColorSpace;
 
     this.matRamp = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1044,11 +1064,12 @@ export class SynthwaveScene {
             this.rinkDynamicGroup.add(pool);
 
             const beacon = new THREE.Mesh(
-              new THREE.CylinderGeometry(el.radius * 0.18, el.radius * 0.86, 6.2, 24, 1, true),
+              new THREE.CylinderGeometry(el.radius * 0.16, el.radius * 0.86, 6.2, 24, 1, true),
               new THREE.MeshBasicMaterial({
                 color: el.progress > 0 ? 0xffb800 : 0xff62d6,
+                alphaMap: this.beaconFadeTex,
                 transparent: true,
-                opacity: 0.055,
+                opacity: 0.14,
                 side: THREE.DoubleSide,
                 depthWrite: false,
               }),
@@ -1468,6 +1489,7 @@ export class SynthwaveScene {
     this.aoTex.dispose();
     this.rampTex.dispose();
     this.lowBarTex.dispose();
+    this.beaconFadeTex.dispose();
     this.matPylon.dispose();
     this.matLaser.dispose();
     this.matLowBar.dispose();

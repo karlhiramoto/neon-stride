@@ -8,12 +8,12 @@
 
 - [x] **Iter 16 (`PR #17`, `Audit 014`):** Explicit mobile **`DUCK`** pad + `<=480px/380px` breakpoints, `844×390` landscape side-docked callout/turn pills (100% clear center road!), compact `#results-badges` pills (`NEW PB`, `★ ... NC`), Audio `>4 kHz` air (`+4.4..+28.2 dB`), deeper `padDuck` (`0.36`), post-limiter `24 Hz` DC-block (**`-98..-109 dBFS`!**), **3–0 High-Confidence win over `013`**.
 - [x] **Iter 17 (`PR #18`, `Audit 015`):** Cut 1px detached `railL`/`railR`/`centerLine` & floating Figure `haloRing`, dedicated `matLowBarHazard` diagonal hazard-striped `low_bar`, neon **Garage turntable podium**, stronger contact AO (`0.94`) & softer skater shadow (`0.42`), sleek swept helmet fin, Figure volumetric spotlight beacon, `FogExp2(0x11072c, 0.0068)`, **3–0 High-Confidence win over `014`** (Road `6 vs 3`, Edge/AO `6.5 vs 4.5`, Beacon `6.5 vs 3.5`).
-- [ ] **Iter 18: Paired-Seed Balance Ceiling & Time-Trial Spread** *(Targets: Core Experience `7.5→8.5`)*
-  - Paired-seed A/B (`25` seeds) widening **Figure `pro`/`skilled` spread** (`25.16` vs `24.79` → `>= 1.8+ pts`) & **Downhill Time Trial spread** (`63.54 / 62.65 / 62.72s` → real pro advantage!).
-  - Tighten `Gravity Legend` achievement (`<100s` → `<58s`).
-- [ ] **Iter 19: RC Hardening, 50-Seed Fuzzer & `300s` Full Release Soak** *(Targets: Technical/QA `8.5→9.5`)*
-  - Investigate & confirm **`+1.7 MB/min` smoke-soak heap plateaus** across **`300s` full Release soak (`soakTier: "full"`)**.
-  - Run 50-seed `chaos_fuzzer` sweep, strip inert `auditSynthetic` field from Release `dist/`, bump `package.json` → `1.0.0` when ready for RC.
+- [x] **Iter 18 (`PR #19`, `Audit 016`):** Opaque grayscale `beaconFadeTex` (`THREE.NoColorSpace`, `opacity: 0.14`), Audio `highShelf` (`3200 Hz`, `+3.5 dB`, `2.5 ms` micro-crossfade → `-14.1/-13.8 LUFS`, `+2.4..+2.6 dB` air), `Figure` `TECH`/`STYLE` ceiling + `BotPolicies` `540°`/spotlight-latch fix (`17<24<25`, `0.0` wipes), `TelemetryMetrics` net `downhillTimeMs` (`57.76<58.17<60.13s`), `Gravity Legend < 60s` + negative boundary test, mobile `Swipe Down: Slide/Duck` hint. **Unanimous 3–0 blind R2 win over `015`.**
+- [ ] **Iter 19: RC Hardening, `duck_bar` Contrast, Garage/AO Polish, Audio Air, 50-Seed Fuzzer & `300s` Full Release Soak** *(Targets: Technical/QA `8.5→9.5`, Art/Lighting `6.5→7.5+`, Audio `7.5→8.0`)*
+  - High-contrast dark/cyan-white hazard backing trim on `duck_bar` vs pink sunset stripes (`portrait-cardio-action.png`, `landscape-cardio-rotated.png`).
+  - Strengthen contact shadow/AO under cones/gates/barriers + brighter Garage key/rim fill; cull/move cyan bottom-left flare orb in `desktop-results.png`.
+  - Lift `air_6000_16000` closer to `-15 dB` rel sub while keeping `-14..-15 LUFS` BS.1770, `0` clips, `0` silence.
+  - Strip dead `auditSynthetic` field from Release `dist/`, run **50-seed `chaos_fuzzer` sweep** (`600` runs, `0` violations), bump `package.json` → `1.0.0`, run **`300s` full Release soak (`soakTier: "full"`)**.
 - [ ] **Iter 20+:** **Full Audit #4** (compare vs FA#3 `013`). Continue to `#25` if needed until **`>= 20` merges** AND **`2/2` consecutive Full Audits pass ALL Ship Gates** → tag `rc-v1.0.0`.
 
 ## Completed (Wave 3: Merges 11–15)
