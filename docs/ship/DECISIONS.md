@@ -518,3 +518,41 @@ Iter 14 & Full Audit #3 critics converged on 5 high-impact visual polish wins: d
 - Add vertical alpha-fade `CanvasTexture` to Figure spotlight cone (kills blunt horizontal top edge floating over skyline!).
 - Paired-seed A/B (`25` seeds) widening Figure `pro`/`skilled` & Downhill Time Trial spread; tighten `Gravity Legend` (`<60s`).
 - Mobile Hub `Swipe Down: Slide/Duck` hint + Audio `highshelf` (`3200 Hz`, `+3.5 dB`) brightness pass.
+
+---
+
+## ADR-018: Spotlight Alpha-Fade, Balance/Net-Time Parity & Audio Brightness Pass (Iter 18 / Audit 016)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 18` / `Audit 016` (`PR #19`)
+- **Status:** Accepted
+- **Target Dimension(s):** Lighting/Polish (`6.0→6.0–6.5`), Core Experience (`7.5`, `93.7/100`), Audio/Feedback (`7.0→7.0–7.5`)
+
+### Context & Root Cause
+1. Iter 17 left a blunt flat horizontal cutoff on the Figure spotlight beacon cone over the rightmost skyscraper (`beaconFadeTex` initially used `rgba()` + `SRGBColorSpace`).
+2. Audio still had dark `2.5–16 kHz` top end (`groove` `air_6000_16000` at `-44.69 dB`).
+3. `Figure` `pro`/`skilled` spread was narrow (`0.37 pts`), `Gravity Legend` (`<100s`) was trivially cleared on run #1, `TelemetryMetrics` reported raw `elapsedSec` instead of net `downhillTimeMs` on Downhill, and mobile Cardio card dropped the `/Duck` gesture label.
+4. *(Honest drop note:)* `experiments/tune-iter18.json` paired-seed A/B returned `ITERATE (+0.0)` and was NOT promoted; `DEFAULT_TUNING v1.2.0` was kept.
+
+### Decision, R1 Split-Verdict Rework & Software Critic Fixes
+1. **Spotlight `alphaMap`:** Switched `beaconFadeTex` to opaque `16×128` grayscale `#000000 → #ffffff` with `THREE.NoColorSpace` + `opacity: 0.14` (properly disposed in `SynthwaveScene.dispose()`).
+2. **Audio Brightness:** Added master `highShelf` (`3200 Hz`, `+3.5 dB`, `ceilingGain = 0.54`) + brighter pad (`1650/2150 Hz`) and bass (`1080/780 Hz`) lowpass; shortened offline wrap micro-crossfade `14 ms → 2.5 ms` preserving beat-1 kick transient.
+3. **Balance & Parity:** Widened `FigureFreestyleMode` `TECH`/`STYLE` ceiling, set `BotPolicies` realistic `540°` (`vy > 12.6`), tightened `Gravity Legend` (`sub_two_downhill`) to `< 60000ms` (save-ID preserved), restored `Swipe Down: Slide/Duck` mobile hint in `index.html`.
+4. **R1 Blind Split (`Art/Graphics: 016`, `Audio: 016`, `Playability: 015` narrow Low):** Reworked `BotPolicies.ts` (scoped Downhill `slalom 0.85` / `ramp 0.5` pull vs `0.3` in Cardio, restored `shouldSlide`, lowered `obs.y > 0.65`) and updated `TelemetryMetrics.ts` to report authoritative net `downhillTimeMs / 1000` on Downhill.
+5. **Software Critic R2 (`PASS WITH NITS`, `P0=0 P1=0 P2=0 P3=2 P4=2`):** Added explicit `else { spinDir = 0; }` airborne spotlight-latch guard + `minY = 0.35` for `540°` (`Figure` `skilled/pro` wipeouts dropped to `0.0`!), negative boundary assertion for `60000ms` in `tests/progression.test.ts`, and guarded `completedTimes` allocation to `mode === 'downhill'` in `TelemetryMetrics.ts`.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` zero debug-hook leaks (`184.15 kB` / `53.63 kB` gz).
+- **Audio (`ffmpeg ebur128` + `dsp_extended.json`):** `groove` **`-14.1 LUFS`**, `-3.5 dBFS` peak, `air` **`-42.05 dB` (+2.64 dB!)**, `pres` **`-33.90 dB` (+1.32 dB!)**, `lowBandCorr +0.980`, `secondDerivJump 0.00293` (**-36%** vs `015` `0.00458`); `overdrive` **`-13.8 LUFS`**, `-4.1 dBFS` peak, `air` **`-40.22 dB` (+2.37 dB!)**, `secondDerivJump 0.0`, `0` clips, `0` silence.
+- **Playtest (`016`):** 10-seed `summary.json` **`93.7/100`** (`cardio 92.7`, `figure 92.5`, `downhill 95.9`; net Downhill `pro 57.76s < skilled 58.17s < casual 60.13s`); post-fix 25-seed **`93.6/100`** (`figure`: `17 < 24 < 25`, `0.0` wipes; `downhill 94.8`, `pro 100% surv, 0.0` wipes; `cardio 93.2`, `pro 96% surv`).
+- `Audit 016`: `18/18` IHDR PNGs, `0` console/WebGL errors, SwiftShader `p50=100ms p95=116.6ms fps=9.9 coldLoad=1885.1ms` (`-58.3ms` faster than `015`).
+- **Blind Shuffled R2 Panel (`016` vs `015`) — Unanimous 3–0 WIN:**
+  - Art/Graphics (`iter18-r2-c1`: `Alpha=016, Beta=015`): **`016` WINS (`High`)** — Grounding/Spotlight **`4.5` vs `3.0`**, Art **`5.5` vs `5.0`**, Lighting **`4.5` vs `3.5`**
+  - Playability (`iter18-r2-c1`: `Alpha=016, Beta=015`): **`016` WINS (`Medium`)** — **`93.7` vs `93.4`**, won all 3 modes
+  - Audio (`iter18-r2-c2`: `Alpha=015, Beta=016`): **`016` WINS (`Medium`)** — **`6.0` vs `5.0`** *(honestly logged regressions: deeper `boundaryRmsDipDb -4.59/-5.8 dB` vs `-3.48/-5.0 dB` and `air` still `-20..-23 dB` below sub — queued for Iter 19!)*
+
+### Follow-ups (Iter 19 — RC Hardening & Polish)
+- High-contrast dark/cyan-white backing trim on `duck_bar` vs pink sunset stripes.
+- Brighter Garage key/rim fill, stronger contact AO, cull cyan bottom-left flare orb on `desktop-results.png`.
+- Lift `air_6000_16000` closer to `-15 dB` rel sub while keeping `-14..-15 LUFS` BS.1770, `0` clips, `0` silence.
+- Strip dead `auditSynthetic` field from Release `dist/`, 50-seed `chaos_fuzzer` sweep, bump `package.json` → `1.0.0`, **`300s` full Release soak (`soakTier: "full"`)**.

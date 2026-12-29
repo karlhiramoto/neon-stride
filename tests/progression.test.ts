@@ -72,9 +72,11 @@ describe('ProgressionStore (localStorage)', () => {
     expect(s2.getData().equipped.skate).toBe('speed_3x110');
     expect(s2.getData().personalBests.cardio.bestScore).toBe(250000);
 
-    // Consecutive UTC days trigger 3-day streak achievement
+    // Consecutive UTC days trigger 3-day streak achievement; negative boundary verifies 60s does not unlock Gravity Legend
+    s2.recordRun(makeResult({ mode: 'downhill', downhillTimeMs: 60000 }), { utcDate: '2026-12-27' });
+    expect(s2.getData().achievements).not.toContain('sub_two_downhill');
     s2.recordRun(makeResult({ mode: 'figure', judgeScores: { technical: 9, flow: 8.5, style: 8.5, total: 26, grade: 'S', deductions: 0 }, maxSingleSpinDeg: 720, snapBoostCount: 6 }), { utcDate: '2026-12-28' });
-    const r3 = s2.recordRun(makeResult({ mode: 'downhill', downhillTimeMs: 68500 }), { utcDate: '2026-12-29' });
+    const r3 = s2.recordRun(makeResult({ mode: 'downhill', downhillTimeMs: 58500 }), { utcDate: '2026-12-29' });
     expect(r3.streak).toBe(3);
     expect(s2.getData().achievements).toContain('daily_streak_3');
     expect(s2.getData().achievements).toContain('judge_favorite');

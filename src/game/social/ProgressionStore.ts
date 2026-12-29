@@ -107,7 +107,7 @@ export const ACHIEVEMENT_CATALOG: readonly AchievementDef[] = [
   { id: 'zero_crash_cardio', label: 'Clean Cardio', desc: 'Finish Speed Cardio with 0 wipeouts', rewardNc: 120 },
   { id: 'triple_axel', label: 'Triple Axel', desc: 'Stomp a 720°+ spin landing', rewardNc: 110 },
   { id: 'judge_favorite', label: 'Judge Favorite', desc: 'Score 25.0+ / 30 in Figure Jam', rewardNc: 120 },
-  { id: 'sub_two_downhill', label: 'Gravity Legend', desc: 'Finish Downhill under 100s', rewardNc: 120 },
+  { id: 'sub_two_downhill', label: 'Gravity Legend', desc: 'Finish Downhill under 60s', rewardNc: 120 },
   { id: 'daily_streak_3', label: '3-Day Streak', desc: 'Skate 3 UTC days in a row', rewardNc: 150 },
 ];
 
@@ -591,7 +591,7 @@ export class ProgressionStore {
     if (result.mode === 'figure' && (result.judgeScores?.total ?? 0) >= 25) {
       unlock('judge_favorite');
     }
-    if (result.mode === 'downhill' && result.completed && (result.downhillTimeMs ?? 999999) < 100000) {
+    if (result.mode === 'downhill' && result.completed && (result.downhillTimeMs ?? 999999) < 60000) {
       unlock('sub_two_downhill');
     }
     if (this.data.streaks.currentDailyStreak >= 3) unlock('daily_streak_3');
