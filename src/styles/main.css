@@ -281,7 +281,17 @@ button:disabled {
   display: none;
 }
 
-@media (pointer: coarse) {
+.carousel-single {
+  max-width: 24rem;
+}
+
+.carousel-single .hub-mode-card {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 24rem;
+}
+
+@media (pointer: coarse), (max-width: 760px) {
   .hint-desktop {
     display: none;
   }
@@ -333,7 +343,7 @@ button:disabled {
 }
 
 @container hub (inline-size > 58rem) {
-  .carousel-track {
+  .carousel:not(.carousel-single) .carousel-track {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     overflow: visible;

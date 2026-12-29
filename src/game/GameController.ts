@@ -392,7 +392,7 @@ export class GameController {
     const motionBtn = document.getElementById('btn-motion-toggle');
     motionBtn?.addEventListener('click', () => {
       this.attractPaused = !this.attractPaused;
-      motionBtn.textContent = this.attractPaused ? 'Play' : 'Pause';
+      motionBtn.textContent = this.attractPaused ? 'Play Motion' : 'Pause Motion';
     });
   }
 

@@ -130,3 +130,29 @@ Calibrated sun shader + `UnrealBloomPass(0.84, 0.22, 0.32)` + matte `roadMat(rou
 - Switch mobile hint CSS to `@media (pointer: coarse), (max-width: 760px)`.
 - Restore gentle glowing bloom sweet spot (`threshold 0.68, strength 0.34, radius 0.42`) while staying `< 0.5%` white clip.
 - Build `scripts/soak-release.ts` and run full 5-critic **Full Audit #1**!
+
+---
+
+## ADR-005: Full Audit #1, Release Smoke Soak & Wave 2–3 Reorder (Iter 05 / Audit 003)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 05` / `Full Audit #1` (`Audit 003`, `PR #5`)
+- **Status:** Accepted
+- **Target Dimension(s):** All
+
+### Context & Root Cause
+Completed Wave 1 vertical slice (5 merges) and executed the full 5-critic panel (Art, Graphics, Playability, Audio, Software/QA) plus a clean Release `dist/` smoke soak.
+
+### Decision
+1. Removed `"Next Wave (Iter 06/07)"` dev-copy placeholders on Hub until Figure & Downhill ship in Wave 2 (`.carousel-single` clean hero card + narrow-landscape overflow guard).
+2. Added `@media (pointer: coarse), (max-width: 760px)` mobile touch hints, renamed `"Pause"` → `"Pause Motion"`, and tuned balanced bloom (`0.34, 0.42, 0.68`, `exposure 0.99`, ground `y = -3.4`) while bottom-pivoting `eqTowers` solidly into the ground plane.
+3. Hardened `scripts/soak-release.ts` per Software/QA Critic (`realpathSync`, stream error guard, `--seconds` validation, `try/finally` around `chromium.launch()`, `webglcontextlost` probe, honest `survived`/`soakTier`/OLS heap slope).
+
+### Verification Metrics
+- **Clean Release `dist/`:** Zero `__NEON_STRIDE_AGENT__` / `injectSynthetic` leaks; `25s` smoke soak `survived: true`, `debugHooksExposed: false`, `consoleErrorCount: 0`.
+- **5-Critic Panel vs `001`:** Art `5.25` vs `3.00` (WIN), Graphics `6.30` vs `3.60` (WIN, `0.00%` `#FFFFFF` clip on 7/8 frames), Playability `6.40` vs `4.40` (WIN visual/UX; flagged drone inversion & hidden `cardioBpm`), Audio `4.00` (flagged `-26/-25 LUFS` & Haas phase cancel `-0.165/-0.092`), Software/QA `PASS WITH NITS` (all P2–P4 fixed).
+- **Playtest (`10 seeds × 4 personas`):** `Hard Gate: PASS`, `Composite: 85.5/100`, `0` violations.
+
+### Follow-ups
+- Wave 2 (`Iter 06–10`): Ship Figure, Downhill, Tilt/Pads, Progression/Garage, Daily/Ghost + Full Audit #2.
+- Wave 3 (`Iter 11–15`): Fix hub road-start seam, bare prism monoliths, ladder-rung skids, drone survival inversion, live `cardioBpm` HUD, and full Audio mix mastering (`-14..-16 LUFS`, `+0.35..+0.80` stereo corr) + Full Audit #3.

@@ -67,7 +67,7 @@ void main() {
   }
   float d = length(vUv - vec2(0.5));
   float alpha = smoothstep(0.5, 0.478, d) * cut;
-  gl_FragColor = vec4(col * 0.92, alpha);
+  gl_FragColor = vec4(col * 1.06, alpha);
 }`;
 
 const GROUND_GRID_FRAGMENT = `
@@ -153,7 +153,7 @@ export class SynthwaveScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(this.width, this.height, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.92;
+    this.renderer.toneMappingExposure = 0.99;
 
     this.scene.fog = new THREE.FogExp2(0x09041b, 0.0044);
 
@@ -193,7 +193,7 @@ export class SynthwaveScene {
     });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(920, 920), this.groundMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, -1.8, -80);
+    ground.position.set(0, -3.4, -80);
     this.horizonGroup.add(ground);
 
     // Vaporwave sun anchored cleanly above the horizon line
@@ -314,10 +314,10 @@ export class SynthwaveScene {
         wire.scale.setScalar(1.01);
         const group = new THREE.Group();
         group.add(fill, wire);
-        // Ground mountain bases solidly into the grid plane (y = -1.8)
+        // Keep mountain bases sunk cleanly below ground plane (-3.4)
         group.position.set(
           side * (108 + (i % 2) * 34),
-          height * 0.5 - 4.0,
+          height * 0.5 - 5.2,
           -280 + i * 28,
         );
         this.horizonGroup.add(group);
@@ -353,9 +353,9 @@ export class SynthwaveScene {
         Math.max(1, this.width * this.bloomScale),
         Math.max(1, this.height * this.bloomScale),
       ),
-      this.bloomQuality === 'high' ? 0.3 : 0.22,
-      0.32,
-      0.84,
+      this.bloomQuality === 'high' ? 0.4 : 0.34,
+      0.42,
+      0.68,
     );
     this.composer.addPass(this.bloomPass);
   }
@@ -453,10 +453,11 @@ export class SynthwaveScene {
         indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
 
-      // Roadside synthwave equalizer towers every ~64m (calibrated emissive)
+      // Roadside synthwave equalizer towers every ~64m (bottom-pivoted, sunk into ground plane)
       if (i > 2 && i % 16 === 0 && this.eqTowers.length < 40) {
         const side = (i / 16) % 2 === 0 ? -1 : 1;
-        const tGeom = new THREE.BoxGeometry(1.25, 7.5, 1.25);
+        const tGeom = new THREE.BoxGeometry(1.25, 11.2, 1.25);
+        tGeom.translate(0, 5.6, 0);
         const tMat = new THREE.MeshStandardMaterial({
           color: side < 0 ? 0x168ea8 : 0xa62094,
           emissive: side < 0 ? 0x0b586e : 0x6e0f62,
@@ -465,9 +466,9 @@ export class SynthwaveScene {
         });
         const tower = new THREE.Mesh(tGeom, tMat);
         tower.position.set(
-          f.pos.x + f.right.x * side * (hw + 5.5) + f.up.x * 4,
-          f.pos.y + f.right.y * side * (hw + 5.5) + f.up.y * 4,
-          f.pos.z + f.right.z * side * (hw + 5.5) + f.up.z * 4,
+          f.pos.x + f.right.x * side * (hw + 5.5),
+          f.pos.y - 3.6,
+          f.pos.z + f.right.z * side * (hw + 5.5),
         );
         this.eqTowers.push(tower);
         this.trackGroup.add(tower);
