@@ -63,13 +63,13 @@
           <h1>NEON STRIDE</h1>
         </div>
         <button id="btn-motion-toggle" type="button" class="btn-ghost btn-compact" aria-label="Toggle background motion">
-          Pause
+          Pause Motion
         </button>
       </div>
 
-      <section id="mode-carousel" class="carousel" aria-roledescription="carousel" aria-label="Skating modes">
-        <div class="carousel-track" tabindex="0" role="group" aria-label="Mode cards">
-          <article class="hub-mode-card" role="group" aria-roledescription="slide" aria-label="1 of 3" data-marker-name="Speed Cardio Rush">
+      <section id="mode-carousel" class="carousel carousel-single" aria-label="Skating mode">
+        <div class="carousel-track" role="group" aria-label="Mode cards">
+          <article class="hub-mode-card" role="group" aria-label="Speed Cardio Rush">
             <span class="mode-tag">CARDIO · 90S · 118–146 BPM</span>
             <h2>Speed Cardio Rush</h2>
             <p>Pump on the beat, carve hairpins, dodge laser bars, and snap-boost past 115 km/h.</p>
@@ -89,23 +89,8 @@
               SKATE NOW
             </button>
           </article>
-
-          <article class="hub-mode-card hub-mode-upcoming" role="group" aria-roledescription="slide" aria-label="2 of 3" data-marker-name="Figure &amp; Freestyle Jam">
-            <span class="mode-tag">FREESTYLE · 75S · 3 JUDGES</span>
-            <h2>Figure &amp; Freestyle Jam</h2>
-            <p>Trace glowing rink ribbons, stomp Axel jump-spins, and nail the golden finale stop.</p>
-            <button type="button" class="btn-ghost btn-cta" disabled>Next Wave (Iter 06)</button>
-          </article>
-
-          <article class="hub-mode-card hub-mode-upcoming" role="group" aria-roledescription="slide" aria-label="3 of 3" data-marker-name="Downhill Powerslide Bomb">
-            <span class="mode-tag">DOWNHILL · 2600M · 95+ KM/H</span>
-            <h2>Downhill Powerslide Bomb</h2>
-            <p>Tuck straightaways and powerslide banked switchbacks through glowing mountain hairpins.</p>
-            <button type="button" class="btn-ghost btn-cta" disabled>Next Wave (Iter 07)</button>
-          </article>
         </div>
-
-        <div class="carousel-footer">
+        <div class="carousel-footer" hidden>
           <button type="button" class="carousel-nav-btn" data-direction="previous" aria-label="Previous mode">‹</button>
           <nav class="carousel-markers" aria-label="Choose a mode"></nav>
           <button type="button" class="carousel-nav-btn" data-direction="next" aria-label="Next mode">›</button>
