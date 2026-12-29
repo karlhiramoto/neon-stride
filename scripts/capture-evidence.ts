@@ -222,6 +222,15 @@ async function main(): Promise<void> {
     });
     await captureShot('stills/desktop-figure-action.png', 'desktop_figure_action', true);
 
+    // 4c. Desktop Downhill Powerslide Bomb preview shot
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.startRun('downhill', 20261229);
+      ag?.setAutopilot('pro_speedrunner');
+      ag?.stepFrames(320);
+    });
+    await captureShot('stills/desktop-downhill-action.png', 'desktop_downhill_action', true);
+
     // 5. Return to Hub in Portrait for mobile hub check
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${url}/?seed=20261229`, { waitUntil: 'networkidle' });

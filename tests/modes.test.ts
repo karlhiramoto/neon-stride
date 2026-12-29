@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING, mergeTuning } from '../src/game/core/TuningConfig';
 import { launchFromRamp, triggerWipeout } from '../src/game/core/SkaterPhysics';
 import { EMPTY_INPUT, FIXED_DT, type TrickEvent } from '../src/game/core/types';
+import { DownhillBombMode } from '../src/game/modes/DownhillBombMode';
 import { FigureFreestyleMode } from '../src/game/modes/FigureFreestyleMode';
 import { SpeedCardioMode } from '../src/game/modes/SpeedCardioMode';
 
@@ -162,5 +163,68 @@ describe('FigureFreestyleMode', () => {
     }
     expect(sawFinale).toBe(true);
     expect(mode.buildResult().finaleStopTriggered).toBe(true);
+  });
+});
+
+describe('DownhillBombMode', () => {
+  it('passes geometry audit across multiple seeds, narrow widths, and finishes with 3 monotonic splits', () => {
+    for (const seed of [13, 42, 20261229]) {
+      const m = new DownhillBombMode();
+      m.init(seed, DEFAULT_TUNING);
+      expect(m.auditGeometry()).toEqual([]);
+    }
+    for (const w of [2.5, 3.0, 4.0]) {
+      const m = new DownhillBombMode();
+      m.init(42, mergeTuning(DEFAULT_TUNING, { downhill: { trackWidth: w } }));
+      expect(m.auditGeometry()).toEqual([]);
+    }
+
+    const mode = new DownhillBombMode();
+    const twin = new DownhillBombMode();
+    const cfg = mergeTuning(DEFAULT_TUNING, { downhill: { courseLengthM: 600 } });
+    mode.init(42, cfg);
+    twin.init(42, cfg);
+    let skidChecked = false;
+    for (let i = 0; i < 60 * 55; i += 1) {
+      const inp = {
+        ...EMPTY_INPUT,
+        steer: i < 110 ? 0.8 : 0,
+        powerslideHeld: i < 110,
+        duckHeld: i >= 120 && i % 120 < 80,
+      };
+      mode.step(FIXED_DT, inp);
+      twin.step(FIXED_DT, inp);
+      if (i === 100) {
+        const midSnap = mode.getRenderSnapshot();
+        expect(midSnap.skidMarks.length).toBeGreaterThan(0);
+        const firstSkid = midSnap.skidMarks[0];
+        if (firstSkid) {
+          const origX = firstSkid.x;
+          firstSkid.x = 999999;
+          expect(mode.getRenderSnapshot().skidMarks[0]?.x).toBe(origX);
+        }
+        skidChecked = true;
+      }
+      if (mode.isFinished()) break;
+    }
+    expect(skidChecked).toBe(true);
+    expect(mode.isFinished()).toBe(true);
+    expect(mode.skater.score).toBe(twin.skater.score);
+    const res = mode.buildResult();
+    expect(res.completed).toBe(true);
+    expect(res.sectorSplitsMs?.length).toBe(3);
+    expect((res.sectorSplitsMs?.[1] ?? 0) >= (res.sectorSplitsMs?.[0] ?? 0)).toBe(true);
+    expect((res.sectorSplitsMs?.[2] ?? 0) >= (res.sectorSplitsMs?.[1] ?? 0)).toBe(true);
+    expect(res.downhillTimeMs).toBeGreaterThanOrEqual(1000);
+    const hud = mode.getHudState();
+    if (hud.callouts[0]) {
+      const origLabel = hud.callouts[0].label;
+      hud.callouts[0].label = 'MUTATED';
+      expect(mode.getHudState().callouts[0]?.label).toBe(origLabel);
+    }
+    if (res.sectorSplitsMs) {
+      res.sectorSplitsMs[0] = 999999;
+      expect(mode.buildResult().sectorSplitsMs?.[0]).not.toBe(999999);
+    }
   });
 });

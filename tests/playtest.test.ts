@@ -7,9 +7,9 @@ import { runHeadlessEpisode } from '../src/game/playtest/HeadlessSimulator';
 
 describe('AI Playtest & Paired-Seed A/B Engine', () => {
   it('runs all 4 personas including chaos_fuzzer with zero hard invariant violations', () => {
-    const report = runPlaytestBatch(DEFAULT_TUNING, ['cardio', 'figure'], [101, 202, 303, 404, 505]);
+    const report = runPlaytestBatch(DEFAULT_TUNING, ['cardio', 'figure', 'downhill'], [101, 202, 303, 404, 505]);
     expect(report.hardGatePassed).toBe(true);
-    for (const modeId of ['cardio', 'figure'] as const) {
+    for (const modeId of ['cardio', 'figure', 'downhill'] as const) {
       const m = report.modes[modeId];
       expect(m).toBeDefined();
       expect(m?.personas.chaos_fuzzer.nanViolations).toBe(0);
