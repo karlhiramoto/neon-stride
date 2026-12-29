@@ -591,3 +591,35 @@ Iter 14 & Full Audit #3 critics converged on 5 high-impact visual polish wins: d
 ### Follow-ups (Iter 20 — Full Audit #4 vs FA#3 `013`)
 - Soften Figure `floorMat` specular corner highlight (`roughness 0.16→0.32`) and replace `TOP SPEED` tile on Figure Jam results with next-rank target cue.
 - Run **5-Critic Blind Panel** vs FA#3 (`013`), write `AUDIT_REPORT.md` & `OWNER_PLAYTEST_NOTE.md`, reorder `BACKLOG.md`, and check RC gates!
+
+---
+
+## ADR-020: Full Audit #4 (`018` vs FA#3 `013`) — 5–0 High-Confidence Win, 20 Merges Reached & Wave 5 Reorder
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 20` / `Full Audit #4` (`Audit 018`, `PR #21`, Merge `20 / 20`)
+- **Status:** Accepted
+- **Target Dimension(s):** All 8 dimensions audited vs FA#3 (`013`)
+
+### Context & Root Cause
+Iter 19 eliminated `duck_bar` sunset camouflage, lit the Garage dais, lifted Audio air `+3.99/+3.91 dB`, stripped `devInputOverride`, bumped `1.0.0`, passed a 600-run fuzzer sweep (`94.2/100`, `0` viol), and passed a `302s` full Release soak (`-0.18 MB/min`). Full Audit #4 marks the **20th PR-gated ship merge** and compares cumulatively against FA#3 (`013`).
+
+### Decision & Polish Applied
+1. Softened Figure `floorMat` (`roughness 0.16→0.56, metalness 0.35→0.08`), completely eliminating the blurry cyan bottom-left corner reflection orb in `desktop-results.png`.
+2. Replaced Figure Jam's misleading `TOP SPEED` tile on `#results-dialog` with **`NEXT RANK`** (e.g. `S +0.8` / `S+ +2.1` / `MAX S+`).
+3. Captured `Audit 018`, ran `25s` smoke soak on `018` Release `dist/`, executed **5-Critic Blind Shuffled Panel vs FA#3 `013`**, wrote `artifacts/ship-audits/018/{AUDIT_REPORT,OWNER_PLAYTEST_NOTE}.md`, and reordered `BACKLOG.md` for Wave 5.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` `ZERO_LEAKS_OK` (positive-control verified; `740,774` bytes uncompressed).
+- `018` smoke soak: `25s`, `survived: true`, `debugHooksExposed: false`, `consoleErrorCount: 0`, `heapStart 11.36 → 8.56 MB` (`-4.0 MB/min`). *(Linked `017` `302s` full soak: `-0.18 MB/min`, `12.14 MB` peak.)*
+- `Audit 018`: `18/18` IHDR PNGs, `0` errors, SwiftShader `p50=83.4ms p95=99.9ms (-14.3% vs FA#3!) fps=12.4 coldLoad=1858.6ms`, `overallComposite=93.7`.
+- **Full Audit #4 5-Critic Blind Panel (`018` vs FA#3 `013`) — Unanimous 5–0 HIGH-CONFIDENCE WIN:**
+  - Art (`fa4-c1`: `Alpha=018, Beta=013`): **`018` WINS (`High`)** — **`6.2 vs 4.9`** (Garage `6.5 vs 4.0`, UI `7.0 vs 5.5`)
+  - Graphics (`fa4-c2`: `Alpha=013, Beta=018`): **`018` WINS (`High`)** — **`6.0 vs 5.0`** (Results `7 vs 5`, `p95Ms 99.9 vs 116.6`)
+  - Playability (`fa4-c1`: `Alpha=018, Beta=013`): **`018` WINS (`High`)** — Core **`7.4 vs 6.6`**, First-5-Min **`7.5 vs 6.8`**, UI **`7.4`**, Modes **`7.8`**
+  - Audio (`fa4-c2`: `Alpha=013, Beta=018`): **`018` WINS (`High`)** — **`6.0 vs 4.0`** (`+10.36/+10.30 dB` `airRelSubDb`, DC fixed `47.1/37.9 dB`)
+  - Software/QA: **`8.0 / 10 · PASS WITH NITS`** (`0` P0/P1, 2 P2, 3 P3, 2 P4)
+
+### Ship Gate Status (`0 / 2` Consecutive Full Audits Passing All Gates)
+- **Passing (4/8):** `Interface/Mobile UX (7.4)`, `Modes/Progression/Viral (7.8)`, `Technical/QA (8.0)`, `Total Merges >= 20 (20/20)`.
+- **Wave 5 Targets (Iter 21–25 → FA#5):** Lift `Core (7.4→8+)`, `First-5-Min (7.5→8+)`, `Visuals (6.2→7+)`, `Lighting (6.0→8+)`, and `Audio (6.0→8+)` honestly without lowering standards!

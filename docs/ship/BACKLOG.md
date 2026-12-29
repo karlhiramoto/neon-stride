@@ -1,18 +1,27 @@
 # NEON STRIDE — Ship Backlog
 
-> **Re-read at the start of every iteration.** Reordered after **Full Audit #3** (`Audit 013`, Merge #15).
+> **Re-read at the start of every iteration.** Reordered after **Full Audit #4** (`Audit 018`, Merge #20).
 
 ---
 
-## P0 — Wave 4: Pushing All 8 Dimensions Past Ship Gates (Merges 16–20+)
+## P0 — Wave 5: Pushing All 8 Dimensions Over Commercial Ship Gates (Merges 21–25 → FA#5)
 
-- [x] **Iter 16 (`PR #17`, `Audit 014`):** Explicit mobile **`DUCK`** pad + `<=480px/380px` breakpoints, `844×390` landscape side-docked callout/turn pills (100% clear center road!), compact `#results-badges` pills (`NEW PB`, `★ ... NC`), Audio `>4 kHz` air (`+4.4..+28.2 dB`), deeper `padDuck` (`0.36`), post-limiter `24 Hz` DC-block (**`-98..-109 dBFS`!**), **3–0 High-Confidence win over `013`**.
-- [x] **Iter 17 (`PR #18`, `Audit 015`):** Cut 1px detached `railL`/`railR`/`centerLine` & floating Figure `haloRing`, dedicated `matLowBarHazard` diagonal hazard-striped `low_bar`, neon **Garage turntable podium**, stronger contact AO (`0.94`) & softer skater shadow (`0.42`), sleek swept helmet fin, Figure volumetric spotlight beacon, `FogExp2(0x11072c, 0.0068)`, **3–0 High-Confidence win over `014`** (Road `6 vs 3`, Edge/AO `6.5 vs 4.5`, Beacon `6.5 vs 3.5`).
-- [x] **Iter 18 (`PR #19`, `Audit 016`):** Opaque grayscale `beaconFadeTex` (`THREE.NoColorSpace`, `opacity: 0.14`), Audio `highShelf` (`3200 Hz`, `+3.5 dB`, `2.5 ms` micro-crossfade → `-14.1/-13.8 LUFS`, `+2.4..+2.6 dB` air), `Figure` `TECH`/`STYLE` ceiling + `BotPolicies` `540°`/spotlight-latch fix (`17<24<25`, `0.0` wipes), `TelemetryMetrics` net `downhillTimeMs` (`57.76<58.17<60.13s`), `Gravity Legend < 60s` + negative boundary test, mobile `Swipe Down: Slide/Duck` hint. **Unanimous 3–0 blind R2 win over `015`.**
+- [ ] **Iter 21: Cut Clutter + Grounding & Garage Craft** *(Targets: Lighting `6.0→7.2`, Art `6.2→7.0+`)*
+  - **Cut** unanchored Figure diagonal spotlight cone beam (keep crisp glowing ground pool/ring) & **cut** unlit stick streetlight poles (replace with low flush glowing trackside chevron markers!).
+  - Soften Garage turntable dais specular hotspot (`roughness 0.25→0.58`, softer `garageKeyLight`) + front 3/4 showcase angle + thicker plinth bevel; update stale `floorMat` comment.
+  - Stronger high-contrast contact-shadow AO pads under cones/barriers/gantry feet & skater; add rooftop spire silhouettes to Figure skyline.
+- [ ] **Iter 22: Audio Commercial Mastering Polish** *(Targets: Audio `6.0→7.5–8.0+`)*
+  - Carve `-2 dB` `250–320 Hz` low-mid mud (`overdrive` `lowmid > sub` fix!), lift `2.5–6 kHz` presence (`+3–4 dB`), target `-14.0 LUFS / -1.5 dBTP`, and refine offline wrap-around loop tail rendering.
+- [ ] **Iter 23: Figure Skill Ceiling, Cardio Pro & Shared QA Helpers** *(Targets: Core `7.4→8.2`, Tech `8.0→9.0`)*
+  - Widen Figure `pro`/`skilled` scoring ceiling (fix `17.5/25` `skillSeparation`, let `pro` reach `26.5–27.5` `S+`).
+  - Extract shared `FIGURE_GRADE_THRESHOLDS` / `formatNextRank()` helper + Vitest boundary tests; stamp `gitSha` in `scripts/soak-release.ts`; optionally emit `THIRD_PARTY_NOTICES.txt` into `dist/`.
+  - Investigate `cardio` `pro` late-course `drone`/`duck_bar` `0.9→1.0` survival.
+- [ ] **Iter 24–25:** Final polish sweep + **Full Audit #5** (compare vs FA#4 `018`).
+
+## Completed (Wave 4: Merges 16–20)
+
+- [x] **Iter 20 (`PR #21`, `Full Audit #4` / `Audit 018` vs FA#3 `013`):** Satin-matte Figure `floorMat` (killed bottom-left corner reflection orb!), `NEXT RANK: S +0.8` tile on Figure results, `43/43` tests, `ZERO_LEAKS_OK`, `25s` smoke soak PASS (`-4.0 MB/min`), **5–0 High-Confidence win vs FA#3 (`013`)**: Art **`6.2 vs 4.9`**, Graphics **`6.0 vs 5.0`**, Playability **`7.4 vs 6.6`**, Audio **`6.0 vs 4.0`**, Software/QA **`8.0/10`**.
 - [x] **Iter 19 (`PR #20`, `Audit 017`):** `duck_bar` obsidian backing + cyan-white rim trim + proud warning chevrons, dedicated `garageKeyLight`/`garageRimLight` + podium contact shadow, `emittingVfx` gating, `resultsMode` stadium panorama, Audio `3600 Hz +6.0 dB` air lift (`-14.9/-14.7 LUFS`, `+3.99/+3.91 dB` `airRelSubDb`), `devInputOverride` completely stripped from Release `dist/`, `package.json`+lock `1.0.0`, **50-seed 600-run sweep `94.2/100` (`0` viol)**, **`302s` full Release soak PASS (`-0.18 MB/min`, `12.14 MB` peak)**. **Unanimous 3–0 blind win over `016`.**
-- [ ] **Iter 20+: Full Audit #4 (`Audit 018` vs FA#3 `013`) & Final RC Gate** *(Targets: Push Art/Lighting/Audio past Ship Gates)*
-  - Soften Figure `floorMat` specular corner reflection (`roughness 0.16→0.32`), swap/hide `TOP SPEED` tile on Figure Jam results (show next rank target instead), run **5-Critic Blind Panel** vs FA#3 (`013`), write `AUDIT_REPORT.md` & `OWNER_PLAYTEST_NOTE.md`.
-  - Continue focused iterations + Full Audit #5 if `< 2/2` consecutive Full Audits pass ALL Ship Gates → tag `rc-v1.0.0`.
 
 ## Completed (Wave 3: Merges 11–15)
 

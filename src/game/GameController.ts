@@ -1157,7 +1157,24 @@ export class GameController {
     );
     set('res-score', res.score.toLocaleString());
     set('res-combo', `x${res.maxCombo}`);
-    set('res-speed', `${Math.round(res.maxSpeed * 3.6)} KM/H`);
+    if (res.mode === 'figure' && res.judgeScores) {
+      const t = res.judgeScores.total;
+      const next =
+        t >= 27.5
+          ? 'MAX S+'
+          : t >= 24.5
+            ? `S+ +${(27.5 - t).toFixed(1)}`
+            : t >= 20.5
+              ? `S +${(24.5 - t).toFixed(1)}`
+              : t >= 15.5
+                ? `A +${(20.5 - t).toFixed(1)}`
+                : `B +${(15.5 - t).toFixed(1)}`;
+      set('res-speed-label', 'NEXT RANK');
+      set('res-speed', next);
+    } else {
+      set('res-speed-label', 'TOP SPEED');
+      set('res-speed', `${Math.round(res.maxSpeed * 3.6)} KM/H`);
+    }
     set('res-snaps', String(res.snapBoostCount));
     set('res-credits', `+${res.creditsEarned} NC`);
     const judgePanel = document.getElementById('res-judges');
