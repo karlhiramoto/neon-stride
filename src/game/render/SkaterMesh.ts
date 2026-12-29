@@ -437,7 +437,7 @@ export class SkaterMesh {
     this.torso.rotation.x = torsoPitch;
   }
 
-  updatePose(skater: SkaterState, beatPhase: number): void {
+  updatePose(skater: SkaterState, beatPhase: number, updateTrails = true): void {
     const stride = Math.sin(skater.stridePhase);
     let bodyY = 0;
     let torsoPitch = 0.2;
@@ -554,22 +554,24 @@ export class SkaterMesh {
       }
 
       // Update world-space wheel ribbon trails in place (zero per-frame alloc)
-      this.scratchFootL.set(-0.18, 0.06, 0.12);
-      this.scratchFootR.set(0.18, 0.06, 0.12);
-      this.root.localToWorld(this.scratchFootL);
-      this.root.localToWorld(this.scratchFootR);
+      if (updateTrails) {
+        this.scratchFootL.set(-0.18, 0.06, 0.12);
+        this.scratchFootR.set(0.18, 0.06, 0.12);
+        this.root.localToWorld(this.scratchFootL);
+        this.root.localToWorld(this.scratchFootR);
 
-      const recycledL = this.trailPointsL.pop();
-      if (recycledL) {
-        recycledL.copy(this.scratchFootL);
-        this.trailPointsL.unshift(recycledL);
+        const recycledL = this.trailPointsL.pop();
+        if (recycledL) {
+          recycledL.copy(this.scratchFootL);
+          this.trailPointsL.unshift(recycledL);
+        }
+        const recycledR = this.trailPointsR.pop();
+        if (recycledR) {
+          recycledR.copy(this.scratchFootR);
+          this.trailPointsR.unshift(recycledR);
+        }
+        this.syncTrailBuffers();
       }
-      const recycledR = this.trailPointsR.pop();
-      if (recycledR) {
-        recycledR.copy(this.scratchFootR);
-        this.trailPointsR.unshift(recycledR);
-      }
-      this.syncTrailBuffers();
 
       if (this.trailStyle === 'spark_plasma') {
         (this.trailLeft.material as THREE.LineBasicMaterial).color.setHex(

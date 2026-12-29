@@ -6,10 +6,7 @@
 
 ## P0 — Wave 5: Pushing All 8 Dimensions Over Commercial Ship Gates (Merges 21–25 → FA#5)
 
-- [ ] **Iter 21: Cut Clutter + Grounding & Garage Craft** *(Targets: Lighting `6.0→7.2`, Art `6.2→7.0+`)*
-  - **Cut** unanchored Figure diagonal spotlight cone beam (keep crisp glowing ground pool/ring) & **cut** unlit stick streetlight poles (replace with low flush glowing trackside chevron markers!).
-  - Soften Garage turntable dais specular hotspot (`roughness 0.25→0.58`, softer `garageKeyLight`) + front 3/4 showcase angle + thicker plinth bevel; update stale `floorMat` comment.
-  - Stronger high-contrast contact-shadow AO pads under cones/barriers/gantry feet & skater; add rooftop spire silhouettes to Figure skyline.
+- [x] **Iter 21 (`PR #22`, `Audit 019`):** Stall-break pivot — kept tall `3.6m` streetlamps, cut unanchored Figure cone → crisp concentric bullseye + low floating 3D `holoRing` (`y=0.72`), zero-glare `64`-seg matte Garage dais (`0` vs `1,112` glare px) + wide `stridePhase: Math.PI * 0.5` pose (`updateTrails=false`), wider contact AO, `waitForFunction` 3rd-arg fix. **Unanimous HIGH-CONFIDENCE blind win over `018`** (Dais `7 vs 5`, Arena `7 vs 5`, `coldLoad -159.3ms`).
 - [ ] **Iter 22: Audio Commercial Mastering Polish** *(Targets: Audio `6.0→7.5–8.0+`)*
   - Carve `-2 dB` `250–320 Hz` low-mid mud (`overdrive` `lowmid > sub` fix!), lift `2.5–6 kHz` presence (`+3–4 dB`), target `-14.0 LUFS / -1.5 dBTP`, and refine offline wrap-around loop tail rendering.
 - [ ] **Iter 23: Figure Skill Ceiling, Cardio Pro & Shared QA Helpers** *(Targets: Core `7.4→8.2`, Tech `8.0→9.0`)*

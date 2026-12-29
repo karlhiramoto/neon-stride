@@ -126,7 +126,7 @@ async function main(): Promise<void> {
     });
 
     await page.goto(`${url}/?seed=20261229`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => Boolean(window.__NEON_STRIDE_AGENT__), { timeout: 15000 });
+    await page.waitForFunction(() => Boolean(window.__NEON_STRIDE_AGENT__), undefined, { timeout: 15000 });
     await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.stepFrames(6));
 
     const captureShot = async (relPath: string, tag: string, saveParity = false) => {
@@ -154,7 +154,17 @@ async function main(): Promise<void> {
     await page.click('#btn-open-garage');
     await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.stepFrames(24));
     await page.waitForSelector('#garage-dialog[open]', { state: 'visible', timeout: 5000 });
-    await page.waitForTimeout(380);
+    await page
+      .waitForFunction(
+        () => {
+          const el = document.querySelector('#garage-dialog');
+          return el instanceof HTMLElement && parseFloat(getComputedStyle(el).opacity) >= 0.98;
+        },
+        undefined,
+        { timeout: 4000 },
+      )
+      .catch(() => console.warn('[capture-evidence] #garage-dialog did not reach opacity >= 0.98 in time'));
+    await page.waitForTimeout(160);
     await captureShot('stills/desktop-garage.png', 'desktop_garage');
     await page.click('#btn-close-garage');
     await page.waitForTimeout(300);
@@ -184,9 +194,10 @@ async function main(): Promise<void> {
             const el = document.querySelector('#results-dialog');
             return el instanceof HTMLElement && parseFloat(getComputedStyle(el).opacity) >= 0.98;
           },
+          undefined,
           { timeout: 4000 },
         )
-        .catch(() => undefined);
+        .catch(() => console.warn('[capture-evidence] #results-dialog did not reach opacity >= 0.98 in time'));
       await page.waitForTimeout(200);
       await captureShot('stills/desktop-results.png', 'desktop_results');
       await page.click('#btn-back-hub');
