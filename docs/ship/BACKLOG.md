@@ -7,11 +7,7 @@
 ## P0 — Wave 4: Pushing All 8 Dimensions Past Ship Gates (Merges 16–20+)
 
 - [x] **Iter 16 (`PR #17`, `Audit 014`):** Explicit mobile **`DUCK`** pad + `<=480px/380px` breakpoints, `844×390` landscape side-docked callout/turn pills (100% clear center road!), compact `#results-badges` pills (`NEW PB`, `★ ... NC`), Audio `>4 kHz` air (`+4.4..+28.2 dB`), deeper `padDuck` (`0.36`), post-limiter `24 Hz` DC-block (**`-98..-109 dBFS`!**), **3–0 High-Confidence win over `013`**.
-- [ ] **Iter 17: Visuals/Lighting `6.0→8.0` Leap — Cleanup, Contact AO, Hazard `low_bar`, Garage Podium** *(Targets: Art `6.1→7.5`, Lighting/VFX `6.0→8.0`)*
-  - **Cut** redundant detached 1px `railL`/`railR` outer wireframes & disconnected overhead Figure magenta hoop.
-  - Fog/fade distant road curve & lampposts cleanly **before crossing the retro sun disk**.
-  - Stronger soft **contact AO shadows** under skater, cones, barriers, gates, bollards; **hollow/translucent powerslide inner ring** (no opaque dark disc!).
-  - Procedural **hazard-striped `low_bar`** (kills flat yellow/red specular hotspot!), shaded cones/gates, sleek **Garage turntable podium**, cleaner helmet crest (`BoxGeometry` → slim rounded fin!), optional **warm-gold Figure volumetric spotlight cone**.
+- [x] **Iter 17 (`PR #18`, `Audit 015`):** Cut 1px detached `railL`/`railR`/`centerLine` & floating Figure `haloRing`, dedicated `matLowBarHazard` diagonal hazard-striped `low_bar`, neon **Garage turntable podium**, stronger contact AO (`0.94`) & softer skater shadow (`0.42`), sleek swept helmet fin, Figure volumetric spotlight beacon, `FogExp2(0x11072c, 0.0068)`, **3–0 High-Confidence win over `014`** (Road `6 vs 3`, Edge/AO `6.5 vs 4.5`, Beacon `6.5 vs 3.5`).
 - [ ] **Iter 18: Paired-Seed Balance Ceiling & Time-Trial Spread** *(Targets: Core Experience `7.5→8.5`)*
   - Paired-seed A/B (`25` seeds) widening **Figure `pro`/`skilled` spread** (`25.16` vs `24.79` → `>= 1.8+ pts`) & **Downhill Time Trial spread** (`63.54 / 62.65 / 62.72s` → real pro advantage!).
   - Tighten `Gravity Legend` achievement (`<100s` → `<58s`).
