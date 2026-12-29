@@ -753,5 +753,32 @@ Iter 19 eliminated `duck_bar` sunset camouflage, lit the Garage dais, lifted Aud
   - Graphics/Art (`iter24-c1`: `Alpha=022, Beta=021`): **Visuals `6.5 vs 5.8`, Lighting/VFX `6.3 vs 5.4` (`3,520` vs `1,498` gold spark px!), HUD `7.2 vs 5.8` (`-0.5px` centering, `27px` vs `55px` Landscape pill!)**.
 - Software Critic: **`PASS WITH NITS`** (`0` P0/P1, `1 P2, 3 P3, 2 P4` — all fixed & re-captured!).
 
+---
+
+## ADR-025: Full Audit #5 — Unanimous 5–0 Blind Win over FA#4 & Honest Gate Tally (Iter 25 / Audit 023)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 25` / `Full Audit #5` (`Audit 023` vs FA#4 `018`, `PR #26`, Merge `25`)
+- **Status:** Accepted
+- **Target Dimension(s):** All 8 Ship Gate Dimensions
+
+### Context & Verification
+- Built clean Release `dist/` (`ZERO_LEAKS_OK`), `build:audit`, `typecheck` PASS, `lint` PASS, `vitest run` **45/45 PASS**.
+- `artifacts/ship-audits/023/soak.json`: **`gitSha: "8a43b4c"`**, `soakTier: "smoke"`, `25s`, **`debugHooksExposed: false`**, **`contextLost: false`**, **`consoleErrorCount: 0`**, `survived: true`, `heap 10.36→11.68 MB`, `peak 13.3 MB`, `+0.52 MB/min`.
+- `artifacts/ship-audits/023`: `18/18` IHDR PNGs, `0` errors, **`coldLoad=1686.1ms` (`-172.5ms` vs FA#4 `018`!)**, `p50=83.4ms, p95=116.7ms, fps=11.3`.
+
+### Full Audit #5 5-Critic Blind Panel (`023` vs FA#4 `018` — Unanimous `5–0` Win!)
+- **Art Director (`fa5-art`: `Alpha=023, Beta=018`):** **`023` WINS (`Medium`)** — Visuals **`5.5 vs 5.0`**, First-5-Min **`6.0 vs 5.5`**, UI Aesthetics **`6.5 vs 5.5`**.
+- **Graphics / Lighting (`fa5-gfx`: `Alpha=018, Beta=023`):** **`023` WINS (`Medium`)** — Lighting/VFX **`6.0 vs 5.0`**, Grounding/AO/Glare **`6.0 vs 5.0`** (Garage rim max `213.7→170.5`, cone AO `-12.4`, barrier AO `-7.7`, sparks mean `34.63→56.87`), Perf `6.0 vs 6.0`.
+- **Playability / UX / Modes (`fa5-play`: `Alpha=023, Beta=018`):** **`023` WINS (`High`)** — Core **`7.0 vs 6.0`** (`95.2 vs 93.7`, Cardio `pro 100%` vs `90%`, Figure `26.87 vs 24.11` vs `25.02 vs 24.65`), First-5-Min **`6.5 vs 5.5`**, UI **`6.5 vs 5.5`**, Modes **`7.0 vs 6.5`**.
+- **Audio Mastering (`fa5-audio`: `Alpha=018, Beta=023`):** **`023` WINS (`High`)** — Audio **`6.5 vs 5.5`**, Loudness **`7.0 vs 6.0`**, Tonal/Air **`6.5 vs 4.5`**, Stereo/Mono **`8.0 vs 7.5`**, Seam `4.5 vs 5.5` (flagged `groove` `L` seam & `-0.67 LU` groove→overdrive inversion).
+- **Software / Security / QA:** **`PASS WITH NITS`** — **`7.5/10`** (`0` P0/P1; real-GPU `p95 <= 16.6ms` & fresh `300s` soak pending).
+
+### Honest Ship Gate Status & Follow-ups
+- Total PR-gated ship merges: **`25 / 20` (PASS)**
+- Consecutive Full Audits passing ALL Ship Gates: **`0 / 2`** (all 5 critics scored `023` decisively above `018`, with `Modes/Progression = 7.0` and `Tech/QA = 7.5` passing `>= 7`, while `Core/Visuals/Lighting/Audio/UI/First-5-Min` sit at `5.5–7.0` vs the `7/8` commercial bar; real-GPU 60 FPS & owner playtest remain open).
+- Saved `artifacts/ship-audits/023/{AUDIT_REPORT,OWNER_PLAYTEST_NOTE}.md` and reordered `docs/ship/BACKLOG.md` for Wave 6.
+
+
 
 
