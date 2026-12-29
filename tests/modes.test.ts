@@ -3,7 +3,12 @@ import { DEFAULT_TUNING, mergeTuning } from '../src/game/core/TuningConfig';
 import { launchFromRamp, triggerWipeout } from '../src/game/core/SkaterPhysics';
 import { EMPTY_INPUT, FIXED_DT, type TrickEvent } from '../src/game/core/types';
 import { DownhillBombMode } from '../src/game/modes/DownhillBombMode';
-import { FigureFreestyleMode } from '../src/game/modes/FigureFreestyleMode';
+import {
+  FIGURE_GRADE_THRESHOLDS,
+  FigureFreestyleMode,
+  formatNextRank,
+  getFigureGrade,
+} from '../src/game/modes/FigureFreestyleMode';
 import { SpeedCardioMode } from '../src/game/modes/SpeedCardioMode';
 
 describe('SpeedCardioMode', () => {
@@ -163,6 +168,76 @@ describe('FigureFreestyleMode', () => {
     }
     expect(sawFinale).toBe(true);
     expect(mode.buildResult().finaleStopTriggered).toBe(true);
+  });
+
+  it('formats NEXT RANK and aligns FIGURE_GRADE_THRESHOLDS across all exact boundaries', () => {
+    expect(FIGURE_GRADE_THRESHOLDS.map((t) => [t.grade, t.min])).toEqual([
+      ['S+', 27.5],
+      ['S', 24.5],
+      ['A', 20.5],
+      ['B', 15.5],
+      ['C', 0],
+    ]);
+    const cases: Array<[number, string, string]> = [
+      [15.4, 'B +0.1', 'C'],
+      [15.5, 'A +5.0', 'B'],
+      [20.4, 'A +0.1', 'B'],
+      [20.5, 'S +4.0', 'A'],
+      [24.4, 'S +0.1', 'A'],
+      [24.5, 'S+ +3.0', 'S'],
+      [27.4, 'S+ +0.1', 'S'],
+      [27.5, 'MAX S+', 'S+'],
+      [30.0, 'MAX S+', 'S+'],
+    ];
+    for (const [score, expectedNext, expectedGrade] of cases) {
+      expect(formatNextRank(score)).toBe(expectedNext);
+      expect(getFigureGrade(score)).toBe(expectedGrade);
+    }
+    expect(formatNextRank(NaN)).toBe('B +15.5');
+    expect(getFigureGrade(NaN)).toBe('C');
+  });
+
+  it('credits highSpinJumpCount strictly for clean 540°+ landings and resets it on init', () => {
+    const landWithSpin = (mode: FigureFreestyleMode, spinDeg: number): void => {
+      mode.skater.grounded = false;
+      mode.skater.y = 0.01;
+      mode.skater.vy = -5;
+      mode.skater.airSpinRad = (spinDeg * Math.PI) / 180;
+      mode.skater.totalAirSpinDeg = spinDeg;
+      mode.step(FIXED_DT, EMPTY_INPUT);
+    };
+
+    const base = new FigureFreestyleMode();
+    const hi = new FigureFreestyleMode();
+    base.init(42, DEFAULT_TUNING);
+    hi.init(42, DEFAULT_TUNING);
+    landWithSpin(base, 360);
+    landWithSpin(hi, 540);
+    // Max spin alone adds (540 - 360) / 210 ≈ 0.857; highSpinJumpCount adds an extra +0.65
+    const techAfterOne = hi.buildResult().judgeScores?.technical ?? 0;
+    const techDelta = techAfterOne - (base.buildResult().judgeScores?.technical ?? 0);
+    expect(techDelta).toBeGreaterThanOrEqual(1.4);
+
+    // A second clean 540° adds highSpinJumpCount (+0.65) independently of maxSingleSpinDeg
+    landWithSpin(hi, 540);
+    const techAfterTwo = hi.buildResult().judgeScores?.technical ?? 0;
+    expect(techAfterTwo - techAfterOne).toBeGreaterThanOrEqual(0.6);
+
+    // An over-rotated 630° wipeout must NOT increment highSpinJumpCount (it applies fall deduction)
+    const wiped = new FigureFreestyleMode();
+    wiped.init(42, DEFAULT_TUNING);
+    landWithSpin(wiped, 630);
+    expect(wiped.buildResult().judgeScores?.deductions ?? 0).toBeGreaterThan(0);
+    expect(wiped.buildResult().judgeScores?.technical ?? 0).toBeLessThan(
+      base.buildResult().judgeScores?.technical ?? 0,
+    );
+
+    // Re-init must clear highSpinJumpCount so a second routine starts fresh
+    hi.init(42, DEFAULT_TUNING);
+    landWithSpin(hi, 360);
+    expect(hi.buildResult().judgeScores?.technical).toBe(
+      base.buildResult().judgeScores?.technical,
+    );
   });
 });
 
