@@ -1,24 +1,36 @@
 # NEON STRIDE — Ship Backlog
 
-> **Re-read at the start of every iteration.** Reordered after **Full Audit #2** (`Audit 008`, Merge #10).
+> **Re-read at the start of every iteration.** Reordered after **Full Audit #3** (`Audit 013`, Merge #15).
 
 ---
 
-## P0 — Wave 3: VFX/Lighting/Grounding, Balance, Arena & Audio Mastering (Merges 11–15)
+## P0 — Wave 4: Pushing All 8 Dimensions Past Ship Gates (Merges 16–20+)
 
-- [x] **Iter 11 (`PR #11`, `Audit 009`):** Soft-alpha longitudinal plasma skid streaks, contact-AO discs, ramp chevron texture, gate plinths, twilight mountain lift, `-30m` road lead-in, 2 `InstancedMesh` roadside bollards, 1-row Portrait Hub header (`Pause Motion` moved inside Pause modal), **record SwiftShader perf (`p50=66.7ms coldLoad=1678.8ms`)**, **3–0 High-Confidence blind A/B win over `008`** (Graphics `4.8→6.0`!).
-- [x] **Iter 12 (`PR #12`, `Audit 010`):** 25-seed paired-seed A/B **`KEEP` (`83.5 → 93.5/100`)** promoted to `DEFAULT_TUNING` (`v1.2.0`), **`Core Flow 25/25/25`**, Cardio `skilled` **`50% → 100%`** survival, `CURB_MARGIN_M = 0.95` unified (`curb 4.0→6.0`), Downhill `165s` DNF cap, live `HR` vs `BPM`, `SECTOR · TIME`, `C Duck` chip, `CARDIO PB: —`, `43/43` tests, **3–0 blind A/B win over `009`**.
-- [x] **Iter 13 (`PR #14`, `Audit 011`):** 360° instanced Figure cyber-stadium skyline (32 towers, 2 draw calls), grounded corner stanchions w/ halo caps, ground-hugging spotlight ring, `setGroundSlope(slope, -bankAngle)` + obstacle `-f.bankAngle` (`0.00°` error!), distinct Flow neon-lime vs Slide gold, diegetic mid-air landing alignment ring (`>=55°`), `applyPoseCode()` + `ghostState.pose`, `InstancedMesh.dispose()` fix, full-opacity `desktop-results.png` wait, **3–0 blind A/B win over `010`** (grounding `4.0→6.0`, Arena `4.5→5.5`).
-- [x] **Iter 14 (`PR #15`, `Audit 012`):** Sleek matte-sheen asphalt deck + solid `ClampToEdgeWrapping` curbs + dashed cyan lane dividers (killed horizontal grid bleed!), bollard collar plinths, glowing windowed skyline facades + `±26°` dead-north sun gap, rim-lit hero skater + round `TorusGeometry` helmet collar + ghost `depthWrite: false`, `FogExp2(0x0b0522, 0.0052)`, `ParticleSystem.clear()` on `results`/`startRun`/`goToHub`, `clearGroup()` `map` disposal, **3–0 HIGH-CONFIDENCE blind A/B win over `011`** (Art **`4.0→6.5`**, Road **`3.5→6.0–6.5`**, `p95Ms 133.3→100ms` `-25%` hitch!).
-- [ ] **Iter 15: Audio Mix Mastering & Full Audit #3** *(Fixes FA#2 Audio Dealbreaker `3.5/10`)*
-  - Unified live/offline `buildMasterGraph()`; delete full-band 11 ms Haas `rDelay`; `<150 Hz` mono (`corr >= +0.98`), stereo `>250 Hz` (`corr +0.35..+0.80`); makeup gain + true-peak limiter (**`-14..-16 LUFS`**, **`<= -1.0 dBTP`**, crest `6–11 dB`); noise snare + metallic FM hats (fix dead `step % 4 === 2` branch); warm pad + kick sidechain (`boundaryRmsDipDb >= -12 dB`, `seamSlopeRatio <= 1.5`); fix step-29 `Bb1`/`E4` tritone clash; `ctx.currentTime` lookahead clock. Run **Full Audit #3** (5-critic panel vs FA#2 `008`).
+- [ ] **Iter 16: Mobile UX (`DUCK` Pad + Landscape Clearance), Onboarding, Results Pills & Audio `8/10` Polish** *(Targets: First-5-Min `7.5→8.5`, Audio `7.0→8.2`, UX `7.0→8.0`)*
+  - Add explicit **`DUCK`** pad on mobile Arcade Thumb Pads (`portrait-pads-action.png`).
+  - Fix **`844×390` landscape center callout stacking** blocking overhead gates at `148 km/h` (`top`/side positioning).
+  - Compact **Results achievement pill badges** (fix `(+50 / NC)` wrap), surface compact icon-only **`Motion`** toggle on Hub without wrapping Portrait, unify/clarify `BPM`/`HR` cue.
+  - **Audio `8/10` pass:** brighter `>4 kHz` crisp noise hats/gated snare air (`4–8 kHz` lift), deeper rhythmic sidechain breathing (`overdrive` `+1.5..2.0 LU` above `groove`), `-1.5 dB` BS.1770 trim (`-14.0 LUFS`), `20 Hz` post-limiter DC HPF.
+- [ ] **Iter 17: Visuals/Lighting `6.0→8.0` Leap — Cleanup, Contact AO, Hazard `low_bar`, Garage Podium** *(Targets: Art `6.1→7.5`, Lighting/VFX `6.0→8.0`)*
+  - **Cut** redundant detached 1px `railL`/`railR` outer wireframes & disconnected overhead Figure magenta hoop.
+  - Fog/fade distant road curve & lampposts cleanly **before crossing the retro sun disk**.
+  - Stronger soft **contact AO shadows** under skater, cones, barriers, gates, bollards; **hollow/translucent powerslide inner ring** (no opaque dark disc!).
+  - Procedural **hazard-striped `low_bar`** (kills flat yellow/red specular hotspot!), shaded cones/gates, sleek **Garage turntable podium**, cleaner helmet crest (`BoxGeometry` → slim rounded fin!), optional **warm-gold Figure volumetric spotlight cone**.
+- [ ] **Iter 18: Paired-Seed Balance Ceiling & Time-Trial Spread** *(Targets: Core Experience `7.5→8.5`)*
+  - Paired-seed A/B (`25` seeds) widening **Figure `pro`/`skilled` spread** (`25.16` vs `24.79` → `>= 1.8+ pts`) & **Downhill Time Trial spread** (`63.54 / 62.65 / 62.72s` → real pro advantage!).
+  - Tighten `Gravity Legend` achievement (`<100s` → `<58s`).
+- [ ] **Iter 19: RC Hardening, 50-Seed Fuzzer & `300s` Full Release Soak** *(Targets: Technical/QA `8.5→9.5`)*
+  - Investigate & confirm **`+1.7 MB/min` smoke-soak heap plateaus** across **`300s` full Release soak (`soakTier: "full"`)**.
+  - Run 50-seed `chaos_fuzzer` sweep, strip inert `auditSynthetic` field from Release `dist/`, bump `package.json` → `1.0.0` when ready for RC.
+- [ ] **Iter 20+:** **Full Audit #4** (compare vs FA#3 `013`). Continue to `#25` if needed until **`>= 20` merges** AND **`2/2` consecutive Full Audits pass ALL Ship Gates** → tag `rc-v1.0.0`.
 
-## P1 — Onboarding, Polish, Perf & RC Hardening (Wave 4: Merges 16–20+)
+## Completed (Wave 3: Merges 11–15)
 
-- [ ] **Iter 16:** First-5-Minutes interactive gesture onboarding cues + `<100ms` retry polish.
-- [ ] **Iter 17–18:** Critic-driven weakest-dimension deep fixes & clutter cuts (3-Attempt Stall-Break Rule).
-- [ ] **Iter 19:** Perf/load-time pass, 50-seed `chaos_fuzzer` sweep, Release security audit, **300s full Release soak** (`soakTier: "full"`).
-- [ ] **Iter 20+:** **Full Audit #4** (continue to `#25` if needed) until **`>= 20` merges** AND **`2/2` consecutive Full Audits passing ALL Ship Gates** → tag `rc-v1.0.0`.
+- [x] **Iter 15 (`PR #16`, `Full Audit #3` / `Audit 013`):** Full `AudioEngine.ts` mastering overhaul (`buildMasterGraph()`, mono `<150 Hz` **`+0.9998`** periodic corr, stereo **`+0.615/+0.623`**, **`9.96/10.28 dB`** crest, `0` clips, `0` silence, linear wrap crossfade, noise snare + FM hats, tritone fix, lookahead clock, `ASSET_LICENSES.md` `BSD-3-Clause` fix), **`25s` smoke soak PASS**, **5–0 High-Confidence win vs FA#2 (`008`)**: Audio **`3.0→7.0`**, Art **`4.6→6.1`**, Graphics **`4.0→6.0`**, Playability **`5.5→7.5`**, Software/QA **`8.5/10`**.
+- [x] **Iter 14 (`PR #15`, `Audit 012`):** Matte-sheen asphalt + `ClampToEdgeWrapping` curbs + dashed cyan lanes, bollard collar plinths, glowing windowed skyline w/ `±26°` sun gap, rim-lit skater + round helmet collar, **3–0 High-Confidence win over `011`**.
+- [x] **Iter 13 (`PR #14`, `Audit 011`):** 360° Figure skyline, corner stanchions, `-bankAngle` alignment (`0.00°` error), landing ring, ghost `pose`, **3–0 win over `010`**.
+- [x] **Iter 12 (`PR #12`, `Audit 010`):** 25-seed A/B **`KEEP` (`83.5→93.5/100`)**, `CURB_MARGIN_M=0.95`, Downhill `165s` DNF, **3–0 win over `009`**.
+- [x] **Iter 11 (`PR #11`, `Audit 009`):** Plasma skid streaks, contact AO, ramp chevrons, 2 `InstancedMesh` bollards, 1-row Hub, **3–0 High-Confidence win over `008`**.
 
 ## Cut / Deferred (Do Not Build Until Ship Gates Pass)
 
