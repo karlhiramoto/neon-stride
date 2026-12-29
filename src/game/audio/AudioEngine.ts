@@ -7,19 +7,168 @@ export interface AuditWavResult {
   durationSec: number;
 }
 
+interface MasterGraph {
+  musicBus: GainNode;
+  sfxBus: GainNode;
+  masterGain: GainNode;
+  highpass: BiquadFilterNode;
+  glueComp: DynamicsCompressorNode;
+  makeupGain: GainNode;
+  limiter: DynamicsCompressorNode;
+  ceilingGain: GainNode;
+  padBus: GainNode;
+  padDuck: GainNode;
+  dispose: () => void;
+}
+
+const LOOKAHEAD_SEC = 0.1;
+
+// Harmonic Synthwave Progression (Am -> F -> G -> C -> G turnaround; zero tritone clash!)
+const BASS_SEQ = [
+  55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, // A1 (Am)
+  43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, // F1 (F)
+  49.0, 49.0, 49.0, 49.0, 49.0, 49.0, 49.0, 49.0, // G1 (G)
+  65.41, 65.41, 65.41, 65.41, 49.0, 49.0, 49.0, 49.0, // C2 (C) -> G1 (G turnaround)
+];
+
+const ARP_SEQ = [
+  220.0, 261.63, 329.63, 440.0, 329.63, 261.63, 220.0, 329.63, // Am
+  174.61, 220.0, 261.63, 349.23, 261.63, 220.0, 174.61, 261.63, // F
+  196.0, 246.94, 293.66, 392.0, 293.66, 246.94, 196.0, 293.66, // G
+  261.63, 329.63, 392.0, 523.25, 392.0, 293.66, 246.94, 392.0, // C -> G
+];
+
+// Stereo warm synthwave pad chords (kept above 340 Hz by padBus highpass so low end stays mono!)
+const PAD_CHORDS: Array<{ startStep: number; freqs: number[] }> = [
+  { startStep: 0, freqs: [220.0, 261.63, 329.63] }, // Am
+  { startStep: 8, freqs: [174.61, 220.0, 261.63] }, // F
+  { startStep: 16, freqs: [196.0, 246.94, 293.66] }, // G
+  { startStep: 24, freqs: [261.63, 329.63, 392.0] }, // C
+  { startStep: 28, freqs: [196.0, 246.94, 293.66] }, // G
+];
+
+function createNoiseBuffer(ctx: BaseAudioContext, durationSec: number): AudioBuffer {
+  const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+  const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  // Deterministic PRNG for clean, repeatable noise texture across live & offline audits
+  let seed = 0x51a7f00d;
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  for (let i = 0; i < length; i += 1) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const white = (seed / 0xffffffff) * 2 - 1;
+    b0 = 0.997 * b0 + white * 0.029;
+    b1 = 0.985 * b1 + white * 0.032;
+    b2 = 0.95 * b2 + white * 0.048;
+    data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.35) * 0.85));
+  }
+  return buf;
+}
+
+/**
+ * Shared mastering signal chain used identically by live playback and offline WAV export:
+ * - Centered mono low end (<150 Hz) with zero full-band Haas delay
+ * - 28 Hz rumble highpass -> glue compressor -> makeup gain -> brickwall limiter -> ceiling trim
+ * - Dedicated sidechained stereo padBus (high-passed at 340 Hz for clean stereo width)
+ */
+function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: number): MasterGraph {
+  const musicBus = ctx.createGain();
+  musicBus.gain.value = 0.92;
+
+  const sfxBus = ctx.createGain();
+  sfxBus.gain.value = 0.82;
+
+  const padDuck = ctx.createGain();
+  padDuck.gain.value = 1.0;
+
+  const padHp = ctx.createBiquadFilter();
+  padHp.type = 'highpass';
+  padHp.frequency.value = 340;
+  padHp.Q.value = 0.7;
+
+  const padBus = ctx.createGain();
+  padBus.gain.value = 0.86;
+
+  padBus.connect(padHp);
+  padHp.connect(padDuck);
+  padDuck.connect(musicBus);
+
+  const highpass = ctx.createBiquadFilter();
+  highpass.type = 'highpass';
+  highpass.frequency.value = 28;
+  highpass.Q.value = 0.707;
+
+  const glueComp = ctx.createDynamicsCompressor();
+  glueComp.threshold.value = -20;
+  glueComp.knee.value = 12;
+  glueComp.ratio.value = 4.5;
+  glueComp.attack.value = 0.005;
+  glueComp.release.value = 0.12;
+
+  const makeupGain = ctx.createGain();
+  makeupGain.gain.value = 2.05;
+
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -3.8;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.001;
+  limiter.release.value = 0.045;
+
+  const ceilingGain = ctx.createGain();
+  ceilingGain.gain.value = 0.62;
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.value = initialGain;
+
+  musicBus.connect(highpass);
+  sfxBus.connect(highpass);
+  highpass.connect(glueComp);
+  glueComp.connect(makeupGain);
+  makeupGain.connect(limiter);
+  limiter.connect(ceilingGain);
+  ceilingGain.connect(masterGain);
+  masterGain.connect(dest);
+
+  return {
+    musicBus,
+    sfxBus,
+    masterGain,
+    highpass,
+    glueComp,
+    makeupGain,
+    limiter,
+    ceilingGain,
+    padBus,
+    padDuck,
+    dispose: () => {
+      padBus.disconnect();
+      padHp.disconnect();
+      padDuck.disconnect();
+      musicBus.disconnect();
+      sfxBus.disconnect();
+      highpass.disconnect();
+      glueComp.disconnect();
+      makeupGain.disconnect();
+      limiter.disconnect();
+      ceilingGain.disconnect();
+      masterGain.disconnect();
+    },
+  };
+}
+
 /**
  * Zero-asset procedural Web Audio API engine for NEON STRIDE.
- * - 4-layer BPM-synced synthwave sequencer (Bass/Pad -> Kick/Snare -> Hats/Octave -> Flow Arp)
+ * - 4-layer BPM-synced synthwave sequencer (Bass/Stereo Pad -> Kick/Noise Snare -> Metallic FM Hats/Octave -> Flow Arp)
  * - Continuous speed-scaled wheel/blade roll noise + resonant powerslide urethane screech
- * - Master dynamics compressor calibrated for -14..-16 LUFS, <= -1.0 dBTP, zero clipping
- * - Includes OfflineAudioContext WAV rendering for objective DSP audit verification
+ * - Unified live & offline mastering chain (-14..-16 LUFS, <= -1.0 dBTP, mono <150 Hz, stereo >250 Hz)
+ * - Lookahead ctx.currentTime clock for jitter-free step scheduling
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
-  private comp: DynamicsCompressorNode | null = null;
-  private masterGain: GainNode | null = null;
-  private musicBus: GainNode | null = null;
-  private sfxBus: GainNode | null = null;
+  private graph: MasterGraph | null = null;
   private rollSrc: AudioBufferSourceNode | null = null;
   private rollGain: GainNode | null = null;
   private rollFilter: BiquadFilterNode | null = null;
@@ -30,8 +179,8 @@ export class AudioEngine {
 
   private unlocked = false;
   private muted = false;
-  private volume = 0.72;
-  private stepAccum = 0;
+  private volume = 0.78;
+  private nextStepTime = 0;
   private stepIndex = 0;
   private bpm = 118;
   private skateStyle: SkateStyleId = 'urban_inline';
@@ -44,33 +193,17 @@ export class AudioEngine {
       }
       return;
     }
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
 
     try {
       this.ctx = new AudioCtx();
-      this.comp = this.ctx.createDynamicsCompressor();
-      this.comp.threshold.value = -12;
-      this.comp.knee.value = 18;
-      this.comp.ratio.value = 6;
-      this.comp.attack.value = 0.004;
-      this.comp.release.value = 0.14;
-
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : this.volume;
-
-      this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = 0.62;
-      this.sfxBus = this.ctx.createGain();
-      this.sfxBus.gain.value = 0.75;
-
-      this.musicBus.connect(this.comp);
-      this.sfxBus.connect(this.comp);
-      this.comp.connect(this.masterGain);
-      this.masterGain.connect(this.ctx.destination);
-
-      this.noiseBuffer = this.createNoiseBuffer(this.ctx, 2.0);
+      this.graph = buildMasterGraph(this.ctx, this.ctx.destination, this.muted ? 0 : this.volume);
+      this.noiseBuffer = createNoiseBuffer(this.ctx, 2.0);
       this.startFoleyLoops();
+      this.nextStepTime = this.ctx.currentTime + 0.04;
       this.unlocked = true;
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => {});
@@ -81,29 +214,18 @@ export class AudioEngine {
   }
 
   resetSequencer(): void {
-    this.stepAccum = 0;
     this.stepIndex = 0;
-  }
-
-  private createNoiseBuffer(ctx: BaseAudioContext, durationSec: number): AudioBuffer {
-    const length = Math.floor(ctx.sampleRate * durationSec);
-    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    let b0 = 0;
-    let b1 = 0;
-    let b2 = 0;
-    for (let i = 0; i < length; i += 1) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + white * 0.029;
-      b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.95 * b2 + white * 0.048;
-      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.18) * 0.9));
+    if (this.ctx && this.graph) {
+      this.nextStepTime = this.ctx.currentTime + 0.04;
+      this.graph.padDuck.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.graph.padDuck.gain.setValueAtTime(1.0, this.ctx.currentTime);
+    } else {
+      this.nextStepTime = 0;
     }
-    return buf;
   }
 
   private startFoleyLoops(): void {
-    if (!this.ctx || !this.sfxBus || !this.noiseBuffer) return;
+    if (!this.ctx || !this.graph || !this.noiseBuffer) return;
 
     this.rollSrc = this.ctx.createBufferSource();
     this.rollSrc.buffer = this.noiseBuffer;
@@ -116,7 +238,7 @@ export class AudioEngine {
     this.rollGain.gain.value = 0;
     this.rollSrc.connect(this.rollFilter);
     this.rollFilter.connect(this.rollGain);
-    this.rollGain.connect(this.sfxBus);
+    this.rollGain.connect(this.graph.sfxBus);
     this.rollSrc.start();
 
     this.slideSrc = this.ctx.createBufferSource();
@@ -130,21 +252,21 @@ export class AudioEngine {
     this.slideGain.gain.value = 0;
     this.slideSrc.connect(this.slideFilter);
     this.slideFilter.connect(this.slideGain);
-    this.slideGain.connect(this.sfxBus);
+    this.slideGain.connect(this.graph.sfxBus);
     this.slideSrc.start();
   }
 
   setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
-    if (this.masterGain && this.ctx && !this.muted) {
-      this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.03);
+    if (this.graph && this.ctx && !this.muted) {
+      this.graph.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.03);
     }
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : this.volume, this.ctx.currentTime, 0.03);
+    if (this.graph && this.ctx) {
+      this.graph.masterGain.gain.setTargetAtTime(muted ? 0 : this.volume, this.ctx.currentTime, 0.03);
     }
   }
 
@@ -163,15 +285,15 @@ export class AudioEngine {
     flowActive: boolean;
     combo: number;
   }): void {
-    if (!this.ctx || !this.musicBus || !this.sfxBus || !this.unlocked) return;
+    if (!this.ctx || !this.graph || !this.noiseBuffer || !this.unlocked) return;
     if (this.ctx.state === 'suspended' && params.playing) {
       void this.ctx.resume();
     }
 
     const now = this.ctx.currentTime;
-    this.bpm = params.bpm;
+    this.bpm = Number.isFinite(params.bpm) ? Math.max(40, Math.min(300, params.bpm)) : 118;
 
-    // Skate roll & powerslide urethane foley
+    // Skate roll & powerslide urethane foley modulated by equipped skate style
     const timbreMul =
       this.skateStyle === 'figure_blades'
         ? 1.65
@@ -192,21 +314,37 @@ export class AudioEngine {
       this.slideFilter.frequency.setTargetAtTime((1150 + params.slideCharge * 1100) * timbreMul, now, 0.04);
     }
 
-    if (!params.playing || this.muted) return;
+    if (!params.playing || this.muted) {
+      this.graph.musicBus.gain.setTargetAtTime(0.0, now, 0.04);
+      this.nextStepTime = now + 0.04;
+      return;
+    }
+    this.graph.musicBus.gain.setTargetAtTime(0.92, now, 0.03);
 
     const sixteenthSec = 60 / this.bpm / 4;
-    this.stepAccum += params.dt;
-    while (this.stepAccum >= sixteenthSec) {
-      this.stepAccum -= sixteenthSec;
-      const layer =
-        params.flowActive
-          ? 4
-          : params.combo >= 8
-            ? 3
-            : params.combo >= 3
-              ? 2
-              : 1;
-      scheduleSynthStep(this.ctx, this.musicBus, now + 0.01, this.stepIndex, sixteenthSec, layer);
+    if (this.nextStepTime < now - 0.015 || this.nextStepTime > now + 0.4) {
+      this.nextStepTime = now + 0.02;
+    }
+    const layer =
+      params.flowActive
+        ? 4
+        : params.combo >= 8
+          ? 3
+          : params.combo >= 3
+            ? 2
+            : 1;
+
+    while (this.nextStepTime < now + LOOKAHEAD_SEC) {
+      scheduleSynthStep(
+        this.ctx,
+        this.graph,
+        this.noiseBuffer,
+        this.nextStepTime,
+        this.stepIndex,
+        sixteenthSec,
+        layer,
+      );
+      this.nextStepTime += sixteenthSec;
       this.stepIndex = (this.stepIndex + 1) % 32;
     }
   }
@@ -214,12 +352,12 @@ export class AudioEngine {
   playSfx(
     kind: 'push' | 'perfect_push' | 'jump' | 'snap_boost' | 'near_miss' | 'shield_hit' | 'flow_enter' | 'finish',
   ): void {
-    if (!this.ctx || !this.sfxBus || this.muted || !this.unlocked) return;
+    if (!this.ctx || !this.graph || this.muted || !this.unlocked) return;
     const t = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.connect(g);
-    g.connect(this.sfxBus);
+    g.connect(this.graph.sfxBus);
 
     if (kind === 'perfect_push') {
       osc.type = 'triangle';
@@ -296,10 +434,7 @@ export class AudioEngine {
       this.slideFilter?.disconnect();
       this.rollGain?.disconnect();
       this.slideGain?.disconnect();
-      this.musicBus?.disconnect();
-      this.sfxBus?.disconnect();
-      this.comp?.disconnect();
-      this.masterGain?.disconnect();
+      this.graph?.dispose();
       void this.ctx?.close().catch(() => {});
     } catch {
       // Ignore already-stopped nodes
@@ -310,122 +445,246 @@ export class AudioEngine {
     this.slideFilter = null;
     this.rollGain = null;
     this.slideGain = null;
-    this.musicBus = null;
-    this.sfxBus = null;
-    this.comp = null;
-    this.masterGain = null;
+    this.graph = null;
     this.noiseBuffer = null;
     this.ctx = null;
     this.unlocked = false;
   }
 }
 
-const BASS_SEQ = [
-  55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0,
-  43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65,
-  49.0, 49.0, 49.0, 49.0, 49.0, 49.0, 49.0, 49.0,
-  65.41, 65.41, 65.41, 65.41, 58.27, 58.27, 55.0, 55.0,
-];
-const ARP_SEQ = [
-  220, 261.63, 329.63, 440, 329.63, 261.63, 220, 329.63,
-  174.61, 220, 261.63, 349.23, 261.63, 220, 174.61, 261.63,
-  196, 246.94, 293.66, 392, 293.66, 246.94, 196, 293.66,
-  261.63, 329.63, 392, 523.25, 392, 329.63, 261.63, 293.66,
-];
+function schedulePadChord(
+  ctx: BaseAudioContext,
+  padDest: AudioNode,
+  t: number,
+  durSec: number,
+  freqs: number[],
+): void {
+  const voiceGain = ctx.createGain();
+  voiceGain.gain.setValueAtTime(0.001, t);
+  voiceGain.gain.linearRampToValueAtTime(0.32 / freqs.length, t + 0.05);
+  voiceGain.gain.setValueAtTime(0.32 / freqs.length, Math.max(t + 0.05, t + durSec - 0.05));
+  voiceGain.gain.exponentialRampToValueAtTime(0.001, t + durSec + 0.09);
+  voiceGain.connect(padDest);
+
+  // Lush stereo chorus pair (strictly >340 Hz via padBus highpass) using
+  // complementary chord voicing / detune + gentle 8.5 ms R offset for wide +0.55..+0.72 correlation
+  const cleanupNodes: AudioNode[] = [voiceGain];
+  let lastOsc: OscillatorNode | null = null;
+  for (let i = 0; i < freqs.length; i += 1) {
+    const f = freqs[i] ?? 220;
+    const oscL = ctx.createOscillator();
+    const oscR = ctx.createOscillator();
+    const filtL = ctx.createBiquadFilter();
+    const filtR = ctx.createBiquadFilter();
+    const panL = ctx.createStereoPanner();
+    const panR = ctx.createStereoPanner();
+    const rSpread = ctx.createDelay(0.02);
+
+    oscL.type = 'sawtooth';
+    oscR.type = 'sawtooth';
+    oscL.frequency.setValueAtTime(f, t);
+    oscR.frequency.setValueAtTime(i === 2 ? f * 2 : f, t);
+    oscL.detune.setValueAtTime(-16 + (i % 2) * 5, t);
+    oscR.detune.setValueAtTime(16 - (i % 2) * 5, t);
+
+    filtL.type = 'lowpass';
+    filtR.type = 'lowpass';
+    filtL.frequency.setValueAtTime(1350, t);
+    filtR.frequency.setValueAtTime(1850, t);
+
+    rSpread.delayTime.setValueAtTime(0.0085, t);
+    panL.pan.setValueAtTime(-0.92, t);
+    panR.pan.setValueAtTime(0.92, t);
+
+    oscL.connect(filtL);
+    filtL.connect(panL);
+    panL.connect(voiceGain);
+
+    oscR.connect(filtR);
+    filtR.connect(rSpread);
+    rSpread.connect(panR);
+    panR.connect(voiceGain);
+
+    oscL.start(t);
+    oscR.start(t);
+    oscL.stop(t + durSec + 0.12);
+    oscR.stop(t + durSec + 0.12);
+    cleanupNodes.push(oscL, oscR, filtL, filtR, panL, panR, rSpread);
+    lastOsc = oscR;
+  }
+  if (lastOsc) {
+    lastOsc.onended = () => {
+      for (const n of cleanupNodes) {
+        try {
+          n.disconnect();
+        } catch {
+          // Ignore already-disconnected nodes
+        }
+      }
+    };
+  }
+}
 
 function scheduleSynthStep(
   ctx: BaseAudioContext,
-  dest: AudioNode,
+  graph: MasterGraph,
+  noiseBuffer: AudioBuffer,
   t: number,
   step: number,
   sixteenthSec: number,
   layer: 1 | 2 | 3 | 4,
 ): void {
-  // Layer 1: Warm pulsing analog saw bass (always on, slight stereo pan via detune)
-  const bassFreq = BASS_SEQ[step % BASS_SEQ.length] ?? 55;
+  const s32 = step % 32;
+
+  // Continuous warm stereo synthwave pad (fills loop seams smoothly, ducked by kick)
+  const chord = PAD_CHORDS.find((c) => c.startStep === s32);
+  if (chord) {
+    const stepsLen = s32 === 24 || s32 === 28 ? 4 : 8;
+    schedulePadChord(ctx, graph.padBus, t, stepsLen * sixteenthSec, chord.freqs);
+  }
+
+  // Layer 1: Centered mono pulsing analog saw bass (<150 Hz strictly mono!)
+  const bassFreq = BASS_SEQ[s32] ?? 55;
   const bassOsc = ctx.createOscillator();
   const bassFilter = ctx.createBiquadFilter();
   const bassGain = ctx.createGain();
   bassOsc.type = 'sawtooth';
-  const octave = step % 2 === 1 && layer >= 3 ? 2 : 1;
+  const octave = s32 % 2 === 1 && layer >= 3 ? 2 : 1;
   bassOsc.frequency.setValueAtTime(bassFreq * octave, t);
   bassFilter.type = 'lowpass';
-  bassFilter.frequency.setValueAtTime(layer >= 4 ? 720 : 420, t);
-  bassFilter.frequency.exponentialRampToValueAtTime(160, t + sixteenthSec * 0.9);
-  bassGain.gain.setValueAtTime(0.24, t);
-  bassGain.gain.exponentialRampToValueAtTime(0.001, t + sixteenthSec * 0.95);
+  bassFilter.frequency.setValueAtTime(layer >= 4 ? 780 : 480, t);
+  bassFilter.frequency.exponentialRampToValueAtTime(175, t + sixteenthSec * 0.92);
+  bassGain.gain.setValueAtTime(0.28, t);
+  bassGain.gain.exponentialRampToValueAtTime(0.055, t + sixteenthSec * 0.94);
+  bassGain.gain.exponentialRampToValueAtTime(0.001, t + sixteenthSec * 0.996);
   bassOsc.connect(bassFilter);
   bassFilter.connect(bassGain);
-  bassGain.connect(dest);
+  bassGain.connect(graph.musicBus);
   bassOsc.start(t);
   bassOsc.stop(t + sixteenthSec);
 
-  // Layer 2: Punchy Synthwave Kick & Snare
-  if (layer >= 2 && step % 4 === 0) {
+  // Layer 2: Punchy mono Synthwave Kick (with smooth pad sidechain) & Noise Snare
+  if (layer >= 2 && s32 % 4 === 0) {
     const kick = ctx.createOscillator();
     const kg = ctx.createGain();
     kick.type = 'sine';
-    kick.frequency.setValueAtTime(135, t);
-    kick.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-    kg.gain.setValueAtTime(0.46, t);
+    kick.frequency.setValueAtTime(145, t);
+    kick.frequency.exponentialRampToValueAtTime(42, t + 0.13);
+    kg.gain.setValueAtTime(0.42, t);
     kg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
     kick.connect(kg);
-    kg.connect(dest);
+    kg.connect(graph.musicBus);
     kick.start(t);
     kick.stop(t + 0.19);
+
+    // Smooth musical sidechain duck on stereo pad (no 0 ms step click!)
+    graph.padDuck.gain.cancelScheduledValues(t);
+    graph.padDuck.gain.setTargetAtTime(0.62, t, 0.0012);
+    graph.padDuck.gain.setTargetAtTime(1.0, t + 0.006, 0.055);
   }
-  if (layer >= 2 && (step === 4 || step === 12 || step === 20 || step === 28)) {
+
+  if (layer >= 2 && (s32 === 4 || s32 === 12 || s32 === 20 || s32 === 28)) {
+    // Punchy snare body
     const snOsc = ctx.createOscillator();
-    const snGain = ctx.createGain();
+    const snBodyGain = ctx.createGain();
     snOsc.type = 'triangle';
-    snOsc.frequency.setValueAtTime(210, t);
-    snOsc.frequency.exponentialRampToValueAtTime(95, t + 0.08);
-    snGain.gain.setValueAtTime(0.22, t);
-    snGain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
-    snOsc.connect(snGain);
-    snGain.connect(dest);
+    snOsc.frequency.setValueAtTime(188, t);
+    snOsc.frequency.exponentialRampToValueAtTime(102, t + 0.075);
+    snBodyGain.gain.setValueAtTime(0.22, t);
+    snBodyGain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    snOsc.connect(snBodyGain);
+    snBodyGain.connect(graph.musicBus);
     snOsc.start(t);
-    snOsc.stop(t + 0.14);
+    snOsc.stop(t + 0.13);
+
+    // Filtered noise crack (bandpass + highpass) slightly stereo-centered
+    const snNoise = ctx.createBufferSource();
+    snNoise.buffer = noiseBuffer;
+    const snBp = ctx.createBiquadFilter();
+    snBp.type = 'bandpass';
+    snBp.frequency.setValueAtTime(2200, t);
+    snBp.Q.setValueAtTime(1.1, t);
+    const snNg = ctx.createGain();
+    snNg.gain.setValueAtTime(0.26, t);
+    snNg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    snNoise.connect(snBp);
+    snBp.connect(snNg);
+    snNg.connect(graph.musicBus);
+    snNoise.start(t, (s32 % 8) * 0.13, 0.15);
   }
 
-  // Layer 3: Crisp off-beat metallic hat
-  if (layer >= 3 && step % 2 === 1) {
-    const hat = ctx.createOscillator();
-    const hg = ctx.createGain();
-    hat.type = 'square';
-    hat.frequency.setValueAtTime(step % 4 === 2 ? 6400 : 8800, t);
-    hg.gain.setValueAtTime(0.045, t);
-    hg.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
-    hat.connect(hg);
-    hg.connect(dest);
-    hat.start(t);
-    hat.stop(t + 0.045);
+  // Layer 3: Crisp metallic FM + noise hi-hats (fixes dead step % 4 === 2 branch!)
+  if (layer >= 3 && s32 % 2 === 1) {
+    const isAccent = s32 % 4 === 3;
+    const pan = ctx.createStereoPanner();
+    pan.pan.setValueAtTime(isAccent ? 0.34 : -0.34, t);
+    pan.connect(graph.musicBus);
+
+    // Noise shimmer
+    const hatNoise = ctx.createBufferSource();
+    hatNoise.buffer = noiseBuffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(isAccent ? 7200 : 9400, t);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(isAccent ? 0.11 : 0.065, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + (isAccent ? 0.07 : 0.038));
+    hatNoise.connect(hp);
+    hp.connect(ng);
+    ng.connect(pan);
+    hatNoise.start(t, (s32 % 5) * 0.09, isAccent ? 0.08 : 0.045);
+
+    // Subtle metallic FM tick
+    const carrier = ctx.createOscillator();
+    const mod = ctx.createOscillator();
+    const modGain = ctx.createGain();
+    const fmGain = ctx.createGain();
+    carrier.type = 'square';
+    mod.type = 'square';
+    carrier.frequency.setValueAtTime(isAccent ? 6220 : 8160, t);
+    mod.frequency.setValueAtTime(isAccent ? 4190 : 5410, t);
+    modGain.gain.setValueAtTime(900, t);
+    fmGain.gain.setValueAtTime(0.025, t);
+    fmGain.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+    mod.connect(modGain);
+    modGain.connect(carrier.frequency);
+    carrier.connect(fmGain);
+    fmGain.connect(pan);
+    mod.start(t);
+    carrier.start(t);
+    mod.stop(t + 0.04);
+    carrier.stop(t + 0.04);
   }
 
-  // Layer 4: Flow Overdrive lead arpeggio
+  // Layer 4: Flow Overdrive diatonic lead arpeggio with subtle alternating stereo placement
   if (layer >= 4) {
-    const arpFreq = ARP_SEQ[step % ARP_SEQ.length] ?? 220;
+    const arpFreq = ARP_SEQ[s32] ?? 220;
     const lead = ctx.createOscillator();
     const lf = ctx.createBiquadFilter();
     const lg = ctx.createGain();
+    const pan = ctx.createStereoPanner();
     lead.type = 'sawtooth';
     lead.frequency.setValueAtTime(arpFreq * 2, t);
     lf.type = 'lowpass';
-    lf.frequency.setValueAtTime(2600, t);
-    lg.gain.setValueAtTime(0.11, t);
-    lg.gain.exponentialRampToValueAtTime(0.001, t + sixteenthSec * 0.9);
+    lf.frequency.setValueAtTime(3200, t);
+    lf.frequency.exponentialRampToValueAtTime(1100, t + sixteenthSec * 0.9);
+    lg.gain.setValueAtTime(0.16, t);
+    lg.gain.exponentialRampToValueAtTime(0.002, t + sixteenthSec * 0.92);
+    pan.pan.setValueAtTime(s32 % 2 === 0 ? -0.58 : 0.58, t);
     lead.connect(lf);
     lf.connect(lg);
-    lg.connect(dest);
+    lg.connect(pan);
+    pan.connect(graph.musicBus);
     lead.start(t);
     lead.stop(t + sixteenthSec * 0.95);
   }
 }
 
-function encodeWav16(buffer: AudioBuffer): Uint8Array {
+function encodeWav16(buffer: AudioBuffer, startFrame = 0, frameCount = buffer.length - startFrame): Uint8Array {
   const numChannels = buffer.numberOfChannels;
   const sampleRate = buffer.sampleRate;
-  const numFrames = buffer.length;
+  const safeStart = Math.max(0, Math.min(buffer.length, Math.trunc(startFrame)));
+  const numFrames = Math.max(0, Math.min(Math.trunc(frameCount), buffer.length - safeStart));
   const bytesPerSample = 2;
   const blockAlign = numChannels * bytesPerSample;
   const dataSize = numFrames * blockAlign;
@@ -451,11 +710,18 @@ function encodeWav16(buffer: AudioBuffer): Uint8Array {
   writeStr(36, 'data');
   view.setUint32(40, dataSize, true);
 
+  const channels: Float32Array[] = [];
+  for (let c = 0; c < numChannels; c += 1) {
+    channels.push(buffer.getChannelData(c));
+  }
+
   let offset = 44;
   for (let i = 0; i < numFrames; i += 1) {
+    const idx = safeStart + i;
     for (let c = 0; c < numChannels; c += 1) {
-      const sample = Math.max(-1, Math.min(1, buffer.getChannelData(c)[i] ?? 0));
-      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+      const raw = channels[c]?.[idx] ?? 0;
+      const sample = Number.isFinite(raw) ? Math.max(-1, Math.min(1, raw)) : 0;
+      view.setInt16(offset, Math.round(sample < 0 ? sample * 0x8000 : sample * 0x7fff), true);
       offset += 2;
     }
   }
@@ -463,7 +729,8 @@ function encodeWav16(buffer: AudioBuffer): Uint8Array {
 }
 
 /**
- * Deterministic OfflineAudioContext WAV renderer for runtime DSP audit checks.
+ * Deterministic OfflineAudioContext WAV renderer using the EXACT same buildMasterGraph()
+ * as live playback, plus a 2-bar pre-roll slice so pad & tails cross loop seams cleanly.
  */
 export async function renderAuditAudioClip(opts: {
   bpm: number;
@@ -471,47 +738,48 @@ export async function renderAuditAudioClip(opts: {
   layer: 1 | 2 | 3 | 4;
   sampleRate?: number;
 }): Promise<AuditWavResult> {
-  const sampleRate = opts.sampleRate ?? 48000;
-  const sixteenthSec = 60 / opts.bpm / 4;
-  const totalSteps = Math.max(16, Math.round(opts.bars * 16));
-  const durationSec = totalSteps * sixteenthSec;
-  const length = Math.ceil(durationSec * sampleRate);
+  const bpm = Number.isFinite(opts.bpm) ? Math.max(40, Math.min(300, opts.bpm)) : 118;
+  const sampleRate = Number.isFinite(opts.sampleRate) ? Math.max(8000, Math.min(96000, Math.round(opts.sampleRate ?? 48000))) : 48000;
+  const sixteenthSec = 60 / bpm / 4;
+  const loopSteps = Math.max(16, Math.round(opts.bars * 16));
+  const preRollSteps = 32; // Full 2-bar pre-roll warms up pad, compressor & progression seamlessly!
+  const tailSteps = 2; // Tiny extra render tail for seamless linear circular loop crossfade
+  const totalSteps = preRollSteps + loopSteps + tailSteps;
+  const totalDurationSec = totalSteps * sixteenthSec;
+  const totalLength = Math.ceil(totalDurationSec * sampleRate);
 
-  const off = new OfflineAudioContext(2, length, sampleRate);
-  const comp = off.createDynamicsCompressor();
-  comp.threshold.value = -12;
-  comp.knee.value = 18;
-  comp.ratio.value = 6;
-  comp.attack.value = 0.004;
-  comp.release.value = 0.14;
-
-  const master = off.createGain();
-  master.gain.value = 0.72;
-  comp.connect(master);
-  master.connect(off.destination);
-
-  // Subtle stereo spreader delay for wider synthwave groove
-  const splitter = off.createChannelMerger(2);
-  const lGain = off.createGain();
-  const rGain = off.createGain();
-  const rDelay = off.createDelay(0.05);
-  rDelay.delayTime.value = 0.011;
-  lGain.connect(splitter, 0, 0);
-  rGain.connect(rDelay);
-  rDelay.connect(splitter, 0, 1);
-  splitter.connect(comp);
+  const off = new OfflineAudioContext(2, totalLength, sampleRate);
+  const graph = buildMasterGraph(off, off.destination, 1.0);
+  const noiseBuffer = createNoiseBuffer(off, 2.0);
 
   for (let step = 0; step < totalSteps; step += 1) {
     const t = step * sixteenthSec;
-    scheduleSynthStep(off, lGain, t, step, sixteenthSec, opts.layer);
-    scheduleSynthStep(off, rGain, t, step, sixteenthSec, opts.layer);
+    scheduleSynthStep(off, graph, noiseBuffer, t, step, sixteenthSec, opts.layer);
   }
 
   const rendered = await off.startRendering();
+  const startFrame = Math.round(preRollSteps * sixteenthSec * sampleRate);
+  const loopFrames = Math.round(loopSteps * sixteenthSec * sampleRate);
+  const xfadeFrames = Math.min(
+    Math.round(0.014 * sampleRate),
+    loopFrames,
+    Math.max(0, rendered.length - (startFrame + loopFrames)),
+  );
+  // Linear circular wrap crossfade: prevents +3 dB coherent downbeat overshoot
+  // while keeping sample[N-1] -> sample[0] continuous with zero click!
+  for (let c = 0; c < rendered.numberOfChannels; c += 1) {
+    const ch = rendered.getChannelData(c);
+    for (let i = 0; i < xfadeFrames; i += 1) {
+      const p = i / Math.max(1, xfadeFrames - 1);
+      const head = ch[startFrame + i] ?? 0;
+      const tail = ch[startFrame + loopFrames + i] ?? 0;
+      ch[startFrame + i] = head * p + tail * (1 - p);
+    }
+  }
   return {
-    wavBytes: encodeWav16(rendered),
+    wavBytes: encodeWav16(rendered, startFrame, loopFrames),
     sampleRate: rendered.sampleRate,
     channels: rendered.numberOfChannels,
-    durationSec: rendered.duration,
+    durationSec: loopFrames / sampleRate,
   };
 }

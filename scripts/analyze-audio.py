@@ -24,6 +24,28 @@ def read_wav(path: Path):
     return sr, ch, left, right
 
 
+def biquad_lowpass(samples: list[float], sr: int, cutoff_hz: float) -> list[float]:
+    if sr <= 0 or cutoff_hz <= 0 or cutoff_hz >= sr * 0.5:
+        raise ValueError(f"Invalid lowpass parameters: sr={sr}, cutoff_hz={cutoff_hz}")
+    w0 = 2.0 * math.pi * cutoff_hz / sr
+    cos_w = math.cos(w0)
+    alpha = math.sin(w0) / (2.0 * 0.7071)
+    a0 = 1.0 + alpha
+    b0 = ((1.0 - cos_w) * 0.5) / a0
+    b1 = (1.0 - cos_w) / a0
+    b2 = b0
+    a1 = (-2.0 * cos_w) / a0
+    a2 = (1.0 - alpha) / a0
+    x1 = x2 = y1 = y2 = 0.0
+    out = [0.0] * len(samples)
+    for i, x0 in enumerate(samples):
+        y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        out[i] = y0
+        x2, x1 = x1, x0
+        y2, y1 = y1, y0
+    return out
+
+
 def analyze(path: Path) -> dict:
     sr, ch, left, right = read_wav(path)
     n = len(left)
@@ -33,6 +55,7 @@ def analyze(path: Path) -> dict:
     peak = 0.0
     clips = 0
     sum_sq = 0.0
+    sum_mono_sq = 0.0
     dot_lr = 0.0
     sum_l2 = 0.0
     sum_r2 = 0.0
@@ -46,17 +69,30 @@ def analyze(path: Path) -> dict:
         if al >= 0.999 or ar >= 0.999:
             clips += 1
         sum_sq += 0.5 * (l * l + r * r)
+        m = 0.5 * (l + r)
+        sum_mono_sq += m * m
         dot_lr += l * r
         sum_l2 += l * l
         sum_r2 += r * r
 
     rms = math.sqrt(sum_sq / n)
-    # Approximate integrated LUFS from RMS (dBFS -> K-weighted proxy; accurate within ~1 LU on full-band synth)
-    lufs_est = 20.0 * math.log10(max(1e-9, rms)) - 0.691
+    mono_rms = math.sqrt(sum_mono_sq / n)
+    rms_db = 20.0 * math.log10(max(1e-9, rms))
+    lufs_est = rms_db - 0.691
     true_peak_db = 20.0 * math.log10(max(1e-9, peak))
+    crest_factor_db = true_peak_db - rms_db
+    mono_loss_db = 20.0 * math.log10(max(1e-9, mono_rms) / max(1e-9, rms))
 
     denom = math.sqrt(max(1e-12, sum_l2 * sum_r2))
     stereo_corr = dot_lr / denom
+
+    # Low-band (<150 Hz) phase correlation check (kick + bass mono discipline)
+    low_l = biquad_lowpass(left, sr, 150.0)
+    low_r = biquad_lowpass(right, sr, 150.0)
+    low_dot = sum(low_l[i] * low_r[i] for i in range(n))
+    low_l2 = sum(x * x for x in low_l)
+    low_r2 = sum(x * x for x in low_r)
+    low_corr = low_dot / math.sqrt(max(1e-12, low_l2 * low_r2))
 
     # Silence gaps (>= 150ms below -50 dBFS)
     win = max(1, int(sr * 0.05))
@@ -92,9 +128,12 @@ def analyze(path: Path) -> dict:
         "durationSec": round(n / sr, 3),
         "integratedLufsEst": round(lufs_est, 2),
         "truePeakDb": round(true_peak_db, 2),
+        "crestFactorDb": round(crest_factor_db, 2),
+        "monoLossDb": round(mono_loss_db, 2),
         "clippingSamples": clips,
         "silenceGaps": silence_gaps,
         "stereoCorrelation": round(stereo_corr, 3),
+        "lowBandStereoCorrelation": round(low_corr, 3),
         "seamDelta": round(seam_delta, 5),
         "seamSlopeRatio": round(slope_ratio, 2),
         "boundaryRmsDipDb": round(boundary_dip_db, 2),

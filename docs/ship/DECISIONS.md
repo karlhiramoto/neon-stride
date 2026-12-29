@@ -419,3 +419,38 @@ Iter 13 critics unanimously pinpointed the top remaining visual ceiling: horizon
 - Fix `844×390` landscape center callout stacking blocking approaching overhead gates at `148 km/h`!
 - Upgrade `low_bar` yellow/red hurdle texture (hazard stripes + darker contact AO), cones/gates shading, Garage turntable podium, wider skate trail ribbons, and compact Results achievement pill badges.
 - Widen Figure `pro`/`skilled` ceiling (`25.16` vs `24.79`) & Downhill pro Time Trial spread.
+
+---
+
+## ADR-015: Full Audio Mastering Overhaul & Full Audit #3 vs FA#2 (Iter 15 / Audit 013)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 15` / `Full Audit #3` (`Audit 013`, `PR #16`)
+- **Status:** Accepted
+- **Target Dimension(s):** Audio/Feedback (`3.0→7.0`, **+4.0 pts!**), All 8 dims audited vs FA#2 (`008`)
+
+### Context & Root Cause
+Full Audit #2 flagged Audio (`3.5/10`, `-26.1 LUFS`, 11 ms full-band Haas `rDelay` causing `-0.197` `<150 Hz` inverted phase & `-3.79 dB` mono loss, `6.02 ms` dead-air loop seam, dead `step % 4 === 2` hi-hat branch, no noise snare/pad, step-29 `Bb1`/`E4` tritone clash, live vs offline routing mismatch) as the #1 ship blocker.
+
+### Decision & Software Critic Fixes
+1. Built unified `buildMasterGraph()` shared identically by live playback and offline WAV export; deleted the 11 ms full-band Haas `rDelay`; centered kick/bass mono (`<150 Hz` periodic corr **`+0.9998`**); added stereo detuned chorus pad (`padHp = 340 Hz`, smooth 4ms sidechain duck) + panned hats/arp (`+0.615/+0.623` overall corr).
+2. Upgraded percussion (bandpass noise snare + metallic FM & noise hi-hats fixing dead `step % 4 === 2` branch), fixed bar-4 turnaround (`C → G`, zero `Bb1`/`E4` tritone clash), added `ctx.currentTime` lookahead clock (`0.1s`), 2-bar pre-roll + linear circular wrap crossfade, and extended `scripts/analyze-audio.py` with `lowBandStereoCorrelation`, `crestFactorDb`, and `monoLossDb`.
+3. **Software Critic (`FAIL` → all 8 findings fixed):** Linear (non-overshooting) crossfade + `bpm`/`xfadeFrames` bounds guards (`P1`), 4ms `padDuck` attack + `resetSequencer()` reset (`P2`), clean `bassGain` ramp to `0.001` (`P2`), `bpm` clamp + `-0.015s` past clamp (`P2`), `onended` cleanup for pad nodes + pause `musicBus` fade (`P3`), `encodeWav16()` bounds/`NaN`/`Math.round` (`P3`), `biquad_lowpass()` Nyquist guard (`P3`), doc comments (`P4`), and fixed `ASSET_LICENSES.md` (`@oddbird/popover-polyfill` `0.4.4 / BSD-3-Clause`, repo `Apache-2.0`).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` zero leaks (`181.75 kB` / `53.06 kB` gz).
+- **Smoke Soak (`release-soak.json`):** `25s`, `survived: true`, `debugHooksExposed: false`, `consoleErrorCount: 0`, `heapStart 10.01 → 13.58 MB` (`+1.7 MB/min`, 10 samples).
+- **`Audit 013`:** `18/18` IHDR PNGs, `0` errors, SwiftShader `p50=83.3ms p95=116.6ms fps=11.6 coldLoad=1690.8ms`, `overallComposite=93.4`.
+- **Full Audit #3 5-Critic Panel vs FA#2 (`008`) — Unanimous 5–0 HIGH-CONFIDENCE WIN:**
+  - Art (`fa3-c1`: `Alpha=013, Beta=008`): **`013` WINS (`High`)** — **`6.1` vs `4.6`**
+  - Graphics (`fa3-c2`: `Alpha=008, Beta=013`): **`013` WINS (`High`)** — **`6.0` vs `4.0`**
+  - Playability (`fa3-c1`: `Alpha=013, Beta=008`): **`013` WINS (`High`)** — **`7.5` vs `5.5`**
+  - Audio (`fa3-c2`: `Alpha=008, Beta=013`): **`013` WINS (`High`)** — **`7.0` vs `3.0` (+4.0 pts!)** (`ffmpeg ebur128`: `-12.8/-12.4 LUFS`, `0` clips, `0` silence, `+0.9998` `<150 Hz`!)
+  - Software/QA: **`8.5 / 10 · PASS WITH NITS`**
+
+### Follow-ups (Wave 4 Reordered in `BACKLOG.md`)
+- `Iter 16`: Explicit mobile **`DUCK`** pad, fix **`844×390` landscape callout stacking**, compact Results pills, Hub `Motion` toggle without wrapping, **Audio `8/10`** (`>4 kHz` crisp hats/snare air, deeper sidechain, `-1.5 dB` BS.1770 trim, `20 Hz` post-limiter HPF).
+- `Iter 17`: Cut 1px detached rails & Figure floating magenta arc, fog far road off sun, stronger contact AO, hollow powerslide ring, hazard-striped `low_bar`, Garage turntable podium, sleeker helmet fin.
+- `Iter 18`: Paired-seed A/B widening Figure `pro`/`skilled` & Downhill Time Trial spread; tighten `Gravity Legend` (`<58s`).
+- `Iter 19`: 50-seed `chaos_fuzzer`, **`300s` full Release soak**, strip dead `auditSynthetic` field, `package.json` `1.0.0` RC prep.
+- `Iter 20+`: **Full Audit #4** vs FA#3 (`013`).
