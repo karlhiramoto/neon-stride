@@ -117,8 +117,13 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   limiter.attack.value = 0.001;
   limiter.release.value = 0.045;
 
+  const dcBlock = ctx.createBiquadFilter();
+  dcBlock.type = 'highpass';
+  dcBlock.frequency.value = 24;
+  dcBlock.Q.value = 0.707;
+
   const ceilingGain = ctx.createGain();
-  ceilingGain.gain.value = 0.62;
+  ceilingGain.gain.value = 0.56;
 
   const masterGain = ctx.createGain();
   masterGain.gain.value = initialGain;
@@ -128,7 +133,8 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   highpass.connect(glueComp);
   glueComp.connect(makeupGain);
   makeupGain.connect(limiter);
-  limiter.connect(ceilingGain);
+  limiter.connect(dcBlock);
+  dcBlock.connect(ceilingGain);
   ceilingGain.connect(masterGain);
   masterGain.connect(dest);
 
@@ -153,6 +159,7 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
       glueComp.disconnect();
       makeupGain.disconnect();
       limiter.disconnect();
+      dcBlock.disconnect();
       ceilingGain.disconnect();
       masterGain.disconnect();
     },
@@ -577,10 +584,10 @@ function scheduleSynthStep(
     kick.start(t);
     kick.stop(t + 0.19);
 
-    // Smooth musical sidechain duck on stereo pad (no 0 ms step click!)
+    // Deeper musical sidechain duck on stereo pad so mix breathes with every kick!
     graph.padDuck.gain.cancelScheduledValues(t);
-    graph.padDuck.gain.setTargetAtTime(0.62, t, 0.0012);
-    graph.padDuck.gain.setTargetAtTime(1.0, t + 0.006, 0.055);
+    graph.padDuck.gain.setTargetAtTime(0.36, t, 0.0014);
+    graph.padDuck.gain.setTargetAtTime(1.0, t + 0.008, 0.085);
   }
 
   if (layer >= 2 && (s32 === 4 || s32 === 12 || s32 === 20 || s32 === 28)) {
@@ -588,53 +595,71 @@ function scheduleSynthStep(
     const snOsc = ctx.createOscillator();
     const snBodyGain = ctx.createGain();
     snOsc.type = 'triangle';
-    snOsc.frequency.setValueAtTime(188, t);
+    snOsc.frequency.setValueAtTime(192, t);
     snOsc.frequency.exponentialRampToValueAtTime(102, t + 0.075);
-    snBodyGain.gain.setValueAtTime(0.22, t);
+    snBodyGain.gain.setValueAtTime(0.24, t);
     snBodyGain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
     snOsc.connect(snBodyGain);
     snBodyGain.connect(graph.musicBus);
     snOsc.start(t);
     snOsc.stop(t + 0.13);
 
-    // Filtered noise crack (bandpass + highpass) slightly stereo-centered
+    // Filtered noise crack + bright 4.8 kHz air layer for authentic 80s gated snare snap
     const snNoise = ctx.createBufferSource();
     snNoise.buffer = noiseBuffer;
     const snBp = ctx.createBiquadFilter();
     snBp.type = 'bandpass';
-    snBp.frequency.setValueAtTime(2200, t);
-    snBp.Q.setValueAtTime(1.1, t);
+    snBp.frequency.setValueAtTime(2400, t);
+    snBp.Q.setValueAtTime(0.9, t);
     const snNg = ctx.createGain();
-    snNg.gain.setValueAtTime(0.26, t);
-    snNg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    snNg.gain.setValueAtTime(0.32, t);
+    snNg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
     snNoise.connect(snBp);
     snBp.connect(snNg);
     snNg.connect(graph.musicBus);
-    snNoise.start(t, (s32 % 8) * 0.13, 0.15);
+    snNoise.start(t, (s32 % 8) * 0.13, 0.17);
+
+    const snAir = ctx.createBufferSource();
+    snAir.buffer = noiseBuffer;
+    const snHp = ctx.createBiquadFilter();
+    snHp.type = 'highpass';
+    snHp.frequency.setValueAtTime(4800, t);
+    const snAirG = ctx.createGain();
+    snAirG.gain.setValueAtTime(0.36, t);
+    snAirG.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+    snAir.connect(snHp);
+    snHp.connect(snAirG);
+    snAirG.connect(graph.musicBus);
+    snAir.start(t, ((s32 + 3) % 7) * 0.17, 0.14);
   }
 
-  // Layer 3: Crisp metallic FM + noise hi-hats (fixes dead step % 4 === 2 branch!)
+  // Subtle crisp 16th-note air shaker even in layer >= 2 so groove has real >4 kHz sparkle
+  if (layer >= 2) {
+    const shNoise = ctx.createBufferSource();
+    shNoise.buffer = noiseBuffer;
+    const shHp = ctx.createBiquadFilter();
+    shHp.type = 'highpass';
+    shHp.frequency.setValueAtTime(s32 % 2 === 1 ? 7600 : 9800, t);
+    const shPan = ctx.createStereoPanner();
+    shPan.pan.setValueAtTime(s32 % 2 === 0 ? -0.45 : 0.45, t);
+    const shG = ctx.createGain();
+    const shAmp = layer >= 4 ? (s32 % 2 === 1 ? 0.18 : 0.11) : s32 % 2 === 1 ? 0.11 : 0.06;
+    shG.gain.setValueAtTime(shAmp, t);
+    shG.gain.exponentialRampToValueAtTime(0.001, t + (s32 % 4 === 3 ? 0.068 : 0.032));
+    shNoise.connect(shHp);
+    shHp.connect(shG);
+    shG.connect(shPan);
+    shPan.connect(graph.musicBus);
+    shNoise.start(t, (s32 % 9) * 0.07, 0.075);
+  }
+
+  // Layer 3+: Accent metallic FM hi-hats
   if (layer >= 3 && s32 % 2 === 1) {
     const isAccent = s32 % 4 === 3;
     const pan = ctx.createStereoPanner();
-    pan.pan.setValueAtTime(isAccent ? 0.34 : -0.34, t);
+    pan.pan.setValueAtTime(isAccent ? 0.38 : -0.38, t);
     pan.connect(graph.musicBus);
 
-    // Noise shimmer
-    const hatNoise = ctx.createBufferSource();
-    hatNoise.buffer = noiseBuffer;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.setValueAtTime(isAccent ? 7200 : 9400, t);
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(isAccent ? 0.11 : 0.065, t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + (isAccent ? 0.07 : 0.038));
-    hatNoise.connect(hp);
-    hp.connect(ng);
-    ng.connect(pan);
-    hatNoise.start(t, (s32 % 5) * 0.09, isAccent ? 0.08 : 0.045);
-
-    // Subtle metallic FM tick
     const carrier = ctx.createOscillator();
     const mod = ctx.createOscillator();
     const modGain = ctx.createGain();
@@ -643,20 +668,20 @@ function scheduleSynthStep(
     mod.type = 'square';
     carrier.frequency.setValueAtTime(isAccent ? 6220 : 8160, t);
     mod.frequency.setValueAtTime(isAccent ? 4190 : 5410, t);
-    modGain.gain.setValueAtTime(900, t);
-    fmGain.gain.setValueAtTime(0.025, t);
-    fmGain.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+    modGain.gain.setValueAtTime(980, t);
+    fmGain.gain.setValueAtTime(isAccent ? 0.045 : 0.03, t);
+    fmGain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
     mod.connect(modGain);
     modGain.connect(carrier.frequency);
     carrier.connect(fmGain);
     fmGain.connect(pan);
     mod.start(t);
     carrier.start(t);
-    mod.stop(t + 0.04);
-    carrier.stop(t + 0.04);
+    mod.stop(t + 0.045);
+    carrier.stop(t + 0.045);
   }
 
-  // Layer 4: Flow Overdrive diatonic lead arpeggio with subtle alternating stereo placement
+  // Layer 4: Hotter Flow Overdrive diatonic lead arpeggio (+1.5..2.0 LU above groove!)
   if (layer >= 4) {
     const arpFreq = ARP_SEQ[s32] ?? 220;
     const lead = ctx.createOscillator();
@@ -666,9 +691,9 @@ function scheduleSynthStep(
     lead.type = 'sawtooth';
     lead.frequency.setValueAtTime(arpFreq * 2, t);
     lf.type = 'lowpass';
-    lf.frequency.setValueAtTime(3200, t);
-    lf.frequency.exponentialRampToValueAtTime(1100, t + sixteenthSec * 0.9);
-    lg.gain.setValueAtTime(0.16, t);
+    lf.frequency.setValueAtTime(4200, t);
+    lf.frequency.exponentialRampToValueAtTime(1400, t + sixteenthSec * 0.9);
+    lg.gain.setValueAtTime(0.28, t);
     lg.gain.exponentialRampToValueAtTime(0.002, t + sixteenthSec * 0.92);
     pan.pan.setValueAtTime(s32 % 2 === 0 ? -0.58 : 0.58, t);
     lead.connect(lf);

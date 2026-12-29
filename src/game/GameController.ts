@@ -757,6 +757,9 @@ export class GameController {
       this.padsEl.querySelectorAll<HTMLElement>('.pad-btn-spin').forEach((btn) => {
         btn.hidden = this.mode.id !== 'figure';
       });
+      this.padsEl.querySelectorAll<HTMLElement>('.pad-btn-duck').forEach((btn) => {
+        btn.hidden = this.mode.id === 'figure';
+      });
     }
   }
 
@@ -897,15 +900,22 @@ export class GameController {
         if (shouldSavePbGhost) this.store.setPbGhost(resMode, hash);
       });
       this.applySavedState();
-      const notes: string[] = [];
-      if (prog.newPb) notes.push('NEW PERSONAL BEST!');
-      if (prog.unlockedAchievements.length > 0) {
-        notes.push(
-          prog.unlockedAchievements.map((a) => `Unlocked: ${a.label} (+${a.rewardNc} NC)`).join(' · '),
-        );
+      const badgesEl = document.getElementById('results-badges');
+      if (badgesEl) {
+        badgesEl.replaceChildren();
+        const addBadge = (text: string, variant: 'pb' | 'ach') => {
+          const span = document.createElement('span');
+          span.className = variant === 'pb' ? 'result-badge result-badge-pb' : 'result-badge result-badge-ach';
+          span.textContent = text;
+          badgesEl.appendChild(span);
+        };
+        if (prog.newPb) addBadge('NEW PB', 'pb');
+        for (const a of prog.unlockedAchievements) {
+          addBadge(`★ ${a.label} +${a.rewardNc} NC`, 'ach');
+        }
       }
       const resStatus = document.getElementById('results-status');
-      if (resStatus) resStatus.textContent = notes.join('  ');
+      if (resStatus) resStatus.textContent = '';
       this.screen = 'results';
       this.scene.particles.clear();
       this.input.clearHeld();

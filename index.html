@@ -64,7 +64,8 @@
       <div class="pad-cluster pad-right">
         <button type="button" class="pad-btn pad-btn-spin" data-pad="spin-l" aria-label="Spin Left" hidden>↺</button>
         <button type="button" class="pad-btn pad-btn-spin" data-pad="spin-r" aria-label="Spin Right" hidden>↻</button>
-        <button type="button" class="pad-btn pad-btn-slide" data-pad="slide" aria-label="Powerslide or Duck">SLIDE</button>
+        <button type="button" class="pad-btn pad-btn-duck" data-pad="duck" aria-label="Duck under laser bars">DUCK</button>
+        <button type="button" class="pad-btn pad-btn-slide" data-pad="slide" aria-label="Powerslide">SLIDE</button>
         <button type="button" class="pad-btn pad-btn-push" data-pad="push" aria-label="Beat Push">PUSH</button>
         <button type="button" class="pad-btn pad-btn-jump" data-pad="jump" aria-label="Jump">JUMP</button>
       </div>
@@ -220,6 +221,7 @@
         <button id="btn-share-scorecard" type="button" class="btn-ghost btn-compact">Share Scorecard</button>
         <button id="btn-copy-ghost" type="button" class="btn-ghost btn-compact">Copy Ghost Link</button>
       </div>
+      <div id="results-badges" class="results-badges" aria-live="polite"></div>
       <p id="results-status" class="dialog-inline-status" role="status" aria-live="polite"></p>
       <div class="dialog-actions">
         <button id="btn-retry" type="button" class="btn-primary" autofocus>Instant Retry</button>
