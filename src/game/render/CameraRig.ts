@@ -29,7 +29,7 @@ export class CameraRig {
   private shakeTime = 0;
   private shakeAmp = 0;
   private attractAngle = 0;
-  private baseTargetHFovDeg = 76;
+  private baseTargetHFovDeg = 78;
 
   private readonly scratchPos = new THREE.Vector3();
   private readonly scratchLook = new THREE.Vector3();
@@ -63,7 +63,7 @@ export class CameraRig {
     const vFovRad = 2 * Math.atan(Math.tan(hFovRad / 2) / safeAspect);
     const vFovDeg = (vFovRad * 180) / Math.PI;
     // Clamp cleanly for portrait phones (wider vertical view) and ultra-wide landscape
-    return Math.max(46, Math.min(86, vFovDeg));
+    return Math.max(48, Math.min(78, vFovDeg));
   }
 
   updateAspect(width: number, height: number, speedKickDeg = 0): void {
@@ -79,7 +79,7 @@ export class CameraRig {
     const isPortrait = aspect < 0.9;
 
     const speedRatio = Math.max(0, Math.min(1.4, (skater.speed - 18) / 24));
-    const speedKickDeg = reducedMotion ? 0 : speedRatio * 9 + (skater.snapBoostTimer > 0 ? 5.5 : 0);
+    const speedKickDeg = reducedMotion ? 0 : speedRatio * 9 + (skater.snapBoostTimer > 0 ? 8.5 : 0);
     const targetVFov = this.computeVerticalFovDeg(aspect, speedKickDeg);
     if (Math.abs(this.camera.fov - targetVFov) > 0.05 || Math.abs(this.camera.aspect - aspect) > 1e-4) {
       this.camera.fov += (targetVFov - this.camera.fov) * Math.min(1, dt * 8);
@@ -110,10 +110,10 @@ export class CameraRig {
         const base = this.scratchBase.set(trackFrame.pos.x, trackFrame.pos.y, trackFrame.pos.z);
         desiredPos
           .copy(base)
-          .addScaledVector(fwd, isPortrait ? -11.5 : -9.0)
+          .addScaledVector(fwd, isPortrait ? -12.5 : -9.2)
           .addScaledVector(right, sway)
-          .addScaledVector(up, isPortrait ? 4.8 : 3.8);
-        desiredLook.copy(base).addScaledVector(fwd, 28).addScaledVector(up, 2.1);
+          .addScaledVector(up, isPortrait ? 3.8 : 3.5);
+        desiredLook.copy(base).addScaledVector(fwd, 28).addScaledVector(up, isPortrait ? -0.4 : 1.7);
       } else {
         desiredPos.set(sway, 4.5, 11);
         desiredLook.set(0, 1.8, -20);
@@ -133,9 +133,10 @@ export class CameraRig {
       const right = this.scratchRight.set(trackFrame.right.x, trackFrame.right.y, trackFrame.right.z);
       const up = this.scratchUp.set(trackFrame.up.x, trackFrame.up.y, trackFrame.up.z);
 
-      const distBack = (isPortrait ? 9.8 : 7.2) + speedRatio * 1.4;
-      const heightUp = (isPortrait ? 4.55 : 3.35) + skater.y * 0.45;
-      const latOffset = skater.lateral * (isPortrait ? 0.62 : 0.78);
+      const isWideShort = aspect > 1.75;
+      const distBack = (isPortrait ? 9.6 : isWideShort ? 8.8 : 7.6) + speedRatio * 1.4;
+      const heightUp = (isPortrait ? 4.1 : isWideShort ? 3.25 : 3.35) + skater.y * 0.45;
+      const latOffset = skater.lateral * (isPortrait ? 0.62 : 0.76);
 
       desiredPos
         .copy(pos)
@@ -146,8 +147,8 @@ export class CameraRig {
       desiredLook
         .copy(pos)
         .addScaledVector(right, skater.lateral * 0.35)
-        .addScaledVector(up, 1.45 + skater.y * 0.25)
-        .addScaledVector(fwd, 20);
+        .addScaledVector(up, (isWideShort ? 1.05 : 1.35) + skater.y * 0.25)
+        .addScaledVector(fwd, 22);
 
       desiredBank = reducedMotion
         ? 0

@@ -20,8 +20,6 @@ export interface InputCallbacks {
   isGameplayActive?: () => boolean;
 }
 
-const AUDIT_OR_DEV = import.meta.env.DEV || import.meta.env.VITE_AUDIT_MODE === '1';
-
 /**
  * Unified mobile-first input manager supporting:
  * - Gesture Flow (single primary touch drag to carve, velocity+axis-dominant swipe up/down, tap double-push)
@@ -39,7 +37,6 @@ export class InputManager {
   private gestureSteer = 0;
   private gestureDownHeld = false;
   private gestureSpinDir: -1 | 0 | 1 = 0;
-  private syntheticInput: Partial<InputFrame> | null = null;
   private hapticsEnabled = true;
   private anchorEl: HTMLElement | null = null;
 
@@ -116,18 +113,7 @@ export class InputManager {
     this.gestureSpinDir = 0;
     this.pendingJump = false;
     this.pendingPush = false;
-    if (AUDIT_OR_DEV) {
-      this.syntheticInput = null;
-    }
     this.hideAnchor();
-  }
-
-  /** Used only by audit/E2E gesture verification; stripped in clean prod builds. */
-  injectSynthetic(frame: Partial<InputFrame> | null): void {
-    if (!AUDIT_OR_DEV) return;
-    this.syntheticInput = frame;
-    if (frame?.jumpPressed) this.pendingJump = true;
-    if (frame?.pushTap) this.pendingPush = true;
   }
 
   sample(): InputFrame {
@@ -164,19 +150,6 @@ export class InputManager {
       spinDir,
     };
 
-    if (AUDIT_OR_DEV && this.syntheticInput) {
-      if (this.syntheticInput.steer !== undefined) frame.steer = this.syntheticInput.steer;
-      if (this.syntheticInput.powerslideHeld !== undefined) {
-        frame.powerslideHeld = this.syntheticInput.powerslideHeld;
-      }
-      if (this.syntheticInput.duckHeld !== undefined) {
-        frame.duckHeld = this.syntheticInput.duckHeld;
-      }
-      if (this.syntheticInput.spinDir !== undefined) {
-        frame.spinDir = this.syntheticInput.spinDir;
-      }
-    }
-
     this.pendingJump = false;
     this.pendingPush = false;
     return frame;
@@ -198,6 +171,8 @@ export class InputManager {
 
     this.callbacks.onFirstGesture?.();
     if (!e.repeat && (e.code === 'KeyP' || e.code === 'Escape')) {
+      // Let native modal <dialog> handle Escape without double-toggling pause
+      if (e.code === 'Escape' && document.querySelector('dialog:modal')) return;
       this.callbacks.onPause?.();
       return;
     }

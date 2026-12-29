@@ -25,9 +25,14 @@
           <strong id="hud-timer">90s</strong>
           <span id="hud-shields" class="hud-shields" aria-label="Energy Shields">◆◆◆</span>
         </div>
-        <button id="btn-pause-toggle" type="button" class="hud-icon-btn" aria-label="Pause game">
-          ❚❚
-        </button>
+        <div class="hud-top-actions">
+          <button id="btn-mute-toggle" type="button" class="hud-icon-btn" aria-label="Toggle audio mute">
+            ♪
+          </button>
+          <button id="btn-pause-toggle" type="button" class="hud-icon-btn" aria-label="Pause game">
+            ❚❚
+          </button>
+        </div>
       </header>
 
       <div id="hud-turn-warning" class="hud-turn-warning" hidden></div>
@@ -38,71 +43,113 @@
           <div class="hud-speed-row">
             <strong id="hud-speed">75</strong>
             <span class="hud-unit">KM/H</span>
-            <span id="hud-bpm" class="hud-bpm" data-zone="off">118 BPM</span>
+            <span id="hud-bpm" class="hud-bpm"><span class="beat-dot" aria-hidden="true"></span><span id="hud-bpm-val">118</span> BPM</span>
           </div>
           <div class="hud-bar-label">SLIDE CHARGE</div>
           <div class="hud-bar"><div id="hud-slide-fill" class="hud-bar-fill hud-slide-fill"></div></div>
         </div>
         <div class="hud-pill hud-flow-box">
-          <div class="hud-bar-label">FLOW OVERDRIVE</div>
+          <div class="hud-bar-label" id="hud-flow-label">FLOW METER</div>
           <div class="hud-bar"><div id="hud-flow-fill" class="hud-bar-fill hud-flow-fill"></div></div>
         </div>
       </footer>
     </div>
 
-    <!-- Pause Banner -->
-    <div id="pause-banner" class="overlay-card" hidden>
-      <h1>PAUSED</h1>
-      <p>Press P / Esc or tap Resume to keep carving.</p>
-      <div class="overlay-actions">
-        <button id="btn-resume" type="button" class="btn-primary">Resume</button>
-      </div>
-    </div>
-
-    <!-- Mobile-First Arcade Hub -->
+    <!-- Mobile-First Arcade Hub with Accessible Scroll-Snap Carousel -->
     <main id="hub-overlay" class="hub-overlay">
       <div class="hub-header">
         <div class="hub-brand">
           <span class="hub-kicker">SYNTHWAVE ARCADE</span>
           <h1>NEON STRIDE</h1>
         </div>
-        <button id="btn-motion-toggle" type="button" class="btn-ghost" aria-label="Toggle background motion">
-          Pause Motion
+        <button id="btn-motion-toggle" type="button" class="btn-ghost btn-compact" aria-label="Toggle background motion">
+          Pause
         </button>
       </div>
 
-      <section class="hub-hero-card">
-        <span class="mode-tag">CARDIO · 90S · 118–146 BPM</span>
-        <h2>Speed Cardio Rush</h2>
-        <p>Pump the rhythm Double-Push, dodge laser gates, carve hairpins, and snap-boost into Flow Overdrive.</p>
-        <div class="hub-controls-hint">
-          <span>Drag: Carve</span>
-          <span>Swipe Up / Space: Ollie</span>
-          <span>Swipe Down / Shift: Slide</span>
-          <span>Tap / F: Push</span>
+      <section id="mode-carousel" class="carousel" aria-roledescription="carousel" aria-label="Skating modes">
+        <div class="carousel-track" tabindex="0" role="group" aria-label="Mode cards">
+          <article class="hub-mode-card" role="group" aria-roledescription="slide" aria-label="1 of 3" data-marker-name="Speed Cardio Rush">
+            <span class="mode-tag">CARDIO · 90S · 118–146 BPM</span>
+            <h2>Speed Cardio Rush</h2>
+            <p>Pump on the beat, carve hairpins, dodge laser bars, and snap-boost past 115 km/h.</p>
+            <div class="hub-controls-hint hint-touch">
+              <span>Drag: Carve</span>
+              <span>Swipe Up: Jump</span>
+              <span>Swipe Down: Slide</span>
+              <span>Tap: Beat Push</span>
+            </div>
+            <div class="hub-controls-hint hint-desktop">
+              <span>A/D: Carve</span>
+              <span>Space: Ollie</span>
+              <span>Shift: Slide</span>
+              <span>F: Beat Push</span>
+            </div>
+            <button id="btn-play-cardio" type="button" class="btn-primary btn-cta">
+              SKATE NOW
+            </button>
+          </article>
+
+          <article class="hub-mode-card hub-mode-upcoming" role="group" aria-roledescription="slide" aria-label="2 of 3" data-marker-name="Figure &amp; Freestyle Jam">
+            <span class="mode-tag">FREESTYLE · 75S · 3 JUDGES</span>
+            <h2>Figure &amp; Freestyle Jam</h2>
+            <p>Trace glowing rink ribbons, stomp Axel jump-spins, and nail the golden finale stop.</p>
+            <button type="button" class="btn-ghost btn-cta" disabled>Next Wave (Iter 06)</button>
+          </article>
+
+          <article class="hub-mode-card hub-mode-upcoming" role="group" aria-roledescription="slide" aria-label="3 of 3" data-marker-name="Downhill Powerslide Bomb">
+            <span class="mode-tag">DOWNHILL · 2600M · 95+ KM/H</span>
+            <h2>Downhill Powerslide Bomb</h2>
+            <p>Tuck straightaways and powerslide banked switchbacks through glowing mountain hairpins.</p>
+            <button type="button" class="btn-ghost btn-cta" disabled>Next Wave (Iter 07)</button>
+          </article>
         </div>
-        <button id="btn-play-cardio" type="button" class="btn-primary btn-cta">
-          SKATE NOW
-        </button>
+
+        <div class="carousel-footer">
+          <button type="button" class="carousel-nav-btn" data-direction="previous" aria-label="Previous mode">‹</button>
+          <nav class="carousel-markers" aria-label="Choose a mode"></nav>
+          <button type="button" class="carousel-nav-btn" data-direction="next" aria-label="Next mode">›</button>
+        </div>
+        <p class="visually-hidden carousel-status" role="status" aria-live="polite"></p>
       </section>
     </main>
 
-    <!-- Post-Run Scorecard -->
-    <section id="results-overlay" class="overlay-card" hidden>
+    <!-- Native Modal <dialog>: Pause & Settings -->
+    <dialog id="pause-dialog" class="modal-dialog" closedby="any" aria-labelledby="pause-title">
+      <h1 id="pause-title">PAUSED</h1>
+      <p class="dialog-sub">Take a breath, tune audio, or dive straight back onto the grid.</p>
+      <div class="dialog-setting-row">
+        <label for="opt-volume">Audio Volume</label>
+        <input id="opt-volume" type="range" min="0" max="100" value="72" />
+      </div>
+      <div class="dialog-actions">
+        <button id="btn-resume" type="button" class="btn-primary" autofocus>Resume</button>
+        <button id="btn-pause-restart" type="button" class="btn-ghost">Restart</button>
+        <button id="btn-pause-hub" type="button" class="btn-ghost">Mode Hub</button>
+      </div>
+    </dialog>
+
+    <!-- Native Modal <dialog>: Post-Run Scorecard -->
+    <dialog id="results-dialog" class="modal-dialog" aria-labelledby="res-title">
       <span class="mode-tag">SPEED CARDIO RUSH</span>
       <h1 id="res-title">RUN COMPLETE!</h1>
       <div class="results-grid">
         <div><span class="hud-label">SCORE</span><strong id="res-score">0</strong></div>
         <div><span class="hud-label">MAX COMBO</span><strong id="res-combo">x1</strong></div>
-        <div><span class="hud-label">ZONE %</span><strong id="res-zone">0%</strong></div>
+        <div><span class="hud-label">TOP SPEED</span><strong id="res-speed">0</strong></div>
         <div><span class="hud-label">SNAP BOOSTS</span><strong id="res-snaps">0</strong></div>
       </div>
       <p class="credits-award">Earned <strong id="res-credits">+0 NC</strong></p>
-      <div class="overlay-actions">
-        <button id="btn-retry" type="button" class="btn-primary">Instant Retry</button>
+      <div class="dialog-actions">
+        <button id="btn-retry" type="button" class="btn-primary" autofocus>Instant Retry</button>
         <button id="btn-back-hub" type="button" class="btn-ghost">Mode Hub</button>
       </div>
-    </section>
+    </dialog>
+
+    <!-- Popover Manual Toast Region + ARIA Live Fallback -->
+    <div id="toast-region" class="toast-region" role="region" aria-label="Notifications"></div>
+    <p class="visually-hidden">Screen reader notifications</p>
+    <div id="aria-live-fallback" class="visually-hidden" aria-live="polite"></div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
