@@ -131,6 +131,7 @@ export class SynthwaveScene {
 
   private readonly obstaclePool = new Map<number, THREE.Group>();
   private readonly skidPool: THREE.Mesh[] = [];
+  private sparkAccum = 0;
   private readonly skidGeom = new THREE.PlaneGeometry(0.11, 1.05);
   private readonly skidTex: THREE.CanvasTexture;
   private readonly skidMat: THREE.MeshBasicMaterial;
@@ -139,6 +140,7 @@ export class SynthwaveScene {
   private readonly aoGeom = new THREE.CircleGeometry(1, 20);
   private readonly rampTex: THREE.CanvasTexture;
   private readonly lowBarTex: THREE.CanvasTexture;
+  private readonly beatGateTex: THREE.CanvasTexture;
 
   // Shared obstacle materials
   private readonly matPylon: THREE.MeshStandardMaterial;
@@ -150,6 +152,7 @@ export class SynthwaveScene {
   private readonly matDrone: THREE.MeshStandardMaterial;
   private readonly matRamp: THREE.MeshStandardMaterial;
   private readonly matGate: THREE.MeshStandardMaterial;
+  private readonly matGateTrim: THREE.MeshStandardMaterial;
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.width = Math.max(1, width);
@@ -400,8 +403,8 @@ export class SynthwaveScene {
     const actx = aoCanvas.getContext('2d');
     if (actx) {
       const grad = actx.createRadialGradient(32, 32, 4, 32, 32, 32);
-      grad.addColorStop(0, 'rgba(2,1,8,0.88)');
-      grad.addColorStop(0.55, 'rgba(2,1,8,0.48)');
+      grad.addColorStop(0, 'rgba(2,1,8,0.96)');
+      grad.addColorStop(0.55, 'rgba(2,1,8,0.62)');
       grad.addColorStop(1, 'rgba(2,1,8,0)');
       actx.fillStyle = grad;
       actx.fillRect(0, 0, 64, 64);
@@ -454,6 +457,40 @@ export class SynthwaveScene {
       emissive: 0x12c978,
       emissiveIntensity: 0.85,
       roughness: 0.22,
+    });
+    // Crisp glowing centered pass-through chevron banner (pointing UP/THROUGH, never sideways!)
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = 512;
+    bgCanvas.height = 64;
+    const bgCtx = bgCanvas.getContext('2d');
+    if (bgCtx) {
+      bgCtx.fillStyle = '#04231c';
+      bgCtx.fillRect(0, 0, 512, 64);
+      bgCtx.strokeStyle = '#39ffaa';
+      bgCtx.lineWidth = 7;
+      for (let x = 44; x < 490; x += 64) {
+        bgCtx.beginPath();
+        bgCtx.moveTo(x - 18, 44);
+        bgCtx.lineTo(x, 20);
+        bgCtx.lineTo(x + 18, 44);
+        bgCtx.stroke();
+      }
+      bgCtx.fillStyle = '#a8ffda';
+      bgCtx.fillRect(0, 0, 512, 5);
+      bgCtx.fillRect(0, 59, 512, 5);
+    }
+    this.beatGateTex = new THREE.CanvasTexture(bgCanvas);
+    this.beatGateTex.colorSpace = THREE.SRGBColorSpace;
+    this.beatGateTex.wrapS = THREE.RepeatWrapping;
+    this.beatGateTex.wrapT = THREE.ClampToEdgeWrapping;
+    this.matGateTrim = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: this.beatGateTex,
+      emissive: 0x39ffaa,
+      emissiveMap: this.beatGateTex,
+      emissiveIntensity: 0.72,
+      roughness: 0.35,
+      metalness: 0.1,
     });
 
     // Pre-allocate skid mark mesh pool
@@ -1225,17 +1262,34 @@ export class SynthwaveScene {
       const colorMat = obs.kind === 'slalom' ? this.matLowBar : this.matGate;
       for (const side of [-1, 1]) {
         const px = side * obs.halfWidth;
-        addAo(0.72, 0.72, px, 0);
-        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 8), colorMat);
-        plinth.position.set(px, 0.11, 0);
+        addAo(0.92, 0.92, px, 0);
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 0.24, 8), colorMat);
+        plinth.position.set(px, 0.12, 0);
         g.add(plinth);
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 3.5, 8), colorMat);
         post.position.set(px, 1.75, 0);
         g.add(post);
       }
-      const arch = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2 + 0.36, 0.22, 0.22), colorMat);
-      arch.position.y = 3.5;
-      g.add(arch);
+      if (obs.kind === 'beat_gate') {
+        const arch = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2 + 0.36, 0.34, 0.24), [
+          this.matGate,
+          this.matGate,
+          this.matGate,
+          this.matGate,
+          this.matGateTrim,
+          this.matGateTrim,
+        ]);
+        arch.position.y = 3.52;
+        g.add(arch);
+        const strip = new THREE.Mesh(new THREE.PlaneGeometry(obs.halfWidth * 1.9, 0.2), this.matGate);
+        strip.rotation.x = -Math.PI / 2;
+        strip.position.y = 0.04;
+        g.add(strip);
+      } else {
+        const arch = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2 + 0.36, 0.22, 0.22), colorMat);
+        arch.position.y = 3.5;
+        g.add(arch);
+      }
     }
     return g;
   }
@@ -1359,10 +1413,15 @@ export class SynthwaveScene {
       }
       this.syncRinkElements(snapshot, elapsedSec);
 
-      if (skater.powersliding && skater.grounded && emitVfx) {
+      // Emit sparks at a fixed 60 Hz cadence so >= 120 Hz displays never wrap the 420-slot pool
+      this.sparkAccum += dt;
+      if (skater.powersliding && skater.grounded && emitVfx && this.sparkAccum >= 1 / 60) {
+        this.sparkAccum = Math.min(this.sparkAccum - 1 / 60, 1 / 60);
         this.scratchBackDir.set(-Math.sin(skater.heading), 0.25, Math.cos(skater.heading));
         this.scratchSparkPos.set(skater.x, skater.y + 0.12, skater.z);
-        this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, skater.slideCharge, 4);
+        this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, skater.slideCharge, skater.slideCharge >= 0.7 ? 8 : 6);
+      } else if (!skater.powersliding) {
+        this.sparkAccum = 0;
       }
 
       const marks = snapshot.skidMarks;
@@ -1443,24 +1502,33 @@ export class SynthwaveScene {
         }
       }
 
-      // Emit crisp directional powerslide sparks + high-speed wind streaks (only during active play)
+      // Emit crisp directional powerslide sparks (fixed 60 Hz cadence) + high-speed wind streaks
+      this.sparkAccum += dt;
       if (skater.powersliding && skater.grounded && emitVfx) {
-        this.scratchBackDir.set(-trackFrame.tangent.x, 0.25, -trackFrame.tangent.z);
-        this.scratchSparkPos.set(wp.x, wp.y + 0.12, wp.z);
-        this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, skater.slideCharge, 4);
-      } else if ((skater.snapBoostTimer > 0 || skater.speed >= 26) && emitVfx) {
-        const boost = skater.snapBoostTimer > 0;
-        const streakColor = boost ? 0xffb800 : 0x00e5ff;
-        const count = boost ? 2 : 1;
-        for (let k = 0; k < count; k += 1) {
-          this.scratchSparkPos.set(
-            wp.x + (Math.random() - 0.5) * 8.5,
-            wp.y + 0.7 + Math.random() * 2.5,
-            wp.z + (Math.random() - 0.5) * 2.0,
-          );
-          this.scratchBackDir.set(trackFrame.tangent.x, trackFrame.tangent.y, trackFrame.tangent.z);
-          this.particles.emitSpeedStreak(this.scratchSparkPos, this.scratchBackDir, streakColor);
+        if (this.sparkAccum >= 1 / 60) {
+          this.sparkAccum = Math.min(this.sparkAccum - 1 / 60, 1 / 60);
+          this.scratchBackDir.set(-trackFrame.tangent.x, 0.25, -trackFrame.tangent.z);
+          this.scratchSparkPos.set(wp.x, wp.y + 0.12, wp.z);
+          this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, skater.slideCharge, skater.slideCharge >= 0.7 ? 8 : 6);
         }
+      } else if ((skater.snapBoostTimer > 0 || skater.speed >= 26) && emitVfx) {
+        if (this.sparkAccum >= 1 / 60) {
+          this.sparkAccum = Math.min(this.sparkAccum - 1 / 60, 1 / 60);
+          const boost = skater.snapBoostTimer > 0;
+          const streakColor = boost ? 0xffb800 : 0x00e5ff;
+          const count = boost ? 2 : 1;
+          for (let k = 0; k < count; k += 1) {
+            this.scratchSparkPos.set(
+              wp.x + (Math.random() - 0.5) * 8.5,
+              wp.y + 0.7 + Math.random() * 2.5,
+              wp.z + (Math.random() - 0.5) * 2.0,
+            );
+            this.scratchBackDir.set(trackFrame.tangent.x, trackFrame.tangent.y, trackFrame.tangent.z);
+            this.particles.emitSpeedStreak(this.scratchSparkPos, this.scratchBackDir, streakColor);
+          }
+        }
+      } else {
+        this.sparkAccum = 0;
       }
 
       // Update soft longitudinal plasma skid streaks oriented along each mark's own travel tangent & slope
@@ -1497,11 +1565,14 @@ export class SynthwaveScene {
       }
     }
 
-    // Ghost skater visibility & pose animation
+    // Ghost skater visibility, proximity fade (keeps hero silhouette clean), & pose animation
     if (params.ghostState && params.ghostState.visible) {
       this.ghostMesh.root.visible = true;
       this.ghostMesh.root.position.copy(params.ghostState.pos);
       this.ghostMesh.root.rotation.set(0, params.ghostState.yaw, 0);
+      const ghostDist = params.ghostState.pos.distanceTo(this.skaterMesh.root.position);
+      const tProx = Math.max(0, Math.min(1, (ghostDist - 1.2) / 3.3));
+      this.ghostMesh.setGhostOpacityScale(0.22 + 0.78 * tProx);
       if (params.ghostState.pose !== undefined) {
         this.ghostMesh.applyPoseCode(params.ghostState.pose);
       }
@@ -1559,6 +1630,7 @@ export class SynthwaveScene {
     this.aoTex.dispose();
     this.rampTex.dispose();
     this.lowBarTex.dispose();
+    this.beatGateTex.dispose();
     this.matPylon.dispose();
     this.matLaser.dispose();
     this.matDuckFrame.dispose();
@@ -1568,5 +1640,6 @@ export class SynthwaveScene {
     this.matDrone.dispose();
     this.matRamp.dispose();
     this.matGate.dispose();
+    this.matGateTrim.dispose();
   }
 }
