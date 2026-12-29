@@ -119,6 +119,8 @@ export class SynthwaveScene {
   private readonly obstacleGroup = new THREE.Group();
   private readonly skidGroup = new THREE.Group();
   private readonly garagePodiumGroup = new THREE.Group();
+  private readonly garageKeyLight = new THREE.PointLight(0xfff0fa, 18, 16, 1.4);
+  private readonly garageRimLight = new THREE.PointLight(0x00f5ff, 14, 16, 1.4);
   private readonly eqTowers: THREE.Mesh[] = [];
   private builtSpline: TrackSpline | null = null;
   private builtRinkKey = '';
@@ -142,6 +144,8 @@ export class SynthwaveScene {
   // Shared obstacle materials
   private readonly matPylon: THREE.MeshStandardMaterial;
   private readonly matLaser: THREE.MeshStandardMaterial;
+  private readonly matDuckFrame: THREE.MeshStandardMaterial;
+  private readonly matDuckTrim: THREE.MeshBasicMaterial;
   private readonly matLowBar: THREE.MeshStandardMaterial;
   private readonly matLowBarHazard: THREE.MeshStandardMaterial;
   private readonly matDrone: THREE.MeshStandardMaterial;
@@ -253,7 +257,20 @@ export class SynthwaveScene {
     );
     daisInnerRing.rotation.x = Math.PI / 2;
     daisInnerRing.position.y = -0.005;
-    this.garagePodiumGroup.add(daisBase, daisOuterRing, daisInnerRing);
+    const daisShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.95, 32),
+      new THREE.MeshBasicMaterial({
+        color: 0x02010a,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+      }),
+    );
+    daisShadow.rotation.x = -Math.PI / 2;
+    daisShadow.position.y = 0.006;
+    this.garageKeyLight.position.set(2.8, 3.2, 3.8);
+    this.garageRimLight.position.set(-3.2, 2.4, -3.4);
+    this.garagePodiumGroup.add(daisBase, daisOuterRing, daisInnerRing, daisShadow, this.garageKeyLight, this.garageRimLight);
     this.garagePodiumGroup.visible = false;
     this.scene.add(this.garagePodiumGroup);
 
@@ -294,6 +311,15 @@ export class SynthwaveScene {
       roughness: 0.62,
       metalness: 0.08,
     });
+    // High-contrast obsidian steel backing & bright cyan-white rim trim so duck_bar pops against pink sunset stripes
+    this.matDuckFrame = new THREE.MeshStandardMaterial({
+      color: 0x090418,
+      emissive: 0x040210,
+      emissiveIntensity: 0.25,
+      roughness: 0.52,
+      metalness: 0.45,
+    });
+    this.matDuckTrim = new THREE.MeshBasicMaterial({ color: 0xe6fbff });
     // Procedural hazard-striped neon texture for low jump barriers (kills flat specular dot!)
     const lbCanvas = document.createElement('canvas');
     lbCanvas.width = 256;
@@ -1122,22 +1148,45 @@ export class SynthwaveScene {
       collar.position.y = obs.heightTop * 0.48;
       g.add(collar);
     } else if (obs.kind === 'duck_bar') {
-      addAo(obs.halfWidth * 1.05, 0.9);
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2, 0.36, 0.36), this.matLaser);
-      beam.position.y = obs.heightBottom + 0.2;
+      addAo(obs.halfWidth * 1.15, 1.1);
+      // Dark obsidian steel backing frame cuts sharply across pink-striped vaporwave sun
+      const backPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(obs.halfWidth * 2 + 0.14, 0.58, 0.22),
+        this.matDuckFrame,
+      );
+      backPlate.position.set(0, obs.heightBottom + 0.26, -0.04);
+      g.add(backPlate);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2, 0.34, 0.36), this.matLaser);
+      beam.position.y = obs.heightBottom + 0.22;
       g.add(beam);
-      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2, 0.24, 0.24), this.matLaser);
+      // Crisp cyan-white top & bottom framing strips for instant high-speed readability
+      for (const ty of [obs.heightBottom - 0.02, obs.heightBottom + 0.54]) {
+        const edgeTrim = new THREE.Mesh(
+          new THREE.BoxGeometry(obs.halfWidth * 2 + 0.18, 0.075, 0.42),
+          this.matDuckTrim,
+        );
+        edgeTrim.position.y = ty;
+        g.add(edgeTrim);
+      }
+      const topBack = new THREE.Mesh(
+        new THREE.BoxGeometry(obs.halfWidth * 2 + 0.12, 0.34, 0.22),
+        this.matDuckFrame,
+      );
+      topBack.position.set(0, obs.heightTop - 0.12, -0.04);
+      g.add(topBack);
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2, 0.22, 0.28), this.matLaser);
       topBeam.position.y = obs.heightTop - 0.12;
       g.add(topBeam);
-      // Downward warning chevron spikes clearly signaling "DUCK UNDER"
+      // Downward warning chevron spikes clearly signaling "DUCK UNDER" (sits proud of edgeTrim)
       for (const sx of [-obs.halfWidth * 0.55, 0, obs.halfWidth * 0.55]) {
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 4), this.matLowBar);
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.46, 4), this.matLowBar);
         spike.rotation.x = Math.PI;
-        spike.position.set(sx, obs.heightBottom + 0.55, 0.05);
+        spike.position.set(sx, obs.heightBottom + 0.66, 0.22);
         g.add(spike);
       }
       for (const side of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, obs.heightTop, 0.32), this.matPylon);
+        addAo(0.55, 0.55, side * (obs.halfWidth - 0.16), 0);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.34, obs.heightTop, 0.34), this.matPylon);
         post.position.set(side * (obs.halfWidth - 0.16), obs.heightTop * 0.5, 0);
         g.add(post);
       }
@@ -1221,10 +1270,13 @@ export class SynthwaveScene {
     attractMode: boolean;
     attractPaused: boolean;
     garageMode: boolean;
+    resultsMode?: boolean;
     reducedMotion: boolean;
+    emittingVfx?: boolean;
     ghostState?: { pos: THREE.Vector3; yaw: number; visible: boolean; pose?: number };
   }): void {
     const { dt, elapsedSec, skater, snapshot, attractMode, attractPaused, garageMode, reducedMotion } = params;
+    const emitVfx = params.emittingVfx !== false && !attractMode && !reducedMotion;
     const uTime = this.skyMat.uniforms['uTime'];
     if (uTime) uTime.value = elapsedSec;
 
@@ -1292,7 +1344,7 @@ export class SynthwaveScene {
       }
       this.syncRinkElements(snapshot, elapsedSec);
 
-      if (skater.powersliding && skater.grounded && !attractMode && !reducedMotion) {
+      if (skater.powersliding && skater.grounded && emitVfx) {
         this.scratchBackDir.set(-Math.sin(skater.heading), 0.25, Math.cos(skater.heading));
         this.scratchSparkPos.set(skater.x, skater.y + 0.12, skater.z);
         this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, skater.slideCharge, 4);
@@ -1376,12 +1428,12 @@ export class SynthwaveScene {
         }
       }
 
-      // Emit crisp directional powerslide sparks + high-speed wind streaks
-      if (skater.powersliding && skater.grounded && !attractMode && !reducedMotion) {
+      // Emit crisp directional powerslide sparks + high-speed wind streaks (only during active play)
+      if (skater.powersliding && skater.grounded && emitVfx) {
         this.scratchBackDir.set(-trackFrame.tangent.x, 0.25, -trackFrame.tangent.z);
         this.scratchSparkPos.set(wp.x, wp.y + 0.12, wp.z);
         this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, skater.slideCharge, 4);
-      } else if ((skater.snapBoostTimer > 0 || skater.speed >= 26) && !attractMode && !reducedMotion) {
+      } else if ((skater.snapBoostTimer > 0 || skater.speed >= 26) && emitVfx) {
         const boost = skater.snapBoostTimer > 0;
         const streakColor = boost ? 0xffb800 : 0x00e5ff;
         const count = boost ? 2 : 1;
@@ -1453,6 +1505,7 @@ export class SynthwaveScene {
       attractMode,
       attractPaused,
       garageMode,
+      resultsMode: params.resultsMode,
       elapsedSec,
     });
     // Keep sky dome centered on camera so skater never exits sphere mid-run
@@ -1474,6 +1527,8 @@ export class SynthwaveScene {
     this.clearGroup(this.mountainGroup);
     this.clearGroup(this.horizonGroup);
     this.clearGroup(this.garagePodiumGroup);
+    this.garageKeyLight.dispose();
+    this.garageRimLight.dispose();
     this.skyMesh.geometry.dispose();
     this.skyMat.dispose();
     this.groundMat.dispose();
@@ -1492,6 +1547,8 @@ export class SynthwaveScene {
     this.beaconFadeTex.dispose();
     this.matPylon.dispose();
     this.matLaser.dispose();
+    this.matDuckFrame.dispose();
+    this.matDuckTrim.dispose();
     this.matLowBar.dispose();
     this.matLowBarHazard.dispose();
     this.matDrone.dispose();

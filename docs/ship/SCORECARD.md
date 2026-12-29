@@ -18,33 +18,33 @@
 
 ## Ship Gates Checklist (Must Hold in 2 Consecutive Full Audits & Merges >= 20)
 
-- [ ] Total PR-gated ship merges `>= 20` (currently `18 / 20` with PR #19)
+- [ ] Total PR-gated ship merges `>= 20` (currently `19 / 20` with PR #20)
 - [ ] Every dimension `>= 7`, and hero dimensions (`Core Experience`, `Lighting / Polish`, `Audio / Feedback`, `First Five Minutes`) `>= 8`
 - [x] Cold-start run completes all 3 modes on Portrait, Landscape, and Desktop without debug tools or blockers
 - [x] Progression (`localStorage` garage, 4 skates, 8 achievements, Daily streaks), Pause/Settings, Export/Import/Reset, and `#ghost=` 3D replay work end-to-end
-- [ ] Clean Release (`dist/`) build passes soak test crash-free, `debugHooksExposed: false`, meets perf target (`p95 <= 16.6 ms`), zero placeholder/debug artifacts *(smoke soak PASS, real-GPU p95 & 300s full soak pending Wave 4)*
+- [ ] Clean Release (`dist/`) build passes soak test crash-free, `debugHooksExposed: false`, meets perf target (`p95 <= 16.6 ms`), zero placeholder/debug artifacts *(`300s` full soak PASS: `heapSlope -0.18 MB/min`, `12.14 MB` peak, `0` leaks, `0` errors; real-GPU `p95` pending owner device)*
 - [x] All automated tests pass, zero `Error`/`Critical` oracle violations across 4 AI personas, every dep logged in `ASSET_LICENSES.md`
 
 ---
 
-## Scorecard Matrix (`Audit 016` — Unanimous 3–0 Blind Shuffled R2 Win over `015`)
+## Scorecard Matrix (`Audit 017` — Unanimous 3–0 Blind Shuffled Win over `016` + `300s` Full Soak PASS!)
 
-| Dimension | Ship Gate | Prev (`015`) | Latest (`016`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
+| Dimension | Ship Gate | Prev (`016`) | Latest (`017`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
 | --- | ---: | ---: | ---: | --- | ---: | --- | --- |
-| Core Experience (Fun & Feel) | `>= 8` | 7.5 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/016/` | **`93.7/100` (10s) / `93.6/100` (25s), monotonic `17<24<25` & `57.76<58.17<60.13s`!** Next: Iter 19 `duck_bar` contrast! |
-| Visuals / Art Direction | `>= 7` | 6.0–6.5 | **6.0–6.5** | Verified | 0 | `artifacts/ship-audits/016/` | **Soft opaque grayscale spotlight cone fade!** Next Iter 19: `duck_bar` backing trim, Garage key/rim fill & contact AO, results corner orb! |
-| Lighting / Polish / VFX | `>= 8` | 6.0–6.5 | **6.0–6.5** | Verified | 0 | `artifacts/ship-audits/016/` | **No blunt top edge on Figure cone (`4.5 vs 3.5` High!).** Next Iter 19: Garage lighting, `duck_bar` trim, cull results flare orb! |
-| Audio / Feedback | `>= 8` | 7.0–7.5 | **7.0–7.5** | Verified DSP | 0 | `artifacts/ship-audits/016/audio/` | **`-14.1/-13.8 LUFS` BS.1770, `+2.4..+2.6 dB` air, `secondDerivJump 0.00293`!** Next Iter 19: lift `air_6000_16000` closer to `-15 dB` rel sub! |
-| Interface / Mobile UX & A11y | `>= 7` | 7.0–7.5 | **7.0–7.5** | Verified | 0 | `artifacts/ship-audits/016/` | `Swipe Down: Slide/Duck` matches physics cleanly! |
-| Modes, Progression & Viral | `>= 7` | 7.0 | **7.0** | Verified | 0 | `artifacts/ship-audits/016/` | `Gravity Legend` tightened `<100s → <60s` (`57.76/58.17/60.13s` net!). |
-| Technical / Performance & QA | `>= 7` | 8.5 | **8.5** | Verified | 0 | `artifacts/ship-audits/016/` | `43/43` tests, `0` leaks, `0` errors, `coldLoad=1885.1ms`; **Iter 19: 50-seed fuzzer + `300s` full soak!** |
-| First Five Minutes | `>= 8` | 7.5 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/016/` | Clear mobile Slide/Duck hint; **Iter 19: `duck_bar` sunset contrast!** |
+| Core Experience (Fun & Feel) | `>= 8` | 7.5 | **7.5–8.0** | Verified + Est | 0 | `artifacts/ship-audits/017/` | **50-seed `94.2/100` (`0` viol / 600 runs!), `Figure` `0.0` wipes, Cohen's `d 0.27→0.62`, `pro 25.02`!** Next: Iter 20 FA#4 |
+| Visuals / Art Direction | `>= 7` | 6.0–6.5 | **6.0–6.5** | Verified | 0 | `artifacts/ship-audits/017/` | **`duck_bar` obsidian+cyan trim, Garage dais sheen (`5.5 vs 4.0`), Results panorama (`6.5 vs 5.5`)!** |
+| Lighting / Polish / VFX | `>= 8` | 6.0–6.5 | **6.0–6.5** | Verified | 0 | `artifacts/ship-audits/017/` | **`garageKeyLight`/`garageRimLight`, `emittingVfx` gating!** Next: dim `floorMat` specular corner highlight in FA#4 |
+| Audio / Feedback | `>= 8` | 7.0–7.5 | **7.3–7.5** | Verified DSP | 0 | `artifacts/ship-audits/017/audio/` | **`-14.9/-14.7 LUFS` BS.1770, Loudness `8.0`, Air `7.0 vs 5.5` (`+3.99/+3.91 dB` rel sub!), Stereo `8.0`!** |
+| Interface / Mobile UX & A11y | `>= 7` | 7.0–7.5 | **7.0–7.5** | Verified | 0 | `artifacts/ship-audits/017/` | Clean portrait/landscape UX; `TOP SPEED` tile on Figure results noted for future tweak |
+| Modes, Progression & Viral | `>= 7` | 7.0 | **7.0–7.5** | Verified | 0 | `artifacts/ship-audits/017/` | `pro` Figure `25.02` clears `Judge Favorite 25.0+`! `Gravity Legend < 60s` verified |
+| Technical / Performance & QA | `>= 7` | 8.5 | **9.0** | Verified | 0 | `artifacts/ship-audits/017/` | **`302s` full soak `-0.18 MB/min` (`12.14 MB` peak), 600-run fuzzer `0` viol, `0` leaks, `coldLoad 1750.8ms`!** |
+| First Five Minutes | `>= 8` | 7.5 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/017/` | Crisp obsidian/cyan `duck_bar`, Garage sheen & Figure panorama! |
 
 ---
 
 ## Audit History & Merge Counter
 
-- **Total Ship Merges Completed:** 18 *(with PR #19)*
+- **Total Ship Merges Completed:** 19 *(with PR #20)*
 - **Consecutive Full Audits Passing All Gates:** 0 / 2
 - **Audit Log:**
   - **Iter 01 (`PR #1`):** Repo bootstrap, `docs/ship/`, pure 60 Hz core, `17/17` tests, Software Critic P1–P4 fixed.
@@ -65,3 +65,4 @@
   - **Iter 16 (`PR #17`, `Audit 014`):** Explicit mobile **`DUCK`** pad + `<=480px/380px` breakpoints, `844×390` landscape side-docked callout/turn pills, compact `#results-badges` pills (`NEW PB`, `★ ... NC`), Audio `>4 kHz` air (`+4.4..+28.2 dB`), deeper `padDuck` (`0.36`), post-limiter `24 Hz` DC-block (`-98..-109 dBFS`!). `43/43` tests, clean `dist/`. **Unanimous 3–0 HIGH-CONFIDENCE blind A/B win over `013`.**
   - **Iter 17 (`PR #18`, `Audit 015`):** Cut redundant detached 1px `railL`/`railR`/`centerLine` outer wireframes & floating Figure overhead magenta `haloRing`; dedicated `matLowBarHazard` procedural diagonal hazard-striped neon texture strictly on `low_bar` front/back faces (`emissive: 0xffffff`, solid matte amber `matLowBar` kept for cones/slalom/drones/spikes per Software Critic `P2/S3` fix!); satin `matLaser` (`roughness: 0.62`); neon circular **Garage turntable podium** (`garagePodiumGroup`); stronger contact AO (`aoMat.opacity: 0.94`, wider pylon/low-bar discs) & softer skater shadow (`0.42`); sleek swept cylinder helmet fin; Figure tapered volumetric spotlight beacon; `FogExp2(0x11072c, 0.0068)`. `43/43` tests, clean Release `dist/` zero leaks (`183.56 kB` / `53.44 kB` gz). **Unanimous 3–0 HIGH-CONFIDENCE blind A/B win over `014`:** Art **`6 vs 3` road / `5 vs 3` obstacles & Garage**, Graphics **`6.5 vs 4.5` edge/AO / `6.0 vs 4.0` barrier / `5.8 vs 4.0` showcase**, Playability **`6.5 vs 4.5` hazard / `7.0 vs 4.5` boundaries / `6.5 vs 3.5` beacon**. *(Note: blind critics evaluated pre-split `015`; `matLowBarHazard` split re-verified in post-fix `015` stills!)*
   - **Iter 18 (`PR #19`, `Audit 016`):** Opaque grayscale vertical `beaconFadeTex` `alphaMap` (`THREE.NoColorSpace`, `opacity: 0.14` — silky top fade with zero blunt cutoff!), `AudioEngine.ts` `highShelf` (`3200 Hz`, `+3.5 dB`, `ceilingGain=0.54`, `2.5 ms` loop micro-crossfade → **`-14.1/-13.8 LUFS` BS.1770**, `+2.4..+2.6 dB` air, `+1.1..+1.3 dB` presence, `secondDerivJump 0.00293 vs 0.00458`), `FigureFreestyleMode` widened `TECH`/`STYLE`, `BotPolicies` realistic `540°` + airborne spotlight `spinDir=0` fix (`Figure` `0.0` wipeouts, **`17 < 24 < 25`!**), `TelemetryMetrics` authoritative net `downhillTimeMs` (`57.76s < 58.17s < 60.13s` straddling `Gravity Legend < 60s`!), mobile `Swipe Down: Slide/Duck` hint. R1 split (`2–1`) reworked & re-audited. `43/43` tests, clean Release `dist/` zero leaks (`184.15 kB` / `53.63 kB` gz), **`93.7/100` (10s) / `93.6/100` (25s)**. **Unanimous 3–0 blind shuffled R2 win over `015`:** Art/Graphics **`High`** (`4.5 vs 3.0` spotlight/grounding, `-58.3ms` cold load), Playability **`Medium`** (`93.7 vs 93.4`, won all 3 modes), Audio **`Medium`** (`6.0 vs 5.0`). Software Critic R2 **`PASS WITH NITS`** (all actionable P3/P4 fixed).
+  - **Iter 19 (`PR #20`, `Audit 017`):** **RC Hardening + Polish!** `duck_bar` obsidian steel backing + cyan-white framing trim + proud warning chevrons (`z=0.22`), dedicated `garageKeyLight`/`garageRimLight` + podium contact shadow (`daisShadow`), `emittingVfx` gating (`screen === 'playing'`), `resultsMode` elevated stadium panorama camera, Audio `3600 Hz +6.0 dB` shelf + brighter shaker/snare/FM hats (`ceilingGain=0.49` → **`-14.9/-14.7 LUFS` BS.1770**, **`airRelSubDb +3.99/+3.91 dB`!**), module-level `devInputOverride` completely stripped from Release `dist/` (`ZERO_LEAKS_OK_INCLUDING_DEV_OVERRIDE`), `package.json`+`package-lock.json` → `1.0.0`. **`43/43` tests, 50-seed 600-run sweep `94.2/100` (`0` viol), `302s` full Release soak PASS (`-0.18 MB/min`, `12.14 MB` peak, `debugHooksExposed: false`, `0` errors), SwiftShader `p50=83.3ms p95=99.9ms fps=12.1 coldLoad=1750.8ms`.** **Unanimous 3–0 blind shuffled win over `016`:** Audio **`High` (`7.3 vs 6.5`, Loudness `8.0`, Air `7.0 vs 5.5`)**, Playability **`High` (`Figure` `0.0` wipes, Cohen's `d 0.27→0.62`, `pro 25.02`)**, Art/Graphics **`Low` (`Garage 5.5 vs 4.0`, `Results 6.5 vs 5.5`, `-134.3ms` coldLoad)**. Software Critic P2/P3/P4 all fixed!
