@@ -184,6 +184,7 @@ button:disabled {
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 .hub-kicker {
@@ -514,34 +515,35 @@ button:disabled {
   background: linear-gradient(90deg, var(--neon-gold), var(--neon-magenta));
 }
 
-/* High-contrast callout & turn pills positioned cleanly clear of sun */
+/* High-contrast callout & turn pills positioned cleanly clear of each other */
 .hud-turn-warning {
   position: fixed;
-  top: 22%;
+  top: calc(13% + 2.5rem);
   left: 50%;
   transform: translateX(-50%);
-  padding: 0.32rem 0.9rem;
+  padding: 0.28rem 0.85rem;
   border-radius: 999px;
   background: rgb(16 4 28 / 0.88);
   border: 1.5px solid var(--neon-magenta);
   color: #fff;
   font-family: var(--font-mono);
   font-weight: 800;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   letter-spacing: 0.1em;
+  white-space: nowrap;
 }
 
 .hud-callout {
   position: fixed;
-  top: 15%;
+  top: 13%;
   left: 50%;
   transform: translateX(-50%);
-  padding: 0.28rem 0.95rem;
+  padding: 0.24rem 0.9rem;
   border-radius: 999px;
   background: rgb(9 5 24 / 0.86);
   border: 1.5px solid rgb(255 184 0 / 0.72);
   font-weight: 900;
-  font-size: clamp(0.85rem, 0.78rem + 0.5vw, 1.15rem);
+  font-size: clamp(0.82rem, 0.76rem + 0.45vw, 1.08rem);
   letter-spacing: 0.08em;
   color: var(--neon-gold);
   white-space: nowrap;
@@ -757,7 +759,10 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
     padding: 0.28rem 0.6rem;
   }
   .hud-callout {
-    top: 19%;
+    top: 15%;
+  }
+  .hud-turn-warning {
+    top: calc(15% + 2.35rem);
   }
 }
 
@@ -851,4 +856,190 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
     min-inline-size: 48px;
     min-block-size: 48px;
   }
+}
+
+/* Hub Top Actions, Credits Pill, Garage & Career Dialogs */
+.hub-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.hub-credits-pill {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--neon-gold);
+  background: rgb(14 9 36 / 0.8);
+  border: 1px solid rgb(255 184 0 / 0.45);
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  white-space: nowrap;
+}
+.dialog-save-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin: 0.75rem 0 0.45rem;
+}
+.dialog-inline-status {
+  min-height: 1.15em;
+  margin: 0 0 0.65rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--neon-cyan);
+  text-align: center;
+}
+.btn-danger {
+  border-color: rgb(255 59 92 / 0.65);
+  color: #ff9eb0;
+}
+dialog.modal-dialog.garage-dialog {
+  width: min(94dvw, 34rem);
+  max-width: none;
+  margin: auto auto 0.75rem;
+  max-height: 50dvh;
+  padding: 1rem 1.1rem;
+  overflow-y: auto;
+}
+dialog.modal-dialog.garage-dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgb(5 3 14 / 0.16);
+  backdrop-filter: none;
+}
+@media (min-width: 820px) {
+  dialog.modal-dialog.garage-dialog {
+    width: min(38dvw, 25.5rem);
+    margin: auto max(1.4rem, env(safe-area-inset-right, 0px)) auto auto;
+    max-height: 86dvh;
+    padding: 1.1rem 1.2rem;
+  }
+}
+@media (max-width: 480px) {
+  .hub-top-actions {
+    gap: 0.3rem;
+  }
+  .hub-top-actions .btn-compact {
+    padding: 0.38rem 0.62rem;
+    font-size: 0.74rem;
+  }
+  .hub-credits-pill {
+    padding: 0.26rem 0.56rem;
+    font-size: 0.72rem;
+  }
+}
+.garage-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  text-align: left;
+}
+.garage-body {
+  display: grid;
+  gap: 0.7rem;
+  text-align: left;
+  margin-bottom: 0.55rem;
+}
+.garage-section-title {
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  margin-bottom: 0.32rem;
+  font-family: var(--font-mono);
+}
+.garage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.garage-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  padding: 0.5rem 0.62rem;
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: rgb(255 255 255 / 0.05);
+  text-align: left;
+  font-size: 0.78rem;
+}
+.garage-item-row {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  width: 100%;
+}
+.garage-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 1px solid rgb(255 255 255 / 0.45);
+}
+.garage-spec {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  padding: 0.1rem 0.32rem;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--text-muted);
+  margin-left: auto;
+}
+.garage-item[data-equipped='true'] {
+  border-color: var(--neon-cyan);
+  background: rgb(0 229 255 / 0.16);
+}
+.garage-item-meta {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--neon-gold);
+}
+.dialog-data-drawer {
+  margin: 0.25rem 0 0.8rem;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+  padding-top: 0.55rem;
+  text-align: left;
+}
+.dialog-data-drawer summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  padding: 0.25rem 0;
+}
+dialog.modal-dialog.career-dialog {
+  width: min(94dvw, 38rem);
+  max-width: none;
+  max-height: 82dvh;
+  overflow-y: auto;
+}
+.career-body {
+  display: grid;
+  gap: 0.75rem;
+  text-align: left;
+  margin: 0.75rem 0 0.9rem;
+}
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.45rem;
+}
+.ach-card {
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.04);
+  font-size: 0.76rem;
+}
+.ach-card[data-unlocked='true'] {
+  border-color: var(--neon-lime);
+  background: rgb(57 255 136 / 0.1);
+}
+.ach-card strong {
+  display: block;
+  margin-bottom: 0.15rem;
 }

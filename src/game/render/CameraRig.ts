@@ -93,11 +93,20 @@ export class CameraRig {
 
     if (garageMode) {
       if (!attractPaused && !reducedMotion) {
-        this.attractAngle += dt * 0.45;
+        this.attractAngle += dt * 0.42;
       }
-      const dist = isPortrait ? 5.2 : 4.2;
-      desiredPos.set(Math.sin(this.attractAngle) * dist, 2.0, Math.cos(this.attractAngle) * dist);
-      desiredLook.set(0, 0.95, 0);
+      const showcaseAngle = this.attractAngle + 0.85;
+      const dist = isPortrait ? 5.8 : 5.4;
+      const camX = Math.sin(showcaseAngle) * dist;
+      const camZ = Math.cos(showcaseAngle) * dist;
+      desiredPos.set(camX, isPortrait ? 1.65 : 1.52, camZ);
+      desiredLook.set(0, aspect < 1.15 ? 0.35 : 0.78, 0);
+      if (aspect >= 1.15) {
+        // Frame full head-to-wheel skater silhouette in left-center showcase opposite docked Garage panel
+        const fwd = this.scratchFwd.set(-camX, 0, -camZ).normalize();
+        const right = this.scratchRight.crossVectors(fwd, THREE.Object3D.DEFAULT_UP).normalize();
+        desiredLook.addScaledVector(right, 1.45);
+      }
     } else if (attractMode) {
       if (!attractPaused && !reducedMotion) {
         this.attractAngle += dt * 0.22;
@@ -155,7 +164,7 @@ export class CameraRig {
         : -skater.leanAngle * 0.14 - trackFrame.bankAngle * 0.35;
     }
 
-    const followRate = Math.min(1, dt * (attractMode ? 3.5 : 9.5));
+    const followRate = Math.min(1, dt * (garageMode ? 12 : attractMode ? 3.5 : 9.5));
     this.currentPos.lerp(desiredPos, followRate);
     this.currentLook.lerp(desiredLook, followRate);
     this.currentBank += (desiredBank - this.currentBank) * Math.min(1, dt * 8);

@@ -883,9 +883,19 @@ export class SynthwaveScene {
 
     // Place skater mesh in world coordinates
     const trackFrame = snapshot.spline ? snapshot.spline.sample(skater.s) : null;
+    for (const t of this.skaterMesh.getTrailObjects()) {
+      t.visible = !garageMode;
+    }
     if (garageMode) {
       this.skaterMesh.root.position.set(0, 0, 0);
       this.skaterMesh.root.rotation.set(0, 0, 0);
+      this.horizonGroup.position.set(0, 0, 0);
+      this.groundMesh.position.y = -0.02;
+      this.mountainGroup.position.y = 0;
+      const uOff = this.groundMat.uniforms['uOffset'];
+      if (uOff && uOff.value instanceof THREE.Vector2) {
+        uOff.value.set(0, 0);
+      }
       this.trackGroup.visible = false;
       this.rinkGroup.visible = false;
       this.obstacleGroup.visible = false;

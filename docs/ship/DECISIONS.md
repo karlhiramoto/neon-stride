@@ -237,3 +237,30 @@ Completed all 3 mobile control schemes promised in the spec: **Gesture Flow** (d
 ### Follow-ups
 - `Iter 09`: `ProgressionStore` (`neon_stride_save_v1`), 4 3D skates, live 3D rotating Skate Garage `<dialog>`, Career `<dialog>`, 8 Achievements, Export/Import/Confirmed Reset `<dialog>`, wire `audio.setSkateStyle()`.
 - `Iter 10`: UTC Daily Challenge, `#ghost=v1...` 10 Hz `deflate-raw` URL replays + live 3D `GhostSkaterMesh`, Share Card + **Full Audit #2**.
+
+---
+
+## ADR-009: ProgressionStore, Live 3D Skate Garage & Career Dialog (Iter 09 / Audit 007)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 09` / `Audit 007` (`PR #9`)
+- **Status:** Accepted
+- **Target Dimension(s):** Modes/Progression, Interface/Mobile UX, Audio, Art
+
+### Context & Root Cause
+1. Built `ProgressionStore.ts` (`neon_stride_save_v1`, 4 skates, 4 LED palettes, 4 trails, 8 achievements, UTC streaks, 30-day history pruning, Export/Import/Confirmed Reset), live 3D rotating **Skate Garage `<dialog>`**, **Career & Achievements `<dialog>`**, and wired `audio.setSkateStyle()` cleanly.
+2. **Software Critic Loop 1 (`FAIL`, `15` findings P1–P4):** Fixed all P1–P3 + key P4 issues: Garage backdrop specificity (`0.16` tint vs `0.68` modal override), full `experimental: true` isolation (credits, `careerStats`, achievements, PBs, streaks), strict UTC calendar validation + future/30-day pruning + domain bounds in `sanitizeSave()`, `equipOrBuy()` category check, inline Garage/Pause status feedback + keyboard focus preservation, `stepFrames()` `garageMode` bug, hidden trails & grounded floor in Garage, merged duplicate mute listener, persisted `mobileControl`/`tiltSensitivity`/`tiltNeutralDeg`, `file.size` pre-check before `file.text()`, backdated/incomplete streak handling, and expanded `tests/progression.test.ts` (`5` comprehensive tests, `37/37` total).
+3. **Blind R1 Split Verdict (`Art: 006`, `Graphics: 006`, `Playability: 007`):** All 3 critics flagged the same defects in `007`: Garage cropped skates off-screen + `3+1` orphan grids + no swatches + tiny `DONE` pill; `landscape-cardio-rotated.png` `POWERSLIDE` overlapping `SLIDE RIGHT »»` (fixed `top: calc(15% + 2.35rem)`); mid-run `PAUSED` cluttered with destructive save buttons (moved into collapsible `Save Data & Backup` drawer inside `CAREER & ACHIEVEMENTS`); added `stills/desktop-career.png`.
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **37/37 PASS**, clean Release `dist/` zero debug-hook leaks (`157.88 kB` / `45.29 kB` gzip).
+- `Audit 007` R2 captured (`17/17` IHDR verified, `0` console/WebGL errors, SwiftShader `p50=99.9ms`, `p95=100ms`, `fps=10.9`, `coldLoad=1998.1ms`).
+- **Blind Shuffled R2 Panel (`007` vs `006`) — Unanimous 3–0 WIN:**
+  - Art (`iter09-r2-c1`): **`007` (`Alpha`) WINS (Low)** — `6` vs `5`
+  - Graphics (`iter09-r2-c2`): **`007` (`Beta`) WINS (Low)** — `5.0` vs `5.0` overall (`6.0` vs `5.5` framing/perf; eliminated `516.8ms` hitch)
+  - Playability (`iter09-r2-c1`): **`007` (`Alpha`) WINS (High)** — `6.5` vs `5.5`
+
+### Follow-ups (Queued for Iter 10 / Full Audit #2)
+- Build `DailyChallenge.ts`, `GhostCodec.ts`, `ShareCard.ts`, live 3D `GhostSkaterMesh`, `tests/ghost.test.ts`.
+- Sweep Iter 09 R2 nits: high-opacity Career modal scrim (stop Hub card bleed), `—` for unplayed `Figure PB`, `4×2` achievement grid, concise 1-line Garage kicker + accurate swatches + locked dimming, `844×390` `WARMUP`/`PERFECT GATE!` clearance, capture post-run Results still.
+- Run Release smoke soak + **5-critic Full Audit #2 vs FA#1 (`003`)**.

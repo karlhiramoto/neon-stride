@@ -8,6 +8,13 @@ import type { MiniGameMode, ModeHudSnapshot } from './modes/MiniGameMode';
 import { SpeedCardioMode } from './modes/SpeedCardioMode';
 import { createBotPolicy, type BotPersonaId, type BotPolicy } from './playtest/BotPolicies';
 import { SynthwaveScene } from './render/SynthwaveScene';
+import {
+  ACHIEVEMENT_CATALOG,
+  PALETTE_CATALOG,
+  ProgressionStore,
+  SKATE_CATALOG,
+  TRAIL_CATALOG,
+} from './social/ProgressionStore';
 import { closeDialogAnimated, enhanceDialog } from '../ui/DialogHelpers';
 import { initModeCarousel } from '../ui/ModeCarousel';
 import { ToastManager } from '../ui/ToastManager';
@@ -74,6 +81,8 @@ export class GameController {
   private readonly input: InputManager;
   private readonly audio = new AudioEngine();
   private readonly toasts: ToastManager | null;
+  private readonly store = new ProgressionStore();
+  private readonly experimentalRun: boolean;
   private mode: MiniGameMode;
   private tuning: TuningConfig;
   private screen: AppScreen = 'hub';
@@ -104,6 +113,9 @@ export class GameController {
   private readonly padsEl: HTMLElement | null;
   private readonly pauseDialog: HTMLDialogElement | null;
   private readonly resultsDialog: HTMLDialogElement | null;
+  private readonly garageDialog: HTMLDialogElement | null;
+  private readonly careerDialog: HTMLDialogElement | null;
+  private readonly resetDialog: HTMLDialogElement | null;
   private readonly scoreEl: HTMLElement | null;
   private readonly speedEl: HTMLElement | null;
   private readonly comboEl: HTMLElement | null;
@@ -157,6 +169,7 @@ export class GameController {
 
     const params = new URLSearchParams(window.location.search);
     const variantPatch = decodeVariantParam(params.get('variant'));
+    this.experimentalRun = Boolean(variantPatch);
     this.tuning = variantPatch ? mergeTuning(DEFAULT_TUNING, variantPatch) : DEFAULT_TUNING;
     this.activeSeed = Number(params.get('seed') ?? 20261229) || 20261229;
 
@@ -165,6 +178,9 @@ export class GameController {
     this.padsEl = document.getElementById('arcade-pads');
     this.pauseDialog = document.getElementById('pause-dialog') as HTMLDialogElement | null;
     this.resultsDialog = document.getElementById('results-dialog') as HTMLDialogElement | null;
+    this.garageDialog = document.getElementById('garage-dialog') as HTMLDialogElement | null;
+    this.careerDialog = document.getElementById('career-dialog') as HTMLDialogElement | null;
+    this.resetDialog = document.getElementById('confirm-reset-dialog') as HTMLDialogElement | null;
     this.scoreEl = document.getElementById('hud-score');
     this.speedEl = document.getElementById('hud-speed');
     this.comboEl = document.getElementById('hud-combo');
@@ -204,6 +220,14 @@ export class GameController {
         this.toasts?.flushQueue();
       });
     }
+    if (this.garageDialog) {
+      enhanceDialog(this.garageDialog, () => {
+        if (this.hubEl && this.screen === 'hub') this.hubEl.hidden = false;
+        this.toasts?.flushQueue();
+      });
+    }
+    if (this.careerDialog) enhanceDialog(this.careerDialog, () => this.toasts?.flushQueue());
+    if (this.resetDialog) enhanceDialog(this.resetDialog, () => this.toasts?.flushQueue());
 
     const w = window.innerWidth || 1280;
     const h = window.innerHeight || 720;
@@ -231,6 +255,7 @@ export class GameController {
 
     this.bindButtons();
     this.bindResize();
+    this.applySavedState();
 
     canvas.addEventListener('webglcontextlost', this.handleContextLost);
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
@@ -303,7 +328,7 @@ export class GameController {
             snapshot: this.mode.getRenderSnapshot(),
             attractMode: this.screen === 'hub',
             attractPaused: this.attractPaused,
-            garageMode: false,
+            garageMode: Boolean(this.garageDialog?.open),
             reducedMotion: this.reducedMotion,
           });
           this.updateHud();
@@ -410,12 +435,91 @@ export class GameController {
       this.muted = !this.muted;
       this.audio.setMuted(this.muted);
       muteBtn.textContent = this.muted ? '✕' : '♪';
+      this.store.updateSettings({ muted: this.muted });
       this.toasts?.show(this.muted ? 'Audio muted' : 'Audio enabled', 1800);
     });
     const volInput = document.getElementById('opt-volume') as HTMLInputElement | null;
     volInput?.addEventListener('input', () => {
       this.audio.unlock();
-      this.audio.setVolume(Number(volInput.value) / 100);
+      const v = Number(volInput.value) / 100;
+      this.audio.setVolume(v);
+      this.store.updateSettings({ volume: v });
+    });
+    const pauseStatusEl = document.getElementById('pause-status');
+    const setPauseStatus = (msg: string) => {
+      if (pauseStatusEl) pauseStatusEl.textContent = msg;
+    };
+    const saveStatusEl = document.getElementById('save-status');
+    const setSaveStatus = (msg: string) => {
+      if (saveStatusEl) saveStatusEl.textContent = msg;
+    };
+    const garageStatusEl = document.getElementById('garage-status');
+    document.getElementById('btn-open-garage')?.addEventListener('click', () => {
+      if (garageStatusEl) garageStatusEl.textContent = '';
+      this.renderGarage();
+      if (this.hubEl) this.hubEl.hidden = true;
+      if (this.garageDialog) {
+        this.garageDialog.scrollTop = 0;
+        if (!this.garageDialog.open) this.garageDialog.showModal();
+      }
+    });
+    document.getElementById('btn-close-garage')?.addEventListener('click', () => {
+      if (this.garageDialog?.open) void closeDialogAnimated(this.garageDialog);
+    });
+    document.getElementById('btn-open-career')?.addEventListener('click', () => {
+      this.renderCareer();
+      if (this.careerDialog && !this.careerDialog.open) this.careerDialog.showModal();
+    });
+    document.getElementById('btn-close-career')?.addEventListener('click', () => {
+      if (this.careerDialog?.open) void closeDialogAnimated(this.careerDialog);
+    });
+    document.getElementById('btn-export-save')?.addEventListener('click', () => {
+      const blob = new Blob([this.store.exportJson()], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'neon-stride-save.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      setSaveStatus('Save exported as JSON.');
+      this.toasts?.show('Save exported as JSON', 2000);
+    });
+    const fileInput = document.getElementById('file-import-save') as HTMLInputElement | null;
+    document.getElementById('btn-import-save')?.addEventListener('click', () => fileInput?.click());
+    fileInput?.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      if (file.size > 256 * 1024) {
+        setSaveStatus('Save file exceeds 256 KB limit.');
+        this.toasts?.show('Save file too large', 2400);
+        fileInput.value = '';
+        return;
+      }
+      void file.text().then((txt) => {
+        if (this.store.importJson(txt)) {
+          this.applySavedState();
+          this.renderCareer();
+          setSaveStatus('Save restored!');
+          this.toasts?.show('Save restored!', 2200);
+        } else {
+          setSaveStatus('Invalid save file.');
+          this.toasts?.show('Invalid save file', 2400);
+        }
+        fileInput.value = '';
+      });
+    });
+    document.getElementById('btn-reset-save')?.addEventListener('click', () => {
+      if (this.resetDialog && !this.resetDialog.open) this.resetDialog.showModal();
+    });
+    document.getElementById('btn-cancel-reset')?.addEventListener('click', () => {
+      if (this.resetDialog?.open) void closeDialogAnimated(this.resetDialog);
+    });
+    document.getElementById('btn-confirm-reset')?.addEventListener('click', () => {
+      this.store.resetAll();
+      this.applySavedState();
+      this.renderCareer();
+      if (this.resetDialog?.open) void closeDialogAnimated(this.resetDialog);
+      setSaveStatus('All local progress reset.');
+      this.toasts?.show('Progress reset', 2000);
     });
     const motionBtn = document.getElementById('btn-motion-toggle');
     motionBtn?.addEventListener('click', () => {
@@ -431,33 +535,38 @@ export class GameController {
           if (res.reason === 'cancelled' || ctrlSelect.value !== 'tilt') return;
           if (!res.ok) {
             this.input.setControlMode('gesture');
+            this.store.updateSettings({ mobileControl: 'gesture' });
             ctrlSelect.value = 'gesture';
             if (tiltRow) tiltRow.hidden = true;
-            this.toasts?.show(
+            setPauseStatus(
               res.reason === 'denied'
-                ? 'Motion permission denied — using Gesture Flow'
-                : 'Tilt sensor unavailable — using Gesture Flow',
-              2800,
+                ? 'Motion permission denied — using Gesture Flow.'
+                : 'Tilt sensor unavailable — using Gesture Flow.',
             );
           } else {
+            this.store.updateSettings({ mobileControl: 'tilt' });
             if (tiltRow) tiltRow.hidden = false;
-            this.toasts?.show('Tilt-to-Carve enabled! Tap Calibrate to zero', 2400);
+            setPauseStatus('Tilt-to-Carve enabled! Tap Calibrate to zero.');
           }
           this.syncOverlays();
         });
       } else {
         this.input.setControlMode(next);
+        this.store.updateSettings({ mobileControl: next });
         if (tiltRow) tiltRow.hidden = true;
         this.syncOverlays();
       }
     });
     const tiltSens = document.getElementById('opt-tilt-sens') as HTMLInputElement | null;
     tiltSens?.addEventListener('input', () => {
-      this.input.setTiltSensitivity(Number(tiltSens.value) / 100);
+      const s = Number(tiltSens.value) / 100;
+      this.input.setTiltSensitivity(s);
+      this.store.updateSettings({ tiltSensitivity: s });
     });
     document.getElementById('btn-tilt-calibrate')?.addEventListener('click', () => {
       this.input.calibrateTiltNeutral();
-      this.toasts?.show('Neutral tilt calibrated', 1800);
+      this.store.updateSettings({ tiltNeutralDeg: this.input.getTiltController().getNeutralDeg() });
+      setPauseStatus('Neutral tilt calibrated.');
     });
   }
 
@@ -654,12 +763,205 @@ export class GameController {
     if (out.finished) {
       this.audio.playSfx('finish');
       this.lastResult = this.mode.buildResult();
+      const prog = this.store.recordRun(this.lastResult, { experimental: this.experimentalRun });
+      this.applySavedState();
+      for (const ach of prog.unlockedAchievements) {
+        this.toasts?.show(`Unlocked: ${ach.label} (+${ach.rewardNc} NC)`, 3000);
+      }
+      if (prog.newPb) {
+        this.toasts?.show('NEW PERSONAL BEST!', 2600);
+      }
       this.screen = 'results';
       this.input.clearHeld();
       this.renderResults();
       this.syncOverlays();
       if (this.resultsDialog && !this.resultsDialog.open) this.resultsDialog.showModal();
     }
+  }
+
+  private applySavedState(): void {
+    const data = this.store.getData();
+    this.scene.skaterMesh.setStyle(data.equipped.skate, data.equipped.palette, data.equipped.trail);
+    this.audio.setSkateStyle(data.equipped.skate);
+    this.audio.setVolume(data.settings.volume);
+    this.muted = data.settings.muted;
+    this.audio.setMuted(this.muted);
+    this.input.setTiltSensitivity(data.settings.tiltSensitivity);
+    this.input.getTiltController().setNeutralDeg(data.settings.tiltNeutralDeg);
+    // Restore non-permission control modes cleanly without clobbering active session tilt
+    const currentCtrl = this.input.getControlMode();
+    const restoredCtrl: MobileControlMode =
+      currentCtrl === 'tilt'
+        ? 'tilt'
+        : data.settings.mobileControl === 'tilt'
+          ? 'gesture'
+          : data.settings.mobileControl;
+    if (restoredCtrl !== currentCtrl) {
+      this.input.setControlMode(restoredCtrl);
+    }
+    const ctrlSelect = document.getElementById('opt-control-mode') as HTMLSelectElement | null;
+    if (ctrlSelect) ctrlSelect.value = restoredCtrl;
+    const tiltSens = document.getElementById('opt-tilt-sens') as HTMLInputElement | null;
+    if (tiltSens) tiltSens.value = String(Math.round(data.settings.tiltSensitivity * 100));
+    const tiltRow = document.getElementById('tilt-settings-row');
+    if (tiltRow) tiltRow.hidden = restoredCtrl !== 'tilt';
+    const muteBtn = document.getElementById('btn-mute-toggle');
+    if (muteBtn) muteBtn.textContent = this.muted ? '✕' : '♪';
+    const volInput = document.getElementById('opt-volume') as HTMLInputElement | null;
+    if (volInput) volInput.value = String(Math.round(data.settings.volume * 100));
+    const creditsEl = document.getElementById('hub-credits-pill');
+    if (creditsEl) creditsEl.textContent = `${data.credits.toLocaleString()} NC`;
+    const gCredits = document.getElementById('garage-credits');
+    if (gCredits) gCredits.textContent = `${data.credits.toLocaleString()} NC`;
+    this.syncOverlays();
+  }
+
+  private renderGarage(focusKey?: string): void {
+    const body = document.getElementById('garage-body');
+    if (!body) return;
+    const statusEl = document.getElementById('garage-status');
+    const data = this.store.getData();
+    body.replaceChildren();
+
+    const sections: Array<{
+      title: string;
+      category: 'skate' | 'palette' | 'trail';
+      items: readonly { id: string; label: string; price: number; note: string }[];
+      unlocked: string[];
+      equipped: string;
+    }> = [
+      { title: 'SKATE MODELS', category: 'skate', items: SKATE_CATALOG, unlocked: data.unlocked.skates, equipped: data.equipped.skate },
+      { title: 'LED PALETTES', category: 'palette', items: PALETTE_CATALOG, unlocked: data.unlocked.palettes, equipped: data.equipped.palette },
+      { title: 'TRAIL STYLES', category: 'trail', items: TRAIL_CATALOG, unlocked: data.unlocked.trails, equipped: data.equipped.trail },
+    ];
+
+    const SKATE_SPECS: Record<string, string> = {
+      urban_inline: '4×80',
+      speed_3x110: '3×110',
+      retro_quads: 'QUAD',
+      figure_blades: 'BLADE',
+    };
+    const SWATCH_BG: Record<string, string> = {
+      cyber_cyan: 'linear-gradient(135deg, #00e5ff, #ff2bd6)',
+      vapor_magenta: 'linear-gradient(135deg, #ff2bd6, #8c52ff)',
+      solar_gold: 'linear-gradient(135deg, #ffb800, #ff5f6d)',
+      hyper_lime: 'linear-gradient(135deg, #39ff88, #00e5ff)',
+      neon_ribbon: 'linear-gradient(90deg, #00e5ff, #00b8d4)',
+      spark_plasma: 'linear-gradient(90deg, #00e5ff, #ff2bd6, #ffb800)',
+      holo_grid: 'linear-gradient(90deg, #7c4dff, #00e5ff)',
+      prism_wave: 'linear-gradient(90deg, #ffb800, #ff2bd6, #39ff88)',
+    };
+
+    let focusTarget: HTMLButtonElement | null = null;
+    for (const sec of sections) {
+      const wrap = document.createElement('div');
+      const h = document.createElement('div');
+      h.className = 'garage-section-title';
+      h.textContent = sec.title;
+      wrap.appendChild(h);
+      const grid = document.createElement('div');
+      grid.className = 'garage-grid';
+      for (const item of sec.items) {
+        const isUnlocked = sec.unlocked.includes(item.id);
+        const isEq = sec.equipped === item.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'garage-item';
+        const key = `${sec.category}:${item.id}`;
+        btn.dataset['equipped'] = isEq ? 'true' : 'false';
+        btn.dataset['itemKey'] = key;
+        const row = document.createElement('div');
+        row.className = 'garage-item-row';
+        const swatchBg = SWATCH_BG[item.id];
+        if (swatchBg) {
+          const sw = document.createElement('span');
+          sw.className = 'garage-swatch';
+          sw.style.background = swatchBg;
+          row.appendChild(sw);
+        }
+        const title = document.createElement('strong');
+        title.textContent = item.label;
+        row.appendChild(title);
+        const spec = SKATE_SPECS[item.id];
+        if (spec) {
+          const sp = document.createElement('span');
+          sp.className = 'garage-spec';
+          sp.textContent = spec;
+          row.appendChild(sp);
+        }
+        const meta = document.createElement('span');
+        meta.className = 'garage-item-meta';
+        meta.textContent = isEq ? 'EQUIPPED' : isUnlocked ? 'OWNED' : `${item.price} NC`;
+        btn.append(row, meta);
+        btn.addEventListener('click', () => {
+          const res = this.store.equipOrBuy(sec.category, item.id);
+          if (res.ok) {
+            this.applySavedState();
+            this.renderGarage(key);
+            if (statusEl) {
+              statusEl.textContent = `${item.label} ${isUnlocked ? 'equipped!' : 'unlocked & equipped!'}`;
+            }
+          } else if (statusEl) {
+            statusEl.textContent = `Need ${item.price} NC (have ${res.creditsRemaining} NC).`;
+          }
+        });
+        if (focusKey && key === focusKey) focusTarget = btn;
+        grid.appendChild(btn);
+      }
+      wrap.appendChild(grid);
+      body.appendChild(wrap);
+    }
+    focusTarget?.focus();
+  }
+
+  private renderCareer(): void {
+    const body = document.getElementById('career-body');
+    if (!body) return;
+    const data = this.store.getData();
+    body.replaceChildren();
+
+    const stats = document.createElement('div');
+    stats.className = 'results-grid';
+    const cells: Array<[string, string]> = [
+      ['TOTAL RUNS', String(data.careerStats.totalRuns)],
+      ['DAILY STREAK', `${data.streaks.currentDailyStreak}d`],
+      ['CARDIO PB', data.personalBests.cardio.bestScore.toLocaleString()],
+      ['FIGURE PB', `${data.personalBests.figure.bestTotal.toFixed(1)} (${data.personalBests.figure.bestGrade})`],
+      ['DOWNHILL PB', data.personalBests.downhill.bestTimeMs ? `${(data.personalBests.downhill.bestTimeMs / 1000).toFixed(2)}s` : '—'],
+      ['SNAP BOOSTS', String(data.careerStats.totalSnapBoosts)],
+    ];
+    for (const [k, v] of cells) {
+      const box = document.createElement('div');
+      const lab = document.createElement('span');
+      lab.className = 'hud-label';
+      lab.textContent = k;
+      const val = document.createElement('strong');
+      val.textContent = v;
+      box.append(lab, val);
+      stats.appendChild(box);
+    }
+    body.appendChild(stats);
+
+    const achTitle = document.createElement('div');
+    achTitle.className = 'garage-section-title';
+    achTitle.textContent = `ACHIEVEMENTS (${data.achievements.length}/${ACHIEVEMENT_CATALOG.length})`;
+    body.appendChild(achTitle);
+
+    const achGrid = document.createElement('div');
+    achGrid.className = 'ach-grid';
+    for (const a of ACHIEVEMENT_CATALOG) {
+      const un = data.achievements.includes(a.id);
+      const card = document.createElement('div');
+      card.className = 'ach-card';
+      card.dataset['unlocked'] = un ? 'true' : 'false';
+      const t = document.createElement('strong');
+      t.textContent = `${un ? '★ ' : ''}${a.label}`;
+      const d = document.createElement('span');
+      d.textContent = `${a.desc} (+${a.rewardNc} NC)`;
+      card.append(t, d);
+      achGrid.appendChild(card);
+    }
+    body.appendChild(achGrid);
   }
 
   private renderResults(): void {
@@ -797,7 +1099,7 @@ export class GameController {
       snapshot,
       attractMode: this.screen === 'hub',
       attractPaused: this.attractPaused,
-      garageMode: false,
+      garageMode: Boolean(this.garageDialog?.open),
       reducedMotion: this.reducedMotion,
     });
     this.updateHud();
