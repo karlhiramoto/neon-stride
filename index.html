@@ -78,6 +78,7 @@
           <h1>NEON STRIDE</h1>
         </div>
         <div class="hub-top-actions">
+          <button id="btn-daily-toggle" type="button" class="btn-ghost btn-compact daily-pill" aria-pressed="false" aria-label="Toggle UTC Daily Challenge seed">Daily</button>
           <span id="hub-credits-pill" class="hub-credits-pill" aria-label="Neon Credits">0 NC</span>
           <button id="btn-open-garage" type="button" class="btn-ghost btn-compact">Garage</button>
           <button id="btn-open-career" type="button" class="btn-ghost btn-compact">Career</button>
@@ -214,6 +215,11 @@
         <div><span class="hud-label">SNAP BOOSTS</span><strong id="res-snaps">0</strong></div>
       </div>
       <p class="credits-award">Earned <strong id="res-credits">+0 NC</strong></p>
+      <div class="dialog-save-row">
+        <button id="btn-share-scorecard" type="button" class="btn-ghost btn-compact">Share Scorecard</button>
+        <button id="btn-copy-ghost" type="button" class="btn-ghost btn-compact">Copy Ghost Link</button>
+      </div>
+      <p id="results-status" class="dialog-inline-status" role="status" aria-live="polite"></p>
       <div class="dialog-actions">
         <button id="btn-retry" type="button" class="btn-primary" autofocus>Instant Retry</button>
         <button id="btn-back-hub" type="button" class="btn-ghost">Mode Hub</button>
@@ -224,7 +230,7 @@
     <dialog id="garage-dialog" class="modal-dialog garage-dialog" closedby="any" aria-labelledby="garage-title">
       <div class="garage-header">
         <div>
-          <span class="mode-tag">CUSTOMIZE RIG · FAIR NORMALIZED PHYSICS</span>
+          <span class="mode-tag">NORMALIZED PHYSICS · FAIR PLAY</span>
           <h1 id="garage-title">SKATE GARAGE</h1>
         </div>
         <strong id="garage-credits" class="hub-credits-pill">0 NC</strong>

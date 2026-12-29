@@ -264,3 +264,35 @@ Completed all 3 mobile control schemes promised in the spec: **Gesture Flow** (d
 - Build `DailyChallenge.ts`, `GhostCodec.ts`, `ShareCard.ts`, live 3D `GhostSkaterMesh`, `tests/ghost.test.ts`.
 - Sweep Iter 09 R2 nits: high-opacity Career modal scrim (stop Hub card bleed), `—` for unplayed `Figure PB`, `4×2` achievement grid, concise 1-line Garage kicker + accurate swatches + locked dimming, `844×390` `WARMUP`/`PERFECT GATE!` clearance, capture post-run Results still.
 - Run Release smoke soak + **5-critic Full Audit #2 vs FA#1 (`003`)**.
+
+---
+
+## ADR-010: UTC Daily Challenge, `#ghost=` URL Replays, ShareCard & Full Audit #2 (Iter 10 / Audit 008)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 10` / `Full Audit #2` (`Audit 008`, `PR #10`)
+- **Status:** Accepted
+- **Target Dimension(s):** Modes/Viral, UI/UX, Technical/QA (Wave 2 Complete!)
+
+### Context & Root Cause
+1. Built `DailyChallenge.ts`, `GhostCodec.ts` (10 Hz delta-quantized `deflate-raw` + raw fallback `#ghost=v1.<mode>.<seed>.<score>.<b64>`), `ShareCard.ts` (Web Share API + Clipboard fallback), wired live 3D `GhostSkaterMesh` playback, and swept Iter 09 polish nits (`desktop-career.png` opaque scrim + `4×2` ach grid + `—` unplayed Figure PB, `desktop-garage.png` 1-line kicker + pure swatches + locked dimming, `landscape-cardio-rotated.png` `WARMUP`/`PERFECT GATE!` clearance, `desktop-results.png` capture).
+2. **Software Critic Loop 1 (`FAIL`, `3` P1 + `6` P2):** Fixed spline-mode ghost tangent yaw, non-sticky `rivalGhost` matching `(mode, seed)`, modulo `wrapAngle(±Infinity)`, monotonic `ghostLoadToken`/`ghostEncodeToken` async guards, `packSamples` non-finite sanitization, `b64u.length % 4 === 1` + strict `#ghost=` prefix + uint32 seed + `pose <= 7`, `writer.abort()` on decompression-bomb overflow, `Z_BUF_ERROR` unhandled rejection, `GhostRecorder.record` `dt` guard + drain loop, `DailyChallenge` invalid date safety, `ShareCard` `AbortError` skipping clipboard + `runUtcDate`, post-run achievement announcements, duplicate `.daily-pill` CSS rule, and comprehensive `tests/ghost.test.ts` (`42/42` total).
+3. Fixed `desktop-garage.png` `@starting-style` capture timing (wait after `stepFrames(24)` + `waitForSelector('#garage-dialog[open]')`).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **42/42 PASS**, clean Release `dist/` zero debug-hook leaks (`169.65 kB` / `49.23 kB` gzip).
+- **Release Smoke Soak (`release-soak.json`):** `durationSec: 25`, `survived: true`, `debugHooksExposed: false`, `contextLost: false`, `consoleErrorCount: 0`, `heapSlopeMBPerMin: -9.37 MB/min`, `heapPeakMB: 12.22 MB`.
+- **`Audit 008`:** `18/18` IHDR-verified PNGs, `0` console/WebGL errors, SwiftShader `p50=83.3ms`, `p95=83.4ms`, `fps=13.3`, `coldLoad=1709.2ms` (**2.08× faster** than FA#1 `3549.5ms`!).
+- **Full Audit #2 5-Critic Panel vs FA#1 (`003`):**
+  - Art (`fa2-c1`): **`008` WINS (95% High)** — **`6.0` vs `4.0`** (UI **`7.0`**, World Variety `5` vs `3`)
+  - Graphics (`fa2-c2`): **`008` WINS (Low)** — **`4.8` vs `4.5`** (Framing/Perf **`6.0`**, `0.00%` white clip)
+  - Playability (`fa2-c1`): **`008` WINS (95% High)** — **`7.0` vs `3.5`** (Modes **`7.5`**, Mobile **`7.0`**, Progression **`7.5`**, First 5 Min **`7.5`**, Viral **`6.5`**)
+  - Audio (`fa2-c2`): **Tie `3.5 / 10`** (`audio.setSkateStyle()` verified wired; dead hat branch & `-3.79 dB` mono loss logged for Iter 15!)
+  - Software/QA: **`9.0 / 10 · PASS WITH NITS`** (`0` P0/P1/P2)
+
+### Follow-ups (Wave 3: Merges 11–15)
+- `Iter 11`: Tapered plasma skid ribbons, additive sparks, speed lines, rim/key light (`28–31%` crushed black), contact AO/shadows, ramp chevrons, road `-30m`, move `Pause Motion` into Pause modal.
+- `Iter 12`: Paired-seed `npm run ab-test` (`25` seeds) fixing Cardio `skilled 50%` inversion, Figure `0.1` gap, Downhill DNF, powerslide `-57%` drop, live `cardioBpm` HUD, Duck hint, `CHECKPOINT` timer label.
+- `Iter 13`: Figure Jam skyline/arena + diegetic landing ring + ghost `pose` animation.
+- `Iter 14`: Selective neon bloom (`<0.5%` white clip), horizon fog, styled roadside light poles/palms.
+- `Iter 15`: Full Audio Mastering (`-14..-16 LUFS`, `+0.35..+0.80` corr, `<150 Hz` mono, noise snare/metallic FM hats, pad+sidechain, tritone fix, lookahead clock) + **Full Audit #3**.

@@ -756,13 +756,13 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
     padding: 0.8rem 1rem;
   }
   .hud-pill {
-    padding: 0.28rem 0.6rem;
+    padding: 0.24rem 0.56rem;
   }
   .hud-callout {
-    top: 15%;
+    top: max(4.85rem, 23%);
   }
   .hud-turn-warning {
-    top: calc(15% + 2.35rem);
+    top: calc(max(4.85rem, 23%) + 2.25rem);
   }
 }
 
@@ -865,6 +865,11 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
   gap: 0.4rem;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+.daily-pill[aria-pressed='true'] {
+  border-color: var(--neon-gold);
+  color: var(--neon-gold);
+  background: rgb(255 184 0 / 0.16);
 }
 .hub-credits-pill {
   font-family: var(--font-mono);
@@ -993,6 +998,9 @@ dialog.modal-dialog.garage-dialog[open]:where(:not([data-closing]))::backdrop {
   border-color: var(--neon-cyan);
   background: rgb(0 229 255 / 0.16);
 }
+.garage-item[data-locked='true'] {
+  opacity: 0.72;
+}
 .garage-item-meta {
   font-family: var(--font-mono);
   font-size: 0.68rem;
@@ -1014,8 +1022,12 @@ dialog.modal-dialog.garage-dialog[open]:where(:not([data-closing]))::backdrop {
 dialog.modal-dialog.career-dialog {
   width: min(94dvw, 38rem);
   max-width: none;
-  max-height: 82dvh;
+  max-height: 86dvh;
   overflow-y: auto;
+  background: rgb(11 7 28 / 0.96);
+}
+dialog.modal-dialog.career-dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgb(4 2 12 / 0.86);
 }
 .career-body {
   display: grid;
@@ -1025,8 +1037,13 @@ dialog.modal-dialog.career-dialog {
 }
 .ach-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.45rem;
+}
+@media (min-width: 680px) {
+  .ach-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .ach-card {
   padding: 0.5rem 0.65rem;

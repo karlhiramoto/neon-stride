@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { AudioEngine, renderAuditAudioClip } from './audio/AudioEngine';
 import { DEFAULT_TUNING, decodeVariantParam, mergeTuning, type TuningConfig } from './core/TuningConfig';
 import { FIXED_DT, type GameModeId, type InputFrame, type MobileControlMode, type RunResult } from './core/types';
@@ -8,13 +9,23 @@ import type { MiniGameMode, ModeHudSnapshot } from './modes/MiniGameMode';
 import { SpeedCardioMode } from './modes/SpeedCardioMode';
 import { createBotPolicy, type BotPersonaId, type BotPolicy } from './playtest/BotPolicies';
 import { SynthwaveScene } from './render/SynthwaveScene';
+import { getDailyChallengeInfo, getDailySeed } from './social/DailyChallenge';
+import {
+  decodeGhostHash,
+  encodeGhostHash,
+  GhostPlayer,
+  GhostRecorder,
+  type GhostRecording,
+} from './social/GhostCodec';
 import {
   ACHIEVEMENT_CATALOG,
+  getUtcDateKey,
   PALETTE_CATALOG,
   ProgressionStore,
   SKATE_CATALOG,
   TRAIL_CATALOG,
 } from './social/ProgressionStore';
+import { formatScorecardText, shareScorecardText } from './social/ShareCard';
 import { closeDialogAnimated, enhanceDialog } from '../ui/DialogHelpers';
 import { initModeCarousel } from '../ui/ModeCarousel';
 import { ToastManager } from '../ui/ToastManager';
@@ -82,7 +93,16 @@ export class GameController {
   private readonly audio = new AudioEngine();
   private readonly toasts: ToastManager | null;
   private readonly store = new ProgressionStore();
+  private readonly ghostRecorder = new GhostRecorder();
+  private readonly ghostPlayer = new GhostPlayer();
+  private readonly ghostScratchPos = new THREE.Vector3();
   private readonly experimentalRun: boolean;
+  private isDailyMode = false;
+  private runUtcDate = getUtcDateKey();
+  private lastGhostHash = '';
+  private rivalGhost: GhostRecording | null = null;
+  private ghostLoadToken = 0;
+  private ghostEncodeToken = 0;
   private mode: MiniGameMode;
   private tuning: TuningConfig;
   private screen: AppScreen = 'hub';
@@ -256,6 +276,7 @@ export class GameController {
     this.bindButtons();
     this.bindResize();
     this.applySavedState();
+    this.loadGhostFromHash();
 
     canvas.addEventListener('webglcontextlost', this.handleContextLost);
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
@@ -397,15 +418,73 @@ export class GameController {
   private bindButtons(): void {
     document.getElementById('btn-play-cardio')?.addEventListener('click', () => {
       this.audio.unlock();
-      this.startRun('cardio', this.activeSeed);
+      this.startRun('cardio', this.isDailyMode ? getDailySeed('cardio') : this.activeSeed);
     });
     document.getElementById('btn-play-figure')?.addEventListener('click', () => {
       this.audio.unlock();
-      this.startRun('figure', this.activeSeed);
+      this.startRun('figure', this.isDailyMode ? getDailySeed('figure') : this.activeSeed);
     });
     document.getElementById('btn-play-downhill')?.addEventListener('click', () => {
       this.audio.unlock();
-      this.startRun('downhill', this.activeSeed);
+      this.startRun('downhill', this.isDailyMode ? getDailySeed('downhill') : this.activeSeed);
+    });
+    const dailyBtn = document.getElementById('btn-daily-toggle');
+    if (dailyBtn) {
+      dailyBtn.textContent = `Daily #${getDailyChallengeInfo().challengeNumber}`;
+      dailyBtn.addEventListener('click', () => {
+        const info = getDailyChallengeInfo();
+        dailyBtn.textContent = `Daily #${info.challengeNumber}`;
+        this.isDailyMode = !this.isDailyMode;
+        dailyBtn.setAttribute('aria-pressed', this.isDailyMode ? 'true' : 'false');
+        this.toasts?.show(
+          this.isDailyMode
+            ? `Daily #${info.challengeNumber} seeds active`
+            : 'Standard arcade seeds active',
+          2000,
+        );
+      });
+    }
+    const resStatusEl = document.getElementById('results-status');
+    const setResStatus = (msg: string) => {
+      if (resStatusEl) resStatusEl.textContent = msg;
+    };
+    document.getElementById('btn-share-scorecard')?.addEventListener('click', () => {
+      if (!this.lastResult) return;
+      const ghostUrl = this.lastGhostHash
+        ? `${window.location.origin}${window.location.pathname}${this.lastGhostHash}`
+        : undefined;
+      const text = formatScorecardText(this.lastResult, {
+        isDaily: this.isDailyMode,
+        utcDate: this.runUtcDate,
+        streak: this.store.getData().streaks.currentDailyStreak,
+        ghostUrl,
+      });
+      void shareScorecardText(text).then((outcome) => {
+        if (outcome === 'cancelled') {
+          setResStatus('Share cancelled.');
+          return;
+        }
+        setResStatus(
+          outcome === 'shared'
+            ? 'Scorecard shared!'
+            : outcome === 'copied'
+              ? 'Scorecard copied to clipboard!'
+              : 'Share unavailable in this browser.',
+        );
+      });
+    });
+    document.getElementById('btn-copy-ghost')?.addEventListener('click', () => {
+      if (!this.lastGhostHash) {
+        setResStatus('Ghost still encoding…');
+        return;
+      }
+      const url = `${window.location.origin}${window.location.pathname}${this.lastGhostHash}`;
+      void (navigator.clipboard?.writeText
+        ? navigator.clipboard.writeText(url).then(() => true, () => false)
+        : Promise.resolve(false)
+      ).then((ok) => {
+        setResStatus(ok ? 'Ghost replay link copied!' : `Link ready (${this.lastGhostHash.length} chars).`);
+      });
     });
     document.getElementById('btn-retry')?.addEventListener('click', () => {
       if (this.resultsDialog?.open) void closeDialogAnimated(this.resultsDialog);
@@ -609,6 +688,28 @@ export class GameController {
           ? new DownhillBombMode()
           : new SpeedCardioMode();
     this.mode.init(this.activeSeed, this.tuning);
+    this.runUtcDate = getUtcDateKey();
+    this.ghostRecorder.reset(modeId, this.activeSeed);
+    this.lastGhostHash = '';
+    this.ghostEncodeToken += 1;
+    const loadTok = ++this.ghostLoadToken;
+    if (this.rivalGhost && this.rivalGhost.mode === modeId && this.rivalGhost.seed === this.activeSeed) {
+      this.ghostPlayer.load(this.rivalGhost);
+    } else {
+      const savedHash = this.store.getData().pbGhosts[modeId];
+      if (savedHash) {
+        void decodeGhostHash(savedHash).then((rec) => {
+          if (loadTok !== this.ghostLoadToken) return;
+          if (rec && rec.mode === this.mode.id && rec.seed === this.activeSeed) {
+            this.ghostPlayer.load(rec);
+          } else {
+            this.ghostPlayer.load(null);
+          }
+        });
+      } else {
+        this.ghostPlayer.load(null);
+      }
+    }
     this.autopilot?.reset(this.activeSeed);
     this.auditSynthetic = null;
     this.input.clearHeld();
@@ -712,6 +813,15 @@ export class GameController {
     const inputFrame = this.sampleInput();
     const out = this.mode.step(dt, inputFrame);
     const hud = this.mode.getHudState();
+    const sk = this.mode.skater;
+    if (this.mode.spline) {
+      const frame = this.mode.spline.sample(sk.s);
+      const wp = this.mode.spline.trackToWorld(sk.s, sk.lateral, sk.y);
+      const yaw = -Math.atan2(frame.tangent.x, -frame.tangent.z);
+      this.ghostRecorder.record(dt, wp.x, wp.y, wp.z, yaw, sk.pose);
+    } else {
+      this.ghostRecorder.record(dt, sk.x, sk.y, sk.z, -sk.heading, sk.pose);
+    }
 
     this.audio.update({
       dt,
@@ -763,20 +873,53 @@ export class GameController {
     if (out.finished) {
       this.audio.playSfx('finish');
       this.lastResult = this.mode.buildResult();
-      const prog = this.store.recordRun(this.lastResult, { experimental: this.experimentalRun });
+      const scoreInt =
+        this.lastResult.mode === 'figure' && this.lastResult.judgeScores
+          ? Math.round(this.lastResult.judgeScores.total * 10)
+          : this.lastResult.score;
+      const recordedGhost = this.ghostRecorder.finish(scoreInt);
+      const prog = this.store.recordRun(this.lastResult, {
+        experimental: this.experimentalRun,
+        utcDate: this.runUtcDate,
+      });
+      const resMode = this.lastResult.mode;
+      const shouldSavePbGhost = prog.newPb && !this.experimentalRun;
+      const encTok = ++this.ghostEncodeToken;
+      void encodeGhostHash(recordedGhost).then((hash) => {
+        if (encTok !== this.ghostEncodeToken) return;
+        this.lastGhostHash = hash;
+        if (shouldSavePbGhost) this.store.setPbGhost(resMode, hash);
+      });
       this.applySavedState();
-      for (const ach of prog.unlockedAchievements) {
-        this.toasts?.show(`Unlocked: ${ach.label} (+${ach.rewardNc} NC)`, 3000);
+      const notes: string[] = [];
+      if (prog.newPb) notes.push('NEW PERSONAL BEST!');
+      if (prog.unlockedAchievements.length > 0) {
+        notes.push(
+          prog.unlockedAchievements.map((a) => `Unlocked: ${a.label} (+${a.rewardNc} NC)`).join(' · '),
+        );
       }
-      if (prog.newPb) {
-        this.toasts?.show('NEW PERSONAL BEST!', 2600);
-      }
+      const resStatus = document.getElementById('results-status');
+      if (resStatus) resStatus.textContent = notes.join('  ');
       this.screen = 'results';
       this.input.clearHeld();
       this.renderResults();
       this.syncOverlays();
       if (this.resultsDialog && !this.resultsDialog.open) this.resultsDialog.showModal();
     }
+  }
+
+  private loadGhostFromHash(): void {
+    const hash = window.location.hash;
+    if (!hash || !hash.includes('ghost=')) return;
+    void decodeGhostHash(hash).then((rec) => {
+      if (!rec) return;
+      this.rivalGhost = rec;
+      if (this.screen === 'hub') {
+        this.ghostPlayer.load(rec);
+        this.activeSeed = rec.seed;
+      }
+      this.toasts?.show(`Rival ghost loaded (${rec.mode.toUpperCase()})!`, 2600);
+    });
   }
 
   private applySavedState(): void {
@@ -842,10 +985,10 @@ export class GameController {
       figure_blades: 'BLADE',
     };
     const SWATCH_BG: Record<string, string> = {
-      cyber_cyan: 'linear-gradient(135deg, #00e5ff, #ff2bd6)',
-      vapor_magenta: 'linear-gradient(135deg, #ff2bd6, #8c52ff)',
-      solar_gold: 'linear-gradient(135deg, #ffb800, #ff5f6d)',
-      hyper_lime: 'linear-gradient(135deg, #39ff88, #00e5ff)',
+      cyber_cyan: '#00e5ff',
+      vapor_magenta: '#ff2bd6',
+      solar_gold: '#ffb800',
+      hyper_lime: '#39ff88',
       neon_ribbon: 'linear-gradient(90deg, #00e5ff, #00b8d4)',
       spark_plasma: 'linear-gradient(90deg, #00e5ff, #ff2bd6, #ffb800)',
       holo_grid: 'linear-gradient(90deg, #7c4dff, #00e5ff)',
@@ -869,6 +1012,7 @@ export class GameController {
         btn.className = 'garage-item';
         const key = `${sec.category}:${item.id}`;
         btn.dataset['equipped'] = isEq ? 'true' : 'false';
+        btn.dataset['locked'] = !isUnlocked && data.credits < item.price ? 'true' : 'false';
         btn.dataset['itemKey'] = key;
         const row = document.createElement('div');
         row.className = 'garage-item-row';
@@ -926,7 +1070,7 @@ export class GameController {
       ['TOTAL RUNS', String(data.careerStats.totalRuns)],
       ['DAILY STREAK', `${data.streaks.currentDailyStreak}d`],
       ['CARDIO PB', data.personalBests.cardio.bestScore.toLocaleString()],
-      ['FIGURE PB', `${data.personalBests.figure.bestTotal.toFixed(1)} (${data.personalBests.figure.bestGrade})`],
+      ['FIGURE PB', data.personalBests.figure.bestTotal > 0 ? `${data.personalBests.figure.bestTotal.toFixed(1)} (${data.personalBests.figure.bestGrade})` : '—'],
       ['DOWNHILL PB', data.personalBests.downhill.bestTimeMs ? `${(data.personalBests.downhill.bestTimeMs / 1000).toFixed(2)}s` : '—'],
       ['SNAP BOOSTS', String(data.careerStats.totalSnapBoosts)],
     ];
@@ -1092,6 +1236,13 @@ export class GameController {
     }
 
     const snapshot = this.mode.getRenderSnapshot();
+    const ghostMeta = this.ghostPlayer.getMetadata();
+    const showGhost =
+      this.screen === 'playing' &&
+      ghostMeta !== null &&
+      ghostMeta.mode === this.mode.id &&
+      ghostMeta.seed === this.activeSeed;
+    const gf = showGhost ? this.ghostPlayer.sample(this.mode.skater.elapsedSec) : null;
     this.scene.renderFrame({
       dt,
       elapsedSec: this.totalElapsedSec,
@@ -1101,6 +1252,14 @@ export class GameController {
       attractPaused: this.attractPaused,
       garageMode: Boolean(this.garageDialog?.open),
       reducedMotion: this.reducedMotion,
+      ghostState:
+        gf && gf.visible
+          ? {
+              visible: true,
+              pos: this.ghostScratchPos.set(gf.x, gf.y, gf.z),
+              yaw: gf.yaw,
+            }
+          : undefined,
     });
     this.updateHud();
     this.rafId = requestAnimationFrame(this.loop);
