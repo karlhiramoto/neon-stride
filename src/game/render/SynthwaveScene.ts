@@ -873,8 +873,8 @@ export class SynthwaveScene {
       emissive: 0x18104a,
       emissiveMap: rTex,
       emissiveIntensity: 0.78,
-      roughness: 0.16,
-      metalness: 0.35,
+      roughness: 0.56,
+      metalness: 0.08,
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, hl * 2), floorMat);
     floor.rotation.x = -Math.PI / 2;
