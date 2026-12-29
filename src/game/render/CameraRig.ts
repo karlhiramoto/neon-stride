@@ -12,6 +12,7 @@ export interface CameraRigContext {
   attractMode: boolean;
   attractPaused: boolean;
   garageMode: boolean;
+  resultsMode?: boolean;
   elapsedSec: number;
 }
 
@@ -74,7 +75,7 @@ export class CameraRig {
   }
 
   update(ctx: CameraRigContext): void {
-    const { dt, width, height, skater, trackFrame, reducedMotion, attractMode, attractPaused, garageMode } = ctx;
+    const { dt, width, height, skater, trackFrame, reducedMotion, attractMode, attractPaused, garageMode, resultsMode } = ctx;
     const aspect = Math.max(0.35, Math.min(3.5, Math.max(1, width) / Math.max(1, height)));
     const isPortrait = aspect < 0.9;
 
@@ -127,6 +128,10 @@ export class CameraRig {
         desiredPos.set(sway, 4.5, 11);
         desiredLook.set(0, 1.8, -20);
       }
+    } else if (resultsMode && skater.mode === 'rink') {
+      // Elevated stadium panorama behind the post-run scorecard (eliminates near-plane ring bloom flare)
+      desiredPos.set(0, isPortrait ? 13.5 : 10.5, isPortrait ? 28.0 : 24.5);
+      desiredLook.set(0, 1.8, -4.0);
     } else if (skater.mode === 'rink') {
       // Open Cyber Rink camera: frames skater, horizon sun/mountains, and arena choreography cleanly
       const distBack = isPortrait ? 13.8 : 11.2;

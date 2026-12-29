@@ -119,8 +119,8 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
 
   const highShelf = ctx.createBiquadFilter();
   highShelf.type = 'highshelf';
-  highShelf.frequency.value = 3200;
-  highShelf.gain.value = 3.5;
+  highShelf.frequency.value = 3600;
+  highShelf.gain.value = 6.0;
 
   const dcBlock = ctx.createBiquadFilter();
   dcBlock.type = 'highpass';
@@ -128,7 +128,7 @@ function buildMasterGraph(ctx: BaseAudioContext, dest: AudioNode, initialGain: n
   dcBlock.Q.value = 0.707;
 
   const ceilingGain = ctx.createGain();
-  ceilingGain.gain.value = 0.54;
+  ceilingGain.gain.value = 0.49;
 
   const masterGain = ctx.createGain();
   masterGain.gain.value = initialGain;
@@ -632,7 +632,7 @@ function scheduleSynthStep(
     snHp.type = 'highpass';
     snHp.frequency.setValueAtTime(4800, t);
     const snAirG = ctx.createGain();
-    snAirG.gain.setValueAtTime(0.36, t);
+    snAirG.gain.setValueAtTime(0.52, t);
     snAirG.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
     snAir.connect(snHp);
     snHp.connect(snAirG);
@@ -650,7 +650,7 @@ function scheduleSynthStep(
     const shPan = ctx.createStereoPanner();
     shPan.pan.setValueAtTime(s32 % 2 === 0 ? -0.45 : 0.45, t);
     const shG = ctx.createGain();
-    const shAmp = layer >= 4 ? (s32 % 2 === 1 ? 0.18 : 0.11) : s32 % 2 === 1 ? 0.11 : 0.06;
+    const shAmp = layer >= 4 ? (s32 % 2 === 1 ? 0.29 : 0.19) : s32 % 2 === 1 ? 0.21 : 0.12;
     shG.gain.setValueAtTime(shAmp, t);
     shG.gain.exponentialRampToValueAtTime(0.001, t + (s32 % 4 === 3 ? 0.068 : 0.032));
     shNoise.connect(shHp);
@@ -676,7 +676,7 @@ function scheduleSynthStep(
     carrier.frequency.setValueAtTime(isAccent ? 6220 : 8160, t);
     mod.frequency.setValueAtTime(isAccent ? 4190 : 5410, t);
     modGain.gain.setValueAtTime(980, t);
-    fmGain.gain.setValueAtTime(isAccent ? 0.045 : 0.03, t);
+    fmGain.gain.setValueAtTime(isAccent ? 0.078 : 0.052, t);
     fmGain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
     mod.connect(modGain);
     modGain.connect(carrier.frequency);

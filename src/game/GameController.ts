@@ -86,6 +86,8 @@ declare global {
   }
 }
 
+let devInputOverride: Partial<InputFrame> | null = null;
+
 export class GameController {
   private readonly canvas: HTMLCanvasElement;
   private readonly scene: SynthwaveScene;
@@ -114,7 +116,6 @@ export class GameController {
   private contextLost = false;
   private muted = false;
   private autopilot: BotPolicy | null = null;
-  private auditSynthetic: Partial<InputFrame> | null = null;
 
   private rafId = 0;
   private lastFrameMs = 0;
@@ -338,7 +339,7 @@ export class GameController {
           this.autopilot.reset(this.activeSeed);
         },
         injectInput: (frame) => {
-          this.auditSynthetic = frame;
+          devInputOverride = frame;
         },
         stepFrames: (count) => {
           const n = Math.max(0, Math.min(3600, Math.floor(count)));
@@ -354,7 +355,9 @@ export class GameController {
             attractMode: this.screen === 'hub',
             attractPaused: this.attractPaused,
             garageMode: Boolean(this.garageDialog?.open),
+            resultsMode: this.screen === 'results',
             reducedMotion: this.reducedMotion,
+            emittingVfx: this.screen === 'playing',
           });
           this.updateHud();
         },
@@ -716,7 +719,9 @@ export class GameController {
       }
     }
     this.autopilot?.reset(this.activeSeed);
-    this.auditSynthetic = null;
+    if (import.meta.env.DEV || import.meta.env.VITE_AUDIT_MODE === '1') {
+      devInputOverride = null;
+    }
     this.scene.particles.clear();
     this.input.clearHeld();
     this.screen = 'playing';
@@ -768,8 +773,8 @@ export class GameController {
       return this.autopilot.decide(this.mode.getObservation());
     }
     const base = this.input.sample();
-    if ((import.meta.env.DEV || import.meta.env.VITE_AUDIT_MODE === '1') && this.auditSynthetic) {
-      return { ...base, ...this.auditSynthetic };
+    if ((import.meta.env.DEV || import.meta.env.VITE_AUDIT_MODE === '1') && devInputOverride) {
+      return { ...base, ...devInputOverride };
     }
     return base;
   }
@@ -1281,7 +1286,9 @@ export class GameController {
       attractMode: this.screen === 'hub',
       attractPaused: this.attractPaused,
       garageMode: Boolean(this.garageDialog?.open),
+      resultsMode: this.screen === 'results',
       reducedMotion: this.reducedMotion,
+      emittingVfx: this.screen === 'playing',
       ghostState:
         gf && gf.visible
           ? {

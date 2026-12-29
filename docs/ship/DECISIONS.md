@@ -556,3 +556,38 @@ Iter 14 & Full Audit #3 critics converged on 5 high-impact visual polish wins: d
 - Brighter Garage key/rim fill, stronger contact AO, cull cyan bottom-left flare orb on `desktop-results.png`.
 - Lift `air_6000_16000` closer to `-15 dB` rel sub while keeping `-14..-15 LUFS` BS.1770, `0` clips, `0` silence.
 - Strip dead `auditSynthetic` field from Release `dist/`, 50-seed `chaos_fuzzer` sweep, bump `package.json` → `1.0.0`, **`300s` full Release soak (`soakTier: "full"`)**.
+
+---
+
+## ADR-019: RC Hardening, `302s` Full Soak (`-0.18 MB/min`), Sunset `duck_bar` Trim, Garage Lighting & Audio Air (Iter 19 / Audit 017)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 19` / `Audit 017` (`PR #20`)
+- **Status:** Accepted
+- **Target Dimension(s):** Technical/QA (`8.5→9.0`), Audio/Feedback (`7.0→7.3–7.5`), Core Experience (`7.5→7.5–8.0`), Art/Lighting (`6.0–6.5`)
+
+### Context & Root Cause
+1. Iter 18 critics flagged remaining `duck_bar` blending vs pink vaporwave sun stripes, dark flat Garage turntable showcase, lingering Figure sparks/near-plane orb on `desktop-results.png`, muted `6–16 kHz` audio air, and `auditSynthetic` class field surviving in Release `dist/`.
+2. Pre-RC gate required a **50-seed `chaos_fuzzer` sweep (600 runs)**, **`300s` full Release soak**, and `package.json` `1.0.0` version bump.
+
+### Decision & Software Critic Fixes
+1. **Overhead Hazard & Showcase (`SynthwaveScene.ts`):** Added obsidian steel backing (`matDuckFrame`) + crisp cyan-white trim (`matDuckTrim`) + proud downward warning chevrons (`z=0.22`) on `duck_bar`; added dedicated `garageKeyLight` + `garageRimLight` + `daisShadow` inside `garagePodiumGroup` (toggled strictly on `garageMode`).
+2. **Results Panorama & VFX Gating (`CameraRig.ts`, `SynthwaveScene.ts`, `GameController.ts`):** Added `emittingVfx` (`this.screen === 'playing'`) and `resultsMode` elevated stadium panorama camera framing for post-run Figure results (mirrored in `stepFrames()`).
+3. **Commercial Audio Air (`AudioEngine.ts`):** Lifted `highShelf` (`3600 Hz`, `+6.0 dB`), shaker (`0.29/0.19` L4, `0.21/0.12` L2–L3), snare air (`0.52`), and FM hats (`0.078/0.052`) with `ceilingGain = 0.49`.
+4. **Release Hygiene & Version (`GameController.ts`, `package.json`, `package-lock.json`):** Replaced class field with module-level `devInputOverride` guarded solely inside `import.meta.env.DEV || import.meta.env.VITE_AUDIT_MODE === '1'`; bumped version to `1.0.0`.
+5. **Software Critic (`CHANGES REQUESTED` → all P2/P3/P4 fixed):** Fixed `devInputOverride` Release leak (`P2/S3` → **`ZERO_LEAKS_OK_INCLUDING_DEV_OVERRIDE`**), synced `package-lock.json` to `1.0.0` (`P3/S4`), explicitly disposed `garageKeyLight`/`garageRimLight` (`P3/S4`), nudged `duck_bar` chevron `spike.position.z` to `0.22` (`P4/S4`).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **43/43 PASS**, clean Release `dist/` zero debug-hook leaks (`185.37 kB` / `53.98 kB` gz).
+- **50-seed playtest (600 runs incl. `chaos_fuzzer`):** **`94.2/100`** (`cardio 94.3`, `figure 93.0`, `downhill 95.2`), **`0` hard invariant violations**!
+- **`302s` Full Release Soak (`017/perf/release-soak.json`):** `soakTier: "full"`, `survived: true`, `debugHooksExposed: false`, `contextLost: false`, `consoleErrorCount: 0`, `sampleCount: 120`, `heapStart 11.93 MB → heapEnd 9.42 MB` (`peak 12.14 MB`, **`heapSlopeMBPerMin: -0.18`**)!
+- **Audio (`ffmpeg ebur128` + `dsp_extended.json`):** `groove` **`-14.9 LUFS`**, `-4.4 dBFS` peak, `airRelSubDb` **`-19.19 dB` (+3.99 dB!)**, `lowBandCorr +0.980`; `overdrive` **`-14.7 LUFS`**, `-4.9 dBFS` peak, `airRelSubDb` **`-16.11 dB` (+3.91 dB!)**, `secondDerivJump 0.00003`, `0` clips, `0` silence.
+- `Audit 017`: `18/18` IHDR PNGs, `0` errors, SwiftShader **`p50=83.3ms p95=99.9ms fps=12.1 coldLoad=1750.8ms`**.
+- **Blind Shuffled A/B Panel (`017` vs `016`) — Unanimous 3–0 WIN:**
+  - Audio (`iter19-c2`: `Alpha=016, Beta=017`): **`017` WINS (`High`)** — **`7.3 vs 6.5`**, Loudness **`8.0`**, Air **`7.0 vs 5.5`**, Stereo **`8.0`**
+  - Playability (`iter19-c1`: `Alpha=017, Beta=016`): **`017` WINS (`High`)** — Figure **`0.0` wipes**, Cohen's `d` **`0.27→0.62`**, `pro` **`25.02`** clearing `Judge Favorite 25.0+`
+  - Art/Graphics (`iter19-c1`: `Alpha=017, Beta=016`): **`017` WINS (`Low`)** — Garage **`5.5 vs 4.0`**, Results **`6.5 vs 5.5`**, Lighting **`4.8 vs 4.4`**, faster on every perf metric (`-134.3ms` coldLoad)
+
+### Follow-ups (Iter 20 — Full Audit #4 vs FA#3 `013`)
+- Soften Figure `floorMat` specular corner highlight (`roughness 0.16→0.32`) and replace `TOP SPEED` tile on Figure Jam results with next-rank target cue.
+- Run **5-Critic Blind Panel** vs FA#3 (`013`), write `AUDIT_REPORT.md` & `OWNER_PLAYTEST_NOTE.md`, reorder `BACKLOG.md`, and check RC gates!
