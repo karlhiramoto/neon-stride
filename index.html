@@ -82,9 +82,6 @@
           <span id="hub-credits-pill" class="hub-credits-pill" aria-label="Neon Credits">0 NC</span>
           <button id="btn-open-garage" type="button" class="btn-ghost btn-compact">Garage</button>
           <button id="btn-open-career" type="button" class="btn-ghost btn-compact">Career</button>
-          <button id="btn-motion-toggle" type="button" class="btn-ghost btn-compact" aria-label="Toggle background motion">
-            Pause Motion
-          </button>
         </div>
       </div>
 
@@ -184,6 +181,10 @@
           <input id="opt-tilt-sens" type="range" min="60" max="180" value="100" />
           <button id="btn-tilt-calibrate" type="button" class="btn-ghost btn-compact">Calibrate</button>
         </div>
+      </div>
+      <div class="dialog-setting-row">
+        <span id="motion-setting-label">Hub Background Motion</span>
+        <button id="btn-motion-toggle" type="button" class="btn-ghost btn-compact" aria-describedby="motion-setting-label">Pause Motion</button>
       </div>
       <p id="pause-status" class="dialog-inline-status" role="status" aria-live="polite"></p>
       <div class="dialog-actions">

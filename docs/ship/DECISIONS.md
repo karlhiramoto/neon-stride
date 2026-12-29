@@ -296,3 +296,31 @@ Completed all 3 mobile control schemes promised in the spec: **Gesture Flow** (d
 - `Iter 13`: Figure Jam skyline/arena + diegetic landing ring + ghost `pose` animation.
 - `Iter 14`: Selective neon bloom (`<0.5%` white clip), horizon fog, styled roadside light poles/palms.
 - `Iter 15`: Full Audio Mastering (`-14..-16 LUFS`, `+0.35..+0.80` corr, `<150 Hz` mono, noise snare/metallic FM hats, pad+sidechain, tritone fix, lookahead clock) + **Full Audit #3**.
+
+---
+
+## ADR-011: VFX Streaks, Contact AO, Instanced Bollards, Twilight Lift & 1-Row Hub (Iter 11 / Audit 009)
+
+- **Date:** `2026-12-29`
+- **Iteration / Audit:** `Iter 11` / `Audit 009` (`PR #11`)
+- **Status:** Accepted
+- **Target Dimension(s):** Lighting/Polish/VFX (`4.8→6.0`), Visuals/Art (`6.0`), Interface/Mobile UX (`7.0–7.5`)
+
+### Context & Root Cause
+Addressed the top visual defects from Full Audit #2 (`008`): rigid magenta "railroad-tie" plank skids, zero contact AO/gate bases, crushed dark mountain/skater silhouettes, severed hub road edge, sparse parallax on curves, and wrapped `portrait-hub.png` header.
+
+### Decision & Software Critic Fixes
+1. Replaced plank skids with procedural soft-alpha longitudinal plasma streaks (`skidTex`), thinner sparks (`ParticleSystem`), high-speed wind streaks, shared contact-AO discs (`aoGeom`/`aoTex`), ramp chevron texture (`rampTex`), gate plinths, lifted twilight lighting (`0x1c0f45` mountains), `-30m` lead-in road deck, and moved `Pause Motion` into `#pause-dialog`.
+2. **Software Critic Loop 1 (`FAIL`, 3 P2 + 1 P3 + 1 P4):** Collapsed 268–424 individual bollard meshes into **2 `THREE.InstancedMesh` draw calls** with curve-aligned cyan/magenta light arms (`coldLoad` plunged `2867.7ms → 1678.8ms`!), fixed `skidPool` cross-mode scale reset + per-mark road tangent/slope alignment (`hDist < 8.0`), and restored `#btn-motion-toggle`'s accessible name (`<span id="motion-setting-label">` + `aria-describedby`).
+
+### Verification Metrics
+- `tsc --noEmit` PASS, `eslint` PASS, `vitest run` **42/42 PASS**, clean Release `dist/` zero debug-hook leaks (`173.23 kB` / `50.54 kB` gzip).
+- `Audit 009`: `18/18` IHDR PNGs, `0` console/WebGL errors, **record SwiftShader perf (`p50=66.7ms p95=83.3ms fps=13.7 coldLoad=1678.8ms`)**.
+- **Blind Shuffled A/B Panel (`009` vs `008`) — Unanimous 3–0 HIGH-CONFIDENCE WIN:**
+  - Art (`iter11-c1`): **`009` (`Alpha`) WINS (High)** — `6.0` vs `5.5` (UI `7.0` vs `6.0`)
+  - Graphics (`iter11-c2`): **`009` (`Beta`) WINS (High 85%)** — **`6.0` vs `5.0`** (faster on every perf metric!)
+  - Playability (`iter11-c1`): **`009` (`Alpha`) WINS (High)** — `7.0` vs `5.5` (Hub `7.5` vs `5.5`)
+
+### Follow-ups
+- `Iter 12`: Paired-seed `npm run ab-test` (`25` seeds) fixing Cardio `skilled 50%` inversion, Figure `0.1` gap, Downhill DNF, powerslide `-57%` drop & curb overhang, live `cardioBpm` HUD, Duck hint, `CHECKPOINT`/`TIME` label, `CARDIO PB: —`.
+- `Iter 13–14`: Fix Figure empty sky slab + blurry `desktop-results.png` cyan blob, tone down road grid horizontal lines, selective bloom & horizon fog, sleeker hero skater silhouette, ground downhill bollards.

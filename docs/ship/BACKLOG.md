@@ -6,8 +6,7 @@
 
 ## P0 — Wave 3: VFX/Lighting/Grounding, Balance, Arena & Audio Mastering (Merges 11–15)
 
-- [ ] **Iter 11: World Grounding, Skater Rim-Light, Tapered Ribbons & Speed VFX** *(Fixes FA#2 Art `6.0` & Graphics `4.8` Dealbreakers)*
-  - Cut discrete magenta "railroad-tie" plank skids → continuous tapered alpha-fading plasma ribbons; thin additive sparks + radial speed/wind streaks (`>=110 km/h`); Snap Boost shockwave/FOV kick; directional launch chevrons & soft contact shadows/AO on cones, gates, ramps & skater; **rim/key fill light lifting dark-on-dark skater & mountain silhouettes (`28–31%` crushed blacks)**; extend road mesh behind `s=0` (`-30m`); move `Pause Motion` pill from mobile hub header into Pause/Settings modal.
+- [x] **Iter 11 (`PR #11`, `Audit 009`):** Soft-alpha longitudinal plasma skid streaks, contact-AO discs, ramp chevron texture, gate plinths, twilight mountain lift, `-30m` road lead-in, 2 `InstancedMesh` roadside bollards, 1-row Portrait Hub header (`Pause Motion` moved inside Pause modal), **record SwiftShader perf (`p50=66.7ms coldLoad=1678.8ms`)**, **3–0 High-Confidence blind A/B win over `008`** (Graphics `4.8→6.0`!).
 - [ ] **Iter 12: Paired-Seed AI A/B Balance Tuning & Live Cardio BPM HUD** *(Fixes FA#2 Playability Dealbreaker)*
   - Run `npm run ab-test` (`25` seeds × `4` personas × all `3` modes): fix **Cardio `skilled 50%` survival inversion & `drone` hotspot**, widen **Figure `skilled 26.46` vs `pro 26.56`** separation, add **Downhill DNF timer**, fix powerslide edge overhang (`lat=4.95`) & `-57%` speed drop (`79→34 km/h`), add Duck hint chip + `CHECKPOINT` label on Downhill timer, live `cardioBpm` + Target Zone badge, unify `CARDIO PB: —` when unplayed.
 - [ ] **Iter 13: Figure Jam Skyline, Arena Architecture & Landing Ring** *(Target: Art, Graphics, Core Experience)*

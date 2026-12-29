@@ -27,11 +27,11 @@ export class ParticleSystem {
 
   constructor(capacity = 420) {
     this.capacity = capacity;
-    const geom = new THREE.BoxGeometry(0.055, 0.055, 0.34);
+    const geom = new THREE.BoxGeometry(0.032, 0.032, 0.44);
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.9,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });

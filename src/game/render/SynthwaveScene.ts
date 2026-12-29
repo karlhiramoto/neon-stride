@@ -128,15 +128,13 @@ export class SynthwaveScene {
 
   private readonly obstaclePool = new Map<number, THREE.Group>();
   private readonly skidPool: THREE.Mesh[] = [];
-  private readonly skidGeom = new THREE.PlaneGeometry(0.14, 0.72);
-  private readonly skidMat = new THREE.MeshBasicMaterial({
-    color: 0xff2bd6,
-    transparent: true,
-    opacity: 0.42,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
+  private readonly skidGeom = new THREE.PlaneGeometry(0.11, 1.05);
+  private readonly skidTex: THREE.CanvasTexture;
+  private readonly skidMat: THREE.MeshBasicMaterial;
+  private readonly aoTex: THREE.CanvasTexture;
+  private readonly aoMat: THREE.MeshBasicMaterial;
+  private readonly aoGeom = new THREE.CircleGeometry(1, 20);
+  private readonly rampTex: THREE.CanvasTexture;
 
   // Shared obstacle materials
   private readonly matPylon: THREE.MeshStandardMaterial;
@@ -165,17 +163,17 @@ export class SynthwaveScene {
 
     this.cameraRig = new CameraRig(this.width, this.height);
 
-    // Lighting balanced for readable skater silhouette without highlight blowout
-    const hemi = new THREE.HemisphereLight(0x9ac8ff, 0x9924aa, 1.15);
+    // Lighting lifted for crisp skater silhouette & rich twilight mountains (no crushed blacks)
+    const hemi = new THREE.HemisphereLight(0xaad6ff, 0xa832c4, 1.45);
     this.scene.add(hemi);
-    const keyLight = new THREE.DirectionalLight(0xffb4e6, 1.1);
+    const keyLight = new THREE.DirectionalLight(0xffb8ec, 1.35);
     keyLight.position.set(16, 28, 18);
     this.scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x3beeff, 0.85);
-    rimLight.position.set(-18, 10, -24);
+    const rimLight = new THREE.DirectionalLight(0x4ef4ff, 1.25);
+    rimLight.position.set(-18, 12, -22);
     this.scene.add(rimLight);
-    const rearFill = new THREE.DirectionalLight(0x88b4ff, 0.9);
-    rearFill.position.set(0, 8, 22);
+    const rearFill = new THREE.DirectionalLight(0x9bc4ff, 1.15);
+    rearFill.position.set(0, 9, 24);
     this.scene.add(rearFill);
 
     // Sky Dome
@@ -276,18 +274,91 @@ export class SynthwaveScene {
       roughness: 0.22,
       metalness: 0.55,
     });
-    this.matRamp = new THREE.MeshStandardMaterial({
-      color: 0x00d9ff,
-      emissive: 0x0092cc,
-      emissiveIntensity: 0.72,
-      roughness: 0.22,
+    // Procedural soft-alpha streak texture for powerslide plasma marks (zero hard planks!)
+    const sCanvas = document.createElement('canvas');
+    sCanvas.width = 64;
+    sCanvas.height = 128;
+    const sctx = sCanvas.getContext('2d');
+    if (sctx) {
+      const grad = sctx.createRadialGradient(32, 64, 2, 32, 64, 58);
+      grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+      grad.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 64, 128);
+    }
+    this.skidTex = new THREE.CanvasTexture(sCanvas);
+    this.skidTex.colorSpace = THREE.SRGBColorSpace;
+    this.skidMat = new THREE.MeshBasicMaterial({
+      color: 0xff2bd6,
+      map: this.skidTex,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    // Shared radial contact-AO shadow texture for cones, gates, ramps & barriers
+    const aoCanvas = document.createElement('canvas');
+    aoCanvas.width = 64;
+    aoCanvas.height = 64;
+    const actx = aoCanvas.getContext('2d');
+    if (actx) {
+      const grad = actx.createRadialGradient(32, 32, 4, 32, 32, 32);
+      grad.addColorStop(0, 'rgba(4,2,14,0.68)');
+      grad.addColorStop(0.6, 'rgba(4,2,14,0.28)');
+      grad.addColorStop(1, 'rgba(4,2,14,0)');
+      actx.fillStyle = grad;
+      actx.fillRect(0, 0, 64, 64);
+    }
+    this.aoTex = new THREE.CanvasTexture(aoCanvas);
+    this.aoMat = new THREE.MeshBasicMaterial({
+      map: this.aoTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.85,
+    });
+    this.aoGeom.rotateX(-Math.PI / 2);
+
+    // Procedural glowing launch chevron texture for jump ramps
+    const rCanvas = document.createElement('canvas');
+    rCanvas.width = 128;
+    rCanvas.height = 128;
+    const rctx = rCanvas.getContext('2d');
+    if (rctx) {
+      rctx.fillStyle = '#072447';
+      rctx.fillRect(0, 0, 128, 128);
+      rctx.strokeStyle = '#00f5ff';
+      rctx.lineWidth = 10;
+      for (let y = 26; y <= 110; y += 36) {
+        rctx.beginPath();
+        rctx.moveTo(20, y + 18);
+        rctx.lineTo(64, y - 6);
+        rctx.lineTo(108, y + 18);
+        rctx.stroke();
+      }
+      rctx.strokeStyle = 'rgba(255, 184, 0, 0.8)';
+      rctx.lineWidth = 4;
+      rctx.strokeRect(4, 4, 120, 120);
+    }
+    this.rampTex = new THREE.CanvasTexture(rCanvas);
+    this.rampTex.colorSpace = THREE.SRGBColorSpace;
+
+    this.matRamp = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: this.rampTex,
+      emissive: 0x0088bb,
+      emissiveMap: this.rampTex,
+      emissiveIntensity: 0.9,
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.94,
     });
     this.matGate = new THREE.MeshStandardMaterial({
       color: 0x20e88c,
-      emissive: 0x10a865,
-      emissiveIntensity: 0.65,
+      emissive: 0x12c978,
+      emissiveIntensity: 0.85,
       roughness: 0.22,
     });
 
@@ -305,13 +376,13 @@ export class SynthwaveScene {
 
   private buildHorizonMountains(): void {
     const mountainMat = new THREE.MeshBasicMaterial({
-      color: 0xba28a8,
+      color: 0xd938c8,
       wireframe: true,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.54,
     });
     const peakFillMat = new THREE.MeshBasicMaterial({
-      color: 0x10082a,
+      color: 0x1c0f45,
     });
 
     for (let side = -1; side <= 1; side += 2) {
@@ -440,6 +511,42 @@ export class SynthwaveScene {
     const rightRailPts: THREE.Vector3[] = [];
     const centerLinePts: THREE.Vector3[] = [];
 
+    // Prepend 30m lead-in deck behind s=0 so Hub screens show zero severed road cut edge
+    const f0 = frames[0];
+    let hasLeadIn = false;
+    if (f0) {
+      hasLeadIn = true;
+      const hw0 = f0.width * 0.5;
+      const backX = f0.pos.x - f0.tangent.x * 30;
+      const backY = f0.pos.y - f0.tangent.y * 30;
+      const backZ = f0.pos.z - f0.tangent.z * 30;
+      const blx = backX - f0.right.x * hw0;
+      const bly = backY - f0.right.y * hw0;
+      const blz = backZ - f0.right.z * hw0;
+      const brx = backX + f0.right.x * hw0;
+      const bry = backY + f0.right.y * hw0;
+      const brz = backZ + f0.right.z * hw0;
+      positions.push(blx, bly, blz, brx, bry, brz);
+      uvs.push(0, -3, 1, -3);
+      leftRailPts.push(new THREE.Vector3(blx + f0.up.x * 0.42, bly + f0.up.y * 0.42, blz + f0.up.z * 0.42));
+      rightRailPts.push(new THREE.Vector3(brx + f0.up.x * 0.42, bry + f0.up.y * 0.42, brz + f0.up.z * 0.42));
+      centerLinePts.push(new THREE.Vector3(backX + f0.up.x * 0.04, backY + f0.up.y * 0.04, backZ + f0.up.z * 0.04));
+    }
+    const vertOffset = hasLeadIn ? 1 : 0;
+    if (hasLeadIn && count > 0) {
+      indices.push(0, 1, 2, 1, 3, 2);
+    }
+
+    const bollardStations: Array<{
+      px: number;
+      py: number;
+      pz: number;
+      tx: number;
+      ty: number;
+      tz: number;
+      yaw: number;
+      side: number;
+    }> = [];
     for (let i = 0; i < count; i += 1) {
       const f = frames[i];
       if (!f) continue;
@@ -459,13 +566,63 @@ export class SynthwaveScene {
       centerLinePts.push(new THREE.Vector3(f.pos.x + f.up.x * 0.04, f.pos.y + f.up.y * 0.04, f.pos.z + f.up.z * 0.04));
 
       if (i < count - 1) {
-        const a = i * 2;
+        const a = (i + vertOffset) * 2;
         indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
 
-      // Roadside monolith pillars cut per blind Art/Graphics/Playability reviews (Iter 07);
-      // sculpted streetlights + plinths return in Iter 11.
-      void hw;
+      // Sculpted slim neon guide bollards outside track edge every 40m (stepM=4.0) for crisp parallax cues
+      if (i > 0 && i % 10 === 0) {
+        const fYaw = Math.atan2(f.tangent.x, -f.tangent.z);
+        for (const side of [-1, 1]) {
+          const postX = f.pos.x + f.right.x * (side * (hw + 2.1));
+          const postY = f.pos.y + f.right.y * (side * (hw + 2.1));
+          const postZ = f.pos.z + f.right.z * (side * (hw + 2.1));
+          bollardStations.push({
+            px: postX,
+            py: postY + 1.8,
+            pz: postZ,
+            tx: postX - f.right.x * side * 0.25,
+            ty: postY + 3.55,
+            tz: postZ - f.right.z * side * 0.25,
+            yaw: -fYaw,
+            side,
+          });
+        }
+      }
+    }
+
+    if (bollardStations.length > 0) {
+      const poleMesh = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.08, 0.11, 3.6, 6),
+        new THREE.MeshBasicMaterial({ color: 0x2a1858 }),
+        bollardStations.length,
+      );
+      const tipMesh = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.45, 0.14, 0.18),
+        new THREE.MeshBasicMaterial({ color: 0xffffff }),
+        bollardStations.length,
+      );
+      const dummy = new THREE.Object3D();
+      const cyan = new THREE.Color(0x00e5ff);
+      const magenta = new THREE.Color(0xff2bd6);
+      for (let b = 0; b < bollardStations.length; b += 1) {
+        const st = bollardStations[b];
+        if (!st) continue;
+        dummy.position.set(st.px, st.py, st.pz);
+        dummy.rotation.set(0, st.yaw, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        poleMesh.setMatrixAt(b, dummy.matrix);
+
+        dummy.position.set(st.tx, st.ty, st.tz);
+        dummy.updateMatrix();
+        tipMesh.setMatrixAt(b, dummy.matrix);
+        tipMesh.setColorAt(b, st.side < 0 ? cyan : magenta);
+      }
+      poleMesh.instanceMatrix.needsUpdate = true;
+      tipMesh.instanceMatrix.needsUpdate = true;
+      if (tipMesh.instanceColor) tipMesh.instanceColor.needsUpdate = true;
+      this.trackGroup.add(poleMesh, tipMesh);
     }
 
     const roadGeom = new THREE.BufferGeometry();
@@ -764,7 +921,14 @@ export class SynthwaveScene {
 
   private buildObstacleMesh(obs: ModeObstacleRender): THREE.Group {
     const g = new THREE.Group();
+    const addAo = (rx: number, rz = rx, x = 0, z = 0) => {
+      const s = new THREE.Mesh(this.aoGeom, this.aoMat);
+      s.scale.set(rx, 1, rz);
+      s.position.set(x, 0.025, z);
+      g.add(s);
+    };
     if (obs.kind === 'pylon') {
+      addAo(obs.halfWidth * 1.15);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(obs.halfWidth * 0.72, obs.halfWidth * 0.85, 0.22, 6), this.matPylon);
       base.position.y = 0.11;
       g.add(base);
@@ -775,6 +939,7 @@ export class SynthwaveScene {
       collar.position.y = obs.heightTop * 0.48;
       g.add(collar);
     } else if (obs.kind === 'duck_bar') {
+      addAo(obs.halfWidth * 1.05, 0.9);
       const beam = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2, 0.36, 0.36), this.matLaser);
       beam.position.y = obs.heightBottom + 0.2;
       g.add(beam);
@@ -794,6 +959,7 @@ export class SynthwaveScene {
         g.add(post);
       }
     } else if (obs.kind === 'low_bar') {
+      addAo(obs.halfWidth * 1.05, 0.95);
       const bar = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2, obs.heightTop, 0.42), this.matLowBar);
       bar.position.y = obs.heightTop * 0.5;
       g.add(bar);
@@ -801,6 +967,7 @@ export class SynthwaveScene {
       trim.position.y = obs.heightTop;
       g.add(trim);
     } else if (obs.kind === 'drone') {
+      addAo(1.1);
       const yMid = (obs.heightBottom + obs.heightTop) * 0.5;
       const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.76, 0), this.matDrone);
       body.position.y = yMid;
@@ -813,18 +980,24 @@ export class SynthwaveScene {
       ringV.position.y = yMid;
       g.add(ringV);
     } else if (obs.kind === 'ramp') {
-      const wedge = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2, 0.22, 3.2), this.matRamp);
+      addAo(obs.halfWidth * 1.08, 1.9);
+      const wedge = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2, 0.2, 3.2), this.matRamp);
       wedge.position.y = 0.32;
       wedge.rotation.x = 0.22;
       g.add(wedge);
     } else if (obs.kind === 'beat_gate' || obs.kind === 'slalom') {
       const colorMat = obs.kind === 'slalom' ? this.matLowBar : this.matGate;
       for (const side of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.5, 8), colorMat);
-        post.position.set(side * obs.halfWidth, 1.75, 0);
+        const px = side * obs.halfWidth;
+        addAo(0.55, 0.55, px, 0);
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 8), colorMat);
+        plinth.position.set(px, 0.11, 0);
+        g.add(plinth);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 3.5, 8), colorMat);
+        post.position.set(px, 1.75, 0);
         g.add(post);
       }
-      const arch = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2 + 0.32, 0.22, 0.22), colorMat);
+      const arch = new THREE.Mesh(new THREE.BoxGeometry(obs.halfWidth * 2 + 0.36, 0.22, 0.22), colorMat);
       arch.position.y = 3.5;
       g.add(arch);
     }
@@ -834,7 +1007,7 @@ export class SynthwaveScene {
   private disposeObstacleGroup(group: THREE.Group): void {
     const geoms = new Set<THREE.BufferGeometry>();
     group.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) geoms.add(obj.geometry);
+      if (obj instanceof THREE.Mesh && obj.geometry !== this.aoGeom) geoms.add(obj.geometry);
     });
     for (const g of geoms) g.dispose();
   }
@@ -932,9 +1105,11 @@ export class SynthwaveScene {
           sm.visible = false;
           continue;
         }
+        const ageFade = Math.max(0.25, 1 - i / 120);
         sm.visible = true;
-        sm.position.set(m.x, m.y, m.z);
+        sm.position.set(m.x, m.y + 0.015, m.z);
         sm.rotation.set(0, -m.heading, 0);
+        sm.scale.set(ageFade, 1, 0.8 + ageFade * 0.45);
       }
     } else if (snapshot.spline && trackFrame) {
       this.trackGroup.visible = true;
@@ -997,34 +1172,57 @@ export class SynthwaveScene {
         }
       }
 
-      // Emit crisp directional powerslide sparks + boost speed streaks
+      // Emit crisp directional powerslide sparks + high-speed wind streaks
       if (skater.powersliding && skater.grounded && !attractMode && !reducedMotion) {
         this.scratchBackDir.set(-trackFrame.tangent.x, 0.25, -trackFrame.tangent.z);
         this.scratchSparkPos.set(wp.x, wp.y + 0.12, wp.z);
         this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, skater.slideCharge, 4);
-      } else if (skater.snapBoostTimer > 0 && !attractMode && !reducedMotion) {
-        this.scratchSparkPos.set(
-          wp.x + (Math.random() - 0.5) * 6.5,
-          wp.y + 0.6 + Math.random() * 2.2,
-          wp.z,
-        );
-        this.scratchBackDir.set(trackFrame.tangent.x, trackFrame.tangent.y, trackFrame.tangent.z);
-        this.particles.emitSpeedStreak(this.scratchSparkPos, this.scratchBackDir, 0xffb800);
+      } else if ((skater.snapBoostTimer > 0 || skater.speed >= 26) && !attractMode && !reducedMotion) {
+        const boost = skater.snapBoostTimer > 0;
+        const streakColor = boost ? 0xffb800 : 0x00e5ff;
+        const count = boost ? 2 : 1;
+        for (let k = 0; k < count; k += 1) {
+          this.scratchSparkPos.set(
+            wp.x + (Math.random() - 0.5) * 8.5,
+            wp.y + 0.7 + Math.random() * 2.5,
+            wp.z + (Math.random() - 0.5) * 2.0,
+          );
+          this.scratchBackDir.set(trackFrame.tangent.x, trackFrame.tangent.y, trackFrame.tangent.z);
+          this.particles.emitSpeedStreak(this.scratchSparkPos, this.scratchBackDir, streakColor);
+        }
       }
 
-      // Update skid mark pool
+      // Update soft longitudinal plasma skid streaks oriented along each mark's own travel tangent & slope
       const marks = snapshot.skidMarks;
+      const trackYaw = Math.atan2(trackFrame.tangent.x, -trackFrame.tangent.z);
       for (let i = 0; i < this.skidPool.length; i += 1) {
         const sm = this.skidPool[i];
         if (!sm) continue;
-        const m = marks[marks.length - 1 - i];
+        const idx = marks.length - 1 - i;
+        const m = marks[idx];
         if (!m) {
           sm.visible = false;
           continue;
         }
+        const prev = marks[idx - 1];
+        let segYaw = trackYaw;
+        let segSlope = trackFrame.slope;
+        if (prev) {
+          const dx = m.x - prev.x;
+          const dy = m.y - prev.y;
+          const dz = m.z - prev.z;
+          const hDist = Math.hypot(dx, dz);
+          if (hDist > 0.05 && hDist < 8.0) {
+            segYaw = Math.atan2(dx, -dz);
+            segSlope = Math.atan2(dy, hDist);
+          }
+        }
+        const ageFade = Math.max(0.25, 1 - i / 120);
         sm.visible = true;
-        sm.position.set(m.x, m.y, m.z);
-        sm.rotation.set(0, -m.heading, 0);
+        sm.position.set(m.x, m.y + 0.02, m.z);
+        sm.rotation.order = 'YXZ';
+        sm.rotation.set(segSlope, -segYaw, 0);
+        sm.scale.set(ageFade, 1, 0.8 + ageFade * 0.45);
       }
     }
 
@@ -1077,6 +1275,11 @@ export class SynthwaveScene {
     this.renderer.dispose();
     this.skidGeom.dispose();
     this.skidMat.dispose();
+    this.skidTex.dispose();
+    this.aoGeom.dispose();
+    this.aoMat.dispose();
+    this.aoTex.dispose();
+    this.rampTex.dispose();
     this.matPylon.dispose();
     this.matLaser.dispose();
     this.matLowBar.dispose();
