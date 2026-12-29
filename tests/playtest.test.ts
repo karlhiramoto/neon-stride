@@ -7,14 +7,16 @@ import { runHeadlessEpisode } from '../src/game/playtest/HeadlessSimulator';
 
 describe('AI Playtest & Paired-Seed A/B Engine', () => {
   it('runs all 4 personas including chaos_fuzzer with zero hard invariant violations', () => {
-    const report = runPlaytestBatch(DEFAULT_TUNING, ['cardio'], [101, 202, 303, 404, 505]);
+    const report = runPlaytestBatch(DEFAULT_TUNING, ['cardio', 'figure'], [101, 202, 303, 404, 505]);
     expect(report.hardGatePassed).toBe(true);
-    const cardio = report.modes.cardio;
-    expect(cardio).toBeDefined();
-    expect(cardio?.personas.chaos_fuzzer.nanViolations).toBe(0);
-    expect(cardio?.personas.chaos_fuzzer.oobViolations).toBe(0);
-    expect(cardio?.personas.chaos_fuzzer.softLockViolations).toBe(0);
-    expect(cardio?.personas.chaos_fuzzer.impossibleGeometryViolations).toBe(0);
+    for (const modeId of ['cardio', 'figure'] as const) {
+      const m = report.modes[modeId];
+      expect(m).toBeDefined();
+      expect(m?.personas.chaos_fuzzer.nanViolations).toBe(0);
+      expect(m?.personas.chaos_fuzzer.oobViolations).toBe(0);
+      expect(m?.personas.chaos_fuzzer.softLockViolations).toBe(0);
+      expect(m?.personas.chaos_fuzzer.impossibleGeometryViolations).toBe(0);
+    }
   });
 
   it('produces deterministic results and valid paired-seed A/B reports (including n<2 guard)', () => {

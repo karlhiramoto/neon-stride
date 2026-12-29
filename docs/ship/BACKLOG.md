@@ -6,8 +6,7 @@
 
 ## P1 — Full 3-Mode Game, Mobile Controls, Progression & Viral Loops (Wave 2: Merges 6–10)
 
-- [ ] **Iter 06: Figure & Freestyle Jam Mode** *(Target: Modes, Core Experience, Art)*
-  - `FigureFreestyleMode.ts` (75s mirrored `48m×34m` cyber rink, Floor Flow Ribbons, Axel/Salchow/Lutz jump-spin arcs, Spotlight Spin Rings, final-10s golden Powerslide Finale Zone, 3-Judge `0.0–10.0` scorecard + grade). 3D rink in `SynthwaveScene`, animated judge flip UI, register in `HeadlessSimulator` + `GameController`, unit/playtest tests, enable 2-card `ModeCarousel`, capture `004`, blind A/B critics.
+- [x] **Iter 06 (`PR #6`, `Audit 004`):** `FigureFreestyleMode` (75s cyber rink, ribbons, jump-spin arcs, spotlights, finale stop, 3-judge flip reveal), 2-mode `ModeCarousel`, R1 split-verdict rework, **3–0 blind R2 A/B win over `003`**.
 - [ ] **Iter 07: Downhill Powerslide Bomb Mode** *(Target: Modes, Core Experience, Lighting/VFX)*
   - `DownhillBombMode.ts` (`2,600m` `-10°..-18°` steep banked mountain descent, >95 km/h aero tuck, glowing urethane skid marks, slalom gates `-0.4s`, jump shortcuts, 90m turn chevrons, 3 sector splits). Register in `HeadlessSimulator` + `GameController`, enable full 3-mode `ModeCarousel`, unit/playtest tests, capture `005`, blind A/B critics.
 - [ ] **Iter 08: Tilt-to-Carve Gyro & Arcade Thumb Pads** *(Target: Interface/Mobile UX, First Five Minutes)*

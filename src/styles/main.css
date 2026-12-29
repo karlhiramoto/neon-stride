@@ -345,8 +345,9 @@ button:disabled {
 @container hub (inline-size > 58rem) {
   .carousel:not(.carousel-single) .carousel-track {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
     overflow: visible;
+    scroll-snap-type: none;
   }
   .hub-mode-card {
     flex: initial;
@@ -648,6 +649,51 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
   margin: 0.4rem 0 0.9rem;
 }
 
+/* 3-Judge Scorecard Reveal (Figure & Freestyle Jam) */
+.judge-panel {
+  margin: 0.8rem 0 0.5rem;
+}
+.judge-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.55rem;
+}
+.judge-card {
+  background: rgb(255 43 214 / 0.14);
+  border: 1px solid rgb(255 43 214 / 0.45);
+  border-radius: 12px;
+  padding: 0.55rem 0.35rem;
+  animation: judge-flip 0.42s ease-out both;
+}
+.judge-card:nth-child(2) { animation-delay: 0.14s; }
+.judge-card:nth-child(3) { animation-delay: 0.28s; }
+.judge-card strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 1.35rem;
+  color: var(--neon-cyan);
+}
+.judge-total-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+}
+.judge-grade {
+  background: var(--neon-gold);
+  color: #0b071e;
+  font-weight: 800;
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+}
+@keyframes judge-flip {
+  from { opacity: 0; transform: rotateY(-75deg) scale(0.92); }
+  to { opacity: 1; transform: rotateY(0deg) scale(1); }
+}
+
 .dialog-actions {
   display: flex;
   justify-content: center;
@@ -718,5 +764,8 @@ dialog.modal-dialog[open]:where(:not([data-closing]))::backdrop {
 @media (prefers-reduced-motion: reduce) {
   button, dialog.modal-dialog, dialog.modal-dialog::backdrop {
     transition-duration: 0.08s;
+  }
+  .judge-card {
+    animation: none;
   }
 }

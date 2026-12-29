@@ -110,22 +110,22 @@ export class CameraRig {
         const base = this.scratchBase.set(trackFrame.pos.x, trackFrame.pos.y, trackFrame.pos.z);
         desiredPos
           .copy(base)
-          .addScaledVector(fwd, isPortrait ? -12.5 : -9.2)
+          .addScaledVector(fwd, isPortrait ? -12.5 : -9.8)
           .addScaledVector(right, sway)
-          .addScaledVector(up, isPortrait ? 3.8 : 3.5);
-        desiredLook.copy(base).addScaledVector(fwd, 28).addScaledVector(up, isPortrait ? -0.4 : 1.7);
+          .addScaledVector(up, isPortrait ? 3.8 : 3.2);
+        desiredLook.copy(base).addScaledVector(fwd, 28).addScaledVector(up, isPortrait ? -0.4 : 0.7);
       } else {
         desiredPos.set(sway, 4.5, 11);
         desiredLook.set(0, 1.8, -20);
       }
     } else if (skater.mode === 'rink') {
-      // Open Cyber Rink camera: frames skater + surrounding choreography smoothly
-      const distBack = isPortrait ? 13.5 : 10.5;
-      const heightUp = isPortrait ? 8.2 : 6.4;
+      // Open Cyber Rink camera: frames skater, horizon sun/mountains, and arena choreography cleanly
+      const distBack = isPortrait ? 13.8 : 11.2;
+      const heightUp = isPortrait ? 6.2 : 4.6;
       const fx = Math.sin(skater.heading);
       const fz = -Math.cos(skater.heading);
       desiredPos.set(skater.x - fx * distBack, skater.y + heightUp, skater.z - fz * distBack);
-      desiredLook.set(skater.x + fx * 6.5, skater.y + 1.2, skater.z + fz * 6.5);
+      desiredLook.set(skater.x + fx * 11.0, skater.y + 1.5, skater.z + fz * 11.0);
     } else if (trackFrame) {
       // Curved & sloped spline chase camera with portrait pullback compensation
       const pos = this.scratchBase.set(trackFrame.pos.x, trackFrame.pos.y, trackFrame.pos.z);

@@ -6,6 +6,7 @@ import {
   type GeometryAuditIssue,
   type RunResult,
 } from '../core/types';
+import { FigureFreestyleMode } from '../modes/FigureFreestyleMode';
 import type { MiniGameMode } from '../modes/MiniGameMode';
 import { SpeedCardioMode } from '../modes/SpeedCardioMode';
 import { createBotPolicy, type BotPersonaId } from './BotPolicies';
@@ -25,6 +26,7 @@ export interface SingleRunTelemetry {
 
 const modeFactories: Partial<Record<GameModeId, () => MiniGameMode>> = {
   cardio: () => new SpeedCardioMode(),
+  figure: () => new FigureFreestyleMode(),
 };
 
 export function registerModeFactory(mode: GameModeId, factory: () => MiniGameMode): void {
