@@ -227,4 +227,17 @@ describe('DownhillBombMode', () => {
       expect(mode.buildResult().sectorSplitsMs?.[0]).not.toBe(999999);
     }
   });
+
+  it('enforces Downhill 165s DNF cap with non-completed result and monotonic time', () => {
+    const mode = new DownhillBombMode();
+    mode.init(42, mergeTuning(DEFAULT_TUNING, { downhill: { courseLengthM: 2600 } }));
+    mode.skater.elapsedSec = 165.0;
+    mode.skater.s = 400;
+    mode.step(FIXED_DT, EMPTY_INPUT);
+    expect(mode.isFinished()).toBe(true);
+    const res = mode.buildResult();
+    expect(res.completed).toBe(false);
+    expect(res.survived).toBe(false);
+    expect(res.downhillTimeMs).toBeGreaterThanOrEqual(160_000);
+  });
 });

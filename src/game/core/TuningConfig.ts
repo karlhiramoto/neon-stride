@@ -62,7 +62,7 @@ export type PartialTuningConfig = {
 };
 
 export const DEFAULT_TUNING: TuningConfig = {
-  version: '1.0.0',
+  version: '1.2.0',
   physics: {
     baseSpeed: 21.0,
     maxSpeed: 38.0,
@@ -75,14 +75,14 @@ export const DEFAULT_TUNING: TuningConfig = {
     jumpBufferSec: 0.12,
     spinRateRad: 8.6,
     landingToleranceDeg: 38,
-    powerslideDecel: 8.5,
+    powerslideDecel: 5.4,
     powerslideChargeSec: 0.78,
     snapBoostMinCharge: 0.55,
-    snapBoostImpulse: 12.5,
+    snapBoostImpulse: 14.0,
     nearMissRadius: 1.55,
     comboDecaySec: 4.5,
-    flowFillMultiplier: 1.0,
-    flowDurationSec: 10.0,
+    flowFillMultiplier: 0.45,
+    flowDurationSec: 7.5,
     centrifugalFactor: 0.55,
     wipeoutDurationSec: 0.85,
     pushSpeedBonus: 2.2,
@@ -92,7 +92,7 @@ export const DEFAULT_TUNING: TuningConfig = {
     durationSec: 90,
     shields: 3,
     beatWindowSec: 0.15,
-    obstacleDensity: 2.6,
+    obstacleDensity: 2.35,
     hairpinFrequency: 1.0,
     trackWidth: 11.0,
     invulnAfterHitSec: 1.15,
@@ -104,7 +104,7 @@ export const DEFAULT_TUNING: TuningConfig = {
     ribbonWidth: 2.1,
     spinZoneRadius: 4.2,
     finaleZoneRadius: 5.5,
-    fallPenaltyTech: 0.9,
+    fallPenaltyTech: 1.15,
   },
   downhill: {
     courseLengthM: 2600,

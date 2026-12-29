@@ -2,6 +2,7 @@ import { SeededRandom } from '../core/prng';
 import {
   awardComboAndFlow,
   createInitialSkaterState,
+  CURB_MARGIN_M,
   launchFromRamp,
   stepSkaterPhysics,
   triggerWipeout,
@@ -424,8 +425,8 @@ export class DownhillBombMode implements MiniGameMode {
     // Prune stale callouts
     this.callouts = this.callouts.filter((c) => this.skater.elapsedSec - c.timestampSec < 1.8);
 
-    // Finish upon reaching bottom of descent
-    if (this.skater.s >= courseLen) {
+    // Finish upon reaching bottom of descent or hitting 165s DNF cap
+    if (this.skater.s >= courseLen || this.skater.elapsedSec >= 165) {
       this.finished = true;
     }
 
@@ -465,7 +466,7 @@ export class DownhillBombMode implements MiniGameMode {
     return {
       mode: 'downhill',
       elapsedSec: this.skater.elapsedSec,
-      durationSec: 120,
+      durationSec: 165,
       s: this.skater.s,
       lateral: this.skater.lateral,
       trackHalfWidth: this.tuning.downhill.trackWidth * 0.5,
@@ -555,20 +556,22 @@ export class DownhillBombMode implements MiniGameMode {
 
   buildResult(): RunResult {
     const s = this.skater;
+    const courseLen = this.tuning.downhill.courseLengthM;
+    const reachedGoal = this.skater.s >= courseLen;
     const lastSplit = this.sectorSplitsMs[this.sectorSplitsMs.length - 1] ?? 1000;
     const downhillTimeMs = Math.max(
-      this.finished ? lastSplit : 1000,
+      lastSplit,
       Math.round((s.elapsedSec - this.timeBonusSec) * 1000),
     );
     const creditsEarned = Math.max(
       25,
-      Math.round(this.slalomGatesHit * 10 + s.snapBoostCount * 14 + (this.finished ? 75 : 20)),
+      Math.round(this.slalomGatesHit * 10 + s.snapBoostCount * 14 + (reachedGoal ? 75 : 20)),
     );
     return {
       mode: 'downhill',
       seed: this.seed,
-      completed: this.finished,
-      survived: this.finished,
+      completed: reachedGoal,
+      survived: reachedGoal,
       score: s.score,
       elapsedSec: s.elapsedSec,
       distanceM: s.s,
@@ -595,7 +598,7 @@ export class DownhillBombMode implements MiniGameMode {
   auditGeometry(): GeometryAuditIssue[] {
     const issues: GeometryAuditIssue[] = [];
     const halfW = this.tuning.downhill.trackWidth * 0.5;
-    const playableBound = Math.max(0, halfW - 0.55);
+    const playableBound = Math.max(0, halfW - CURB_MARGIN_M);
     const maxJumpApex =
       (this.tuning.physics.jumpVelocity * this.tuning.physics.jumpVelocity) /
       (2 * this.tuning.physics.gravity);

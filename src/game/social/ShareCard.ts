@@ -28,8 +28,9 @@ export function formatScorecardText(
       `📊 Tech ${result.judgeScores.technical.toFixed(1)} · Flow ${result.judgeScores.flow.toFixed(1)} · Style ${result.judgeScores.style.toFixed(1)}`,
     );
   } else if (result.mode === 'downhill') {
+    const tag = result.completed ? `${((result.downhillTimeMs ?? 0) / 1000).toFixed(2)}s` : `DNF (${((result.downhillTimeMs ?? 0) / 1000).toFixed(2)}s)`;
     lines.push(
-      `⏱️ ${((result.downhillTimeMs ?? 0) / 1000).toFixed(2)}s · ${result.score.toLocaleString()} pts`,
+      `⏱️ ${tag} · ${result.score.toLocaleString()} pts`,
       `⚡ ${result.snapBoostCount} Snap Boosts · ${result.wipeoutCount === 0 ? 'Clean Run!' : `${result.wipeoutCount} wipeouts`}`,
     );
   } else {
