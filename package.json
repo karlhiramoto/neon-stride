@@ -1,0 +1,35 @@
+{
+  "name": "neon-stride",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mobile-first 3D cyber rollerblading & skating arcade game with headless AI playtesting and paired-seed A/B tuning.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:audit": "VITE_AUDIT_MODE=1 vite build --outDir dist-audit",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --no-error-on-unmatched-pattern src tests scripts",
+    "test": "vitest run",
+    "playtest": "tsx scripts/playtest.ts run",
+    "ab-test": "tsx scripts/playtest.ts ab"
+  },
+  "dependencies": {
+    "@oddbird/popover-polyfill": "^0.4.2",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@types/node": "^22.13.10",
+    "@types/three": "^0.174.0",
+    "eslint": "^9.22.0",
+    "globals": "^16.0.0",
+    "playwright-core": "^1.51.1",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.9"
+  }
+}
