@@ -345,6 +345,10 @@ export function evaluateInlineStrideLeg(
   setLeg(out, hipX, hipY, hipZ, kneeX, ankleX, ankleZ);
 }
 
+/** Lean range (rad) over which striding blends into a two-footed carve. */
+const CARVE_LEAN_MIN = 0.08;
+const CARVE_LEAN_FULL = 0.36;
+
 const SCRATCH_CARVE_L = createNeutralLegPose();
 const SCRATCH_CARVE_R = createNeutralLegPose();
 const SCRATCH_GLIDE_L = createNeutralLegPose();
@@ -356,7 +360,7 @@ function applyCarveScissorBlend(
   out: SkaterRigPose,
 ): void {
   const leanAbs = Math.abs(leanAngle);
-  const rawBlend = smoothstep(0.08, 0.36, leanAbs);
+  const rawBlend = smoothstep(CARVE_LEAN_MIN, CARVE_LEAN_FULL, leanAbs);
   const carveWeight = pose === 'carve' ? Math.max(0.45, rawBlend) * 0.78 : rawBlend * 0.72;
   if (carveWeight <= 0.001) return;
 
@@ -394,10 +398,70 @@ function applyCarveScissorBlend(
   out.rightArm.shoulderZ = lerp(out.rightArm.shoulderZ, 0.58, carveWeight);
 }
 
-function groundPose(out: SkaterRigPose): void {
+/** Sets pelvisY so the lower skate touches y = 0. */
+export function groundPose(out: SkaterRigPose): void {
   const yL = computeFootContactY(-1, out.leftLeg, out.bodyRoll);
   const yR = computeFootContactY(1, out.rightLeg, out.bodyRoll);
   out.pelvisY = -Math.min(yL, yR);
+}
+
+const PLANT_KNEE_MAX_BEND = -2.1;
+const PLANT_KNEE_MIN_BEND = -0.3;
+
+/**
+ * Bends or extends one leg until its skate reaches `targetY` (body frame, before pelvisY), as far as the knee allows.
+ * Hip and ankle share the knee change equally, so the skate keeps its pitch and stays under the hip.
+ */
+function reachFootHeight(side: -1 | 1, leg: LegPose, bodyRoll: number, targetY: number): void {
+  const { hipX, kneeX, ankleX } = leg;
+  let lo = Math.min(kneeX, PLANT_KNEE_MAX_BEND);
+  let hi = Math.max(kneeX, PLANT_KNEE_MIN_BEND);
+  // A straighter knee always lowers the skate, so bisect on knee angle
+  for (let i = 0; i < 14; i += 1) {
+    const mid = (lo + hi) * 0.5;
+    const half = (mid - kneeX) * 0.5;
+    leg.kneeX = mid;
+    leg.hipX = hipX - half;
+    leg.ankleX = ankleX - half;
+    if (computeFootContactY(side, leg, bodyRoll) > targetY) lo = mid;
+    else hi = mid;
+  }
+}
+
+/**
+ * Grounds the pose with both skates down: the raised leg extends halfway, then the lower leg bends to meet it.
+ * `amount` blends from the authored foot lift (0) to fully planted (1).
+ */
+function plantBothSkates(out: SkaterRigPose, amount = 1): void {
+  const yL = computeFootContactY(-1, out.leftLeg, out.bodyRoll);
+  const yR = computeFootContactY(1, out.rightLeg, out.bodyRoll);
+  const lift = Math.abs(yL - yR) * (1 - amount);
+  const highSide = yL > yR ? -1 : 1;
+  const lowSide = yL > yR ? 1 : -1;
+  const highLeg = yL > yR ? out.leftLeg : out.rightLeg;
+  const lowLeg = yL > yR ? out.rightLeg : out.leftLeg;
+  reachFootHeight(highSide, highLeg, out.bodyRoll, (yL + yR + lift) * 0.5);
+  reachFootHeight(lowSide, lowLeg, out.bodyRoll, computeFootContactY(highSide, highLeg, out.bodyRoll) - lift);
+  groundPose(out);
+}
+
+/** Cancels `amount` of the body's roll at the hips; at 1 the authored leg angles stay relative to the ground. */
+function counterRollLegs(out: SkaterRigPose, amount = 1): void {
+  out.leftLeg.hipZ -= out.bodyRoll * amount;
+  out.rightLeg.hipZ -= out.bodyRoll * amount;
+}
+
+/**
+ * Speed-skater aero egg tuck: horizontal forward torso, deep knees, arms behind back.
+ * Must keep the whole drawn skater under the duck_bar trim (~1.19 m), not just the 0.95 m collider.
+ */
+function setDuckTuck(out: SkaterRigPose): void {
+  out.torsoPitch = -1.22;
+  setLeg(out.leftLeg, 1.17, 0.02, -0.08, -1.9, 0.73, 0.02);
+  setLeg(out.rightLeg, 1.07, -0.02, 0.08, -1.82, 0.75, -0.02);
+  setArm(out.leftArm, -0.62, -0.12, 0.95);
+  setArm(out.rightArm, -0.62, 0.12, 0.95);
+  groundPose(out);
 }
 
 /**
@@ -468,7 +532,8 @@ export function computeSkaterPose(
         setLeg(out.rightLeg, -0.42, -0.22, 0.62, -0.28, 0.66, -0.16);
         setArm(out.leftArm, 0.72, -0.92, 0.45);
         setArm(out.rightArm, -0.38, 1.12, 0.3);
-        groundPose(out);
+        counterRollLegs(out);
+        plantBothSkates(out);
         return;
       case 'axel_jump':
         out.bodyYaw = skater.airSpinRad;
@@ -547,7 +612,9 @@ export function computeSkaterPose(
       const dir = skater.powerslideDir === 0 ? 1 : skater.powerslideDir;
       out.bodyYaw = -dir * 1.18;
       out.torsoPitch = -0.28;
-      out.bodyRoll = skater.leanAngle;
+      // Split the lean between hips and torso so the legs can keep both skates down
+      out.bodyRoll = skater.leanAngle * 0.55;
+      out.torsoRoll = skater.leanAngle - out.bodyRoll;
       // Support leg deeply bent under center of mass; braking leg extended sideways on hard edge
       if (dir > 0) {
         setLeg(out.leftLeg, 0.72, 0.08, -0.1, -1.24, 0.52, 0.1);
@@ -558,19 +625,13 @@ export function computeSkaterPose(
       }
       setArm(out.leftArm, 0.28, -0.82, 0.55);
       setArm(out.rightArm, -0.12, 0.82, 0.45);
-      groundPose(out);
+      counterRollLegs(out);
+      plantBothSkates(out);
       return;
     }
     case 'duck':
-      // Authentic speed-skater aero egg tuck: horizontal forward torso, deep knees, arms behind back
-      out.torsoPitch = -0.92;
       out.bodyRoll = skater.leanAngle * 0.55;
-      out.pelvisX = 0;
-      setLeg(out.leftLeg, 0.94, 0.02, -0.08, -1.46, 0.52, 0.02);
-      setLeg(out.rightLeg, 0.8, -0.02, 0.08, -1.36, 0.56, -0.02);
-      setArm(out.leftArm, -0.92, -0.12, 0.95);
-      setArm(out.rightArm, -0.92, 0.12, 0.95);
-      groundPose(out);
+      setDuckTuck(out);
       return;
     case 'jump':
       out.torsoPitch = -0.26;
@@ -638,7 +699,10 @@ export function computeSkaterPose(
 
       applyCarveScissorBlend(skater.leanAngle, skater.pose, out);
       if (skater.grounded) {
-        groundPose(out);
+        // Leaning into a turn plants both skates; upright striding keeps its lifted recovery leg
+        const plant = smoothstep(CARVE_LEAN_MIN, CARVE_LEAN_FULL, Math.abs(skater.leanAngle));
+        counterRollLegs(out, plant * 0.45);
+        plantBothSkates(out, plant);
       }
     }
   }
@@ -667,12 +731,7 @@ export function computeGhostPose(poseCode: number, stridePhase: number, out: Ska
       groundPose(out);
       return;
     case 6: // duck
-      out.torsoPitch = -0.92;
-      setLeg(out.leftLeg, 0.94, 0.02, -0.08, -1.46, 0.52, 0.02);
-      setLeg(out.rightLeg, 0.8, -0.02, 0.08, -1.36, 0.56, -0.02);
-      setArm(out.leftArm, -0.92, -0.12, 0.95);
-      setArm(out.rightArm, -0.92, 0.12, 0.95);
-      groundPose(out);
+      setDuckTuck(out);
       return;
     case 3: // jump
       out.torsoPitch = -0.26;

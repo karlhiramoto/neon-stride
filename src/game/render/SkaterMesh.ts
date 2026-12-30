@@ -18,6 +18,7 @@ import {
   computeSkaterPose,
   createNeutralRigPose,
   dampSkaterRigPose,
+  groundPose,
   type SkaterRigPose,
 } from './SkatingKinematics';
 
@@ -133,6 +134,7 @@ export class SkaterMesh {
   private readonly targetPose = createNeutralRigPose();
   private visualStridePhase = 0;
   private lastRawStridePhase = 0;
+  private lastStrideSide: SkaterState['strideSide'] = 1;
   private hasStrideSample = false;
   private pushBurst = 0;
   private readonly chargeRing: THREE.Mesh;
@@ -512,18 +514,23 @@ export class SkaterMesh {
     if (snap || !this.hasStrideSample) {
       this.visualStridePhase = skater.stridePhase;
       this.lastRawStridePhase = skater.stridePhase;
+      this.lastStrideSide = skater.strideSide;
       this.hasStrideSample = true;
       this.pushBurst = 0;
     } else {
       const rawDelta = skater.stridePhase - this.lastRawStridePhase;
+      // strideSide flips only on pushTap, so long frame skips are never mistaken for a push
+      const pushed = skater.strideSide !== this.lastStrideSide;
       this.lastRawStridePhase = skater.stridePhase;
-      if (rawDelta < -1.0) {
+      this.lastStrideSide = skater.strideSide;
+      if (rawDelta < 0) {
+        // Phase only runs backwards when a new run resets the skater
         this.visualStridePhase = skater.stridePhase;
         this.pushBurst = 0;
-      } else if (rawDelta >= 2.0) {
+      } else if (pushed) {
         this.pushBurst = 1.0;
-        this.visualStridePhase += Math.min(rawDelta, 0.55);
-      } else if (rawDelta > 0) {
+        this.visualStridePhase += Math.max(0, rawDelta - Math.PI) + 0.55;
+      } else {
         this.visualStridePhase += rawDelta;
       }
       this.pushBurst = Math.max(0, this.pushBurst - safeDt * 2.8);
@@ -535,6 +542,8 @@ export class SkaterMesh {
       skater.danceMove === 'axel_jump' ||
       skater.danceMove === 'spotlight_spin';
     dampSkaterRigPose(this.currentPose, this.targetPose, safeDt, snap, directYaw);
+    // Blending joint angles and pelvis height separately drifts off the ground, so solve contact again
+    if (skater.grounded) groundPose(this.currentPose);
     this.applyRigPose(this.currentPose);
 
     // Update diegetic ring beneath skater (landing alignment / slide charge / flow / beat pulse)

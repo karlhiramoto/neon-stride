@@ -416,11 +416,18 @@ export class GameController {
             this.stepSimulation(FIXED_DT);
             this.totalElapsedSec += FIXED_DT;
             // Sample trails smoothly during headless frame skips to match 60 Hz runtime
-            if (this.mode.id === 'figure' && i % 3 === 0) {
+            const sampleTrails = this.mode.id === 'figure' && i % 3 === 0;
+            if (sampleTrails) {
               this.scene.skaterMesh.root.position.set(this.mode.skater.x, this.mode.skater.y, this.mode.skater.z);
               this.scene.skaterMesh.root.rotation.set(0, -this.mode.skater.heading, 0);
-              this.scene.skaterMesh.updatePose(this.mode.skater, 0, true);
             }
+            // Pose smoothing and push detection are stateful, so advance them on every skipped frame
+            this.scene.skaterMesh.updatePose(
+              this.mode.skater,
+              this.mode.getRenderSnapshot().beatPhase,
+              sampleTrails,
+              FIXED_DT,
+            );
           }
           this.scene.renderFrame({
             dt: FIXED_DT,
