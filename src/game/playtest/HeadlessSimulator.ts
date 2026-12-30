@@ -2,6 +2,8 @@ import { DEFAULT_TUNING, type TuningConfig } from '../core/TuningConfig';
 import {
   FIXED_DT,
   type CrashHotspot,
+  type FigureDifficultyId,
+  type FigureRoutineId,
   type GameModeId,
   type GeometryAuditIssue,
   type RunResult,
@@ -53,9 +55,14 @@ export function runHeadlessEpisode(opts: {
   persona: BotPersonaId;
   tuning?: TuningConfig;
   maxTicks?: number;
+  figureRoutine?: FigureRoutineId;
+  figureDifficulty?: FigureDifficultyId;
 }): SingleRunTelemetry {
   const tuning = opts.tuning ?? DEFAULT_TUNING;
   const game = createModeInstance(opts.mode);
+  if (game instanceof FigureFreestyleMode && opts.figureRoutine && opts.figureDifficulty) {
+    game.configureRoutine(opts.figureRoutine, opts.figureDifficulty);
+  }
   game.init(opts.seed, tuning);
 
   const bot = createBotPolicy(opts.persona);

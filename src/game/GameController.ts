@@ -1,9 +1,22 @@
 import * as THREE from 'three';
-import { AudioEngine, renderAuditAudioClip } from './audio/AudioEngine';
+import { AudioEngine, renderAuditAudioClip, type MusicThemeId } from './audio/AudioEngine';
 import { DEFAULT_TUNING, decodeVariantParam, mergeTuning, type TuningConfig } from './core/TuningConfig';
-import { FIXED_DT, type GameModeId, type InputFrame, type MobileControlMode, type RunResult } from './core/types';
+import {
+  FIXED_DT,
+  type FigureDifficultyId,
+  type FigureRoutineId,
+  type GameModeId,
+  type InputFrame,
+  type MobileControlMode,
+  type RunResult,
+} from './core/types';
 import { InputManager } from './input/InputManager';
 import { DownhillBombMode } from './modes/DownhillBombMode';
+import {
+  getDailyFigureRoutine,
+  isValidFigureDifficultyId,
+  isValidFigureRoutineId,
+} from './modes/FigureChart';
 import { FigureFreestyleMode, formatNextRank } from './modes/FigureFreestyleMode';
 import type { MiniGameMode, ModeHudSnapshot } from './modes/MiniGameMode';
 import { SpeedCardioMode } from './modes/SpeedCardioMode';
@@ -28,6 +41,7 @@ import {
 import { formatScorecardText, shareScorecardText } from './social/ShareCard';
 import { closeDialogAnimated, enhanceDialog } from '../ui/DialogHelpers';
 import { initModeCarousel } from '../ui/ModeCarousel';
+import { RhythmTrackRenderer } from '../ui/RhythmTrackRenderer';
 import { ToastManager } from '../ui/ToastManager';
 
 export type AppScreen = 'hub' | 'playing' | 'paused' | 'results';
@@ -59,11 +73,16 @@ export interface AgentDebugAPI {
     webglErrors: number;
     elapsedSec: number;
   };
-  startRun: (mode?: GameModeId, seed?: number) => void;
+  startRun: (mode?: GameModeId, seed?: number, routineId?: FigureRoutineId, difficulty?: FigureDifficultyId) => void;
   setAutopilot: (persona: BotPersonaId | null) => void;
   injectInput: (frame: Partial<InputFrame> | null) => void;
   stepFrames: (count: number) => void;
-  renderAudioClipB64: (bpm: number, bars: number, layer: 1 | 2 | 3 | 4) => Promise<{ b64: string; sampleRate: number; channels: number; durationSec: number }>;
+  renderAudioClipB64: (
+    bpm: number,
+    bars: number,
+    layer: 1 | 2 | 3 | 4,
+    theme?: MusicThemeId,
+  ) => Promise<{ b64: string; sampleRate: number; channels: number; durationSec: number }>;
   getPerfStats: () => {
     samples: number;
     p50Ms: number;
@@ -132,6 +151,13 @@ export class GameController {
   private readonly hudEl: HTMLElement | null;
   private readonly hubEl: HTMLElement | null;
   private readonly padsEl: HTMLElement | null;
+  private readonly rhythmHudEl: HTMLElement | null;
+  private readonly rhythmPadsEl: HTMLElement | null;
+  private readonly rhythmRenderer: RhythmTrackRenderer | null;
+  private selectedFigureRoutine: FigureRoutineId = 'neon_disco';
+  private selectedFigureDifficulty: FigureDifficultyId = 'freestyle';
+  private activeFigureRoutine: FigureRoutineId | null = null;
+  private activeFigureDifficulty: FigureDifficultyId | null = null;
   private readonly pauseDialog: HTMLDialogElement | null;
   private readonly resultsDialog: HTMLDialogElement | null;
   private readonly garageDialog: HTMLDialogElement | null;
@@ -208,6 +234,10 @@ export class GameController {
     this.hudEl = document.getElementById('hud-layer');
     this.hubEl = document.getElementById('hub-overlay');
     this.padsEl = document.getElementById('arcade-pads');
+    this.rhythmHudEl = document.getElementById('rhythm-hud');
+    this.rhythmPadsEl = document.getElementById('rhythm-pads');
+    const rhythmCanvas = document.getElementById('rhythm-canvas') as HTMLCanvasElement | null;
+    this.rhythmRenderer = rhythmCanvas ? new RhythmTrackRenderer(rhythmCanvas) : null;
     this.pauseDialog = document.getElementById('pause-dialog') as HTMLDialogElement | null;
     this.resultsDialog = document.getElementById('results-dialog') as HTMLDialogElement | null;
     this.garageDialog = document.getElementById('garage-dialog') as HTMLDialogElement | null;
@@ -286,6 +316,9 @@ export class GameController {
     if (this.padsEl) {
       this.input.attachPads(this.padsEl);
     }
+    if (this.rhythmPadsEl) {
+      this.input.attachRhythmPads(this.rhythmPadsEl);
+    }
 
     this.bindButtons();
     this.bindResize();
@@ -336,8 +369,8 @@ export class GameController {
           webglErrors: this.webglErrors,
           elapsedSec: this.totalElapsedSec,
         }),
-        startRun: (mode = 'cardio', seed = this.activeSeed) => {
-          this.startRun(mode, seed);
+        startRun: (mode = 'cardio', seed = this.activeSeed, routineId, difficulty) => {
+          this.startRun(mode, seed, { routineId, difficulty });
         },
         setAutopilot: (persona) => {
           if (!persona) {
@@ -355,6 +388,12 @@ export class GameController {
           for (let i = 0; i < n; i += 1) {
             this.stepSimulation(FIXED_DT);
             this.totalElapsedSec += FIXED_DT;
+            // Sample trails smoothly during headless frame skips to match 60 Hz runtime
+            if (this.mode.id === 'figure' && i % 3 === 0) {
+              this.scene.skaterMesh.root.position.set(this.mode.skater.x, this.mode.skater.y, this.mode.skater.z);
+              this.scene.skaterMesh.root.rotation.set(0, -this.mode.skater.heading, 0);
+              this.scene.skaterMesh.updatePose(this.mode.skater, 0, true);
+            }
           }
           this.scene.renderFrame({
             dt: FIXED_DT,
@@ -368,10 +407,10 @@ export class GameController {
             reducedMotion: this.reducedMotion,
             emittingVfx: this.screen === 'playing',
           });
-          this.updateHud();
+          this.updateHud(FIXED_DT);
         },
-        renderAudioClipB64: async (bpm, bars, layer) => {
-          const clip = await renderAuditAudioClip({ bpm, bars, layer });
+        renderAudioClipB64: async (bpm, bars, layer, theme) => {
+          const clip = await renderAuditAudioClip({ bpm, bars, layer, theme });
           let binary = '';
           const bytes = clip.wavBytes;
           const chunk = 0x8000;
@@ -438,7 +477,27 @@ export class GameController {
     });
     document.getElementById('btn-play-figure')?.addEventListener('click', () => {
       this.audio.unlock();
-      this.startRun('figure', this.isDailyMode ? getDailySeed('figure') : this.activeSeed);
+      if (this.isDailyMode) {
+        const seed = getDailySeed('figure');
+        this.startRun('figure', seed, { routineId: getDailyFigureRoutine(seed), difficulty: 'freestyle' });
+      } else {
+        this.startRun('figure', this.activeSeed, {
+          routineId: this.selectedFigureRoutine,
+          difficulty: this.selectedFigureDifficulty,
+        });
+      }
+    });
+    const routineSel = document.getElementById('sel-figure-routine') as HTMLSelectElement | null;
+    routineSel?.addEventListener('change', () => {
+      if (!isValidFigureRoutineId(routineSel.value)) return;
+      this.selectedFigureRoutine = routineSel.value;
+      this.store.updateSettings({ figureRoutine: routineSel.value });
+    });
+    const diffSel = document.getElementById('sel-figure-diff') as HTMLSelectElement | null;
+    diffSel?.addEventListener('change', () => {
+      if (!isValidFigureDifficultyId(diffSel.value)) return;
+      this.selectedFigureDifficulty = diffSel.value;
+      this.store.updateSettings({ figureDifficulty: diffSel.value });
     });
     document.getElementById('btn-play-downhill')?.addEventListener('click', () => {
       this.audio.unlock();
@@ -672,6 +731,10 @@ export class GameController {
     this.screen = 'hub';
     this.scene.particles.clear();
     this.input.clearHeld();
+    this.audio.setMusicTheme('default');
+    this.rhythmRenderer?.reset();
+    this.activeFigureRoutine = null;
+    this.activeFigureDifficulty = null;
     if (this.mode.id !== 'cardio') {
       this.mode = new SpeedCardioMode();
       this.mode.init(this.activeSeed, this.tuning);
@@ -689,7 +752,18 @@ export class GameController {
     }
   }
 
-  startRun(modeId: GameModeId = 'cardio', seed = this.activeSeed): void {
+  private syncFigureSelectors(): void {
+    const routineSel = document.getElementById('sel-figure-routine') as HTMLSelectElement | null;
+    if (routineSel) routineSel.value = this.selectedFigureRoutine;
+    const diffSel = document.getElementById('sel-figure-diff') as HTMLSelectElement | null;
+    if (diffSel) diffSel.value = this.selectedFigureDifficulty;
+  }
+
+  startRun(
+    modeId: GameModeId = 'cardio',
+    seed = this.activeSeed,
+    opts?: { routineId?: FigureRoutineId; difficulty?: FigureDifficultyId },
+  ): void {
     this.activeSeed = seed;
     this.lastResult = null;
     if (this.pauseDialog?.open) {
@@ -701,12 +775,34 @@ export class GameController {
       this.resultsDialog.close();
     }
     this.audio.resetSequencer();
-    this.mode =
-      modeId === 'figure'
-        ? new FigureFreestyleMode()
-        : modeId === 'downhill'
-          ? new DownhillBombMode()
-          : new SpeedCardioMode();
+    if (modeId === 'figure') {
+      const fig = new FigureFreestyleMode();
+      const routine =
+        opts?.routineId ??
+        (this.mode.id === 'figure' && this.activeFigureRoutine
+          ? this.activeFigureRoutine
+          : this.isDailyMode
+            ? getDailyFigureRoutine(seed)
+            : this.selectedFigureRoutine);
+      const diff =
+        opts?.difficulty ??
+        (this.mode.id === 'figure' && this.activeFigureDifficulty
+          ? this.activeFigureDifficulty
+          : this.isDailyMode
+            ? 'freestyle'
+            : this.selectedFigureDifficulty);
+      this.activeFigureRoutine = routine;
+      this.activeFigureDifficulty = diff;
+      fig.configureRoutine(routine, diff);
+      this.mode = fig;
+      this.audio.setMusicTheme(routine);
+      this.rhythmRenderer?.reset();
+    } else {
+      this.activeFigureRoutine = null;
+      this.activeFigureDifficulty = null;
+      this.mode = modeId === 'downhill' ? new DownhillBombMode() : new SpeedCardioMode();
+      this.audio.setMusicTheme('default');
+    }
     this.mode.init(this.activeSeed, this.tuning);
     this.runUtcDate = getUtcDateKey();
     this.ghostRecorder.reset(modeId, this.activeSeed);
@@ -768,8 +864,17 @@ export class GameController {
   private syncOverlays(): void {
     if (this.hubEl) this.hubEl.hidden = this.screen !== 'hub';
     if (this.hudEl) this.hudEl.hidden = this.screen !== 'playing' && this.screen !== 'paused';
+    document.body.dataset['mode'] = this.screen === 'playing' || this.screen === 'paused' ? this.mode.id : 'hub';
+    const showRhythm =
+      this.mode.id === 'figure' && (this.screen === 'playing' || this.screen === 'paused');
+    if (this.rhythmHudEl) {
+      this.rhythmHudEl.hidden = !showRhythm;
+    }
     if (this.padsEl) {
-      const showPads = this.screen === 'playing' && this.input.getControlMode() === 'pads';
+      const showPads =
+        this.screen === 'playing' &&
+        this.input.getControlMode() === 'pads' &&
+        this.mode.id !== 'figure';
       this.padsEl.hidden = !showPads;
       this.padsEl.querySelectorAll<HTMLElement>('.pad-btn-spin').forEach((btn) => {
         btn.hidden = this.mode.id !== 'figure';
@@ -868,6 +973,23 @@ export class GameController {
       else if (ev.type === 'snap_boost') this.audio.playSfx('snap_boost');
       else if (ev.type === 'near_miss') this.audio.playSfx('near_miss');
       else if (ev.type === 'flow_enter') this.audio.playSfx('flow_enter');
+      else if (ev.type === 'rhythm_perfect') {
+        this.audio.playSfx('rhythm_perfect');
+        this.scene.particles.emitBurst(this.scene.skaterMesh.root.position.clone(), 0xffd84d, 10, 7);
+      } else if (ev.type === 'rhythm_great') {
+        this.audio.playSfx('rhythm_great');
+        this.scene.particles.emitBurst(this.scene.skaterMesh.root.position.clone(), 0x00e5ff, 6, 5);
+      } else if (ev.type === 'rhythm_good') {
+        this.audio.playSfx('rhythm_good');
+      } else if (ev.type === 'rhythm_miss') {
+        this.audio.playSfx('rhythm_miss');
+      } else if (ev.type === 'rhythm_spin_complete') {
+        this.audio.playSfx('rhythm_spin');
+        this.scene.particles.emitBurst(this.scene.skaterMesh.root.position.clone(), 0xff2bd6, 20, 10);
+      } else if (ev.type === 'finale_stop') {
+        this.audio.playSfx('rhythm_finale');
+        this.scene.particles.emitBurst(this.scene.skaterMesh.root.position.clone(), 0xffd84d, 28, 11);
+      }
     }
 
     if (out.shieldHit) {
@@ -992,6 +1114,13 @@ export class GameController {
     if (gCredits) gCredits.textContent = `${data.credits.toLocaleString()} NC`;
     this.reducedMotion = data.settings.reducedMotion || (this.reducedMotionQuery?.matches ?? false);
     this.attractPaused = this.reducedMotion;
+    if (isValidFigureRoutineId(data.settings.figureRoutine)) {
+      this.selectedFigureRoutine = data.settings.figureRoutine;
+    }
+    if (isValidFigureDifficultyId(data.settings.figureDifficulty)) {
+      this.selectedFigureDifficulty = data.settings.figureDifficulty;
+    }
+    this.syncFigureSelectors();
     this.syncMotionButton();
     this.syncOverlays();
   }
@@ -1175,11 +1304,19 @@ export class GameController {
     if (res.mode === 'figure' && res.judgeScores) {
       set('res-speed-label', 'NEXT RANK');
       set('res-speed', formatNextRank(res.judgeScores.total));
+      set('res-snaps-label', 'ACCURACY');
+      set(
+        'res-snaps',
+        res.rhythmStats
+          ? `${Math.round(res.rhythmStats.accuracyPct)}% · ${res.rhythmStats.perfect}P`
+          : '—',
+      );
     } else {
       set('res-speed-label', 'TOP SPEED');
       set('res-speed', `${Math.round(res.maxSpeed * 3.6)} KM/H`);
+      set('res-snaps-label', 'SNAP BOOSTS');
+      set('res-snaps', String(res.snapBoostCount));
     }
-    set('res-snaps', String(res.snapBoostCount));
     set('res-credits', `+${res.creditsEarned} NC`);
     const judgePanel = document.getElementById('res-judges');
     if (judgePanel) {
@@ -1196,10 +1333,13 @@ export class GameController {
     }
   }
 
-  private updateHud(): void {
+  private updateHud(dt = FIXED_DT): void {
     if (this.screen !== 'playing' && this.screen !== 'paused') return;
     const h = this.mode.getHudState();
     const snap = this.mode.getRenderSnapshot();
+    if (h.mode === 'figure' && h.rhythm && this.rhythmRenderer) {
+      this.rhythmRenderer.render(h.rhythm, dt, this.reducedMotion);
+    }
     if (this.scoreEl) this.scoreEl.textContent = h.score.toLocaleString();
     if (this.speedEl) this.speedEl.textContent = `${h.speedKmh}`;
     if (this.comboEl) this.comboEl.textContent = `x${h.combo}`;
@@ -1230,8 +1370,12 @@ export class GameController {
     }
     if (this.shieldsEl) {
       if (h.mode === 'figure') {
-        this.shieldsEl.setAttribute('aria-label', 'Judge Mode');
-        this.shieldsEl.textContent = h.spinRpm && h.spinRpm > 0 ? `${h.spinRpm} RPM` : '3 JUDGES';
+        this.shieldsEl.setAttribute('aria-label', 'Rhythm Accuracy');
+        this.shieldsEl.textContent = h.rhythm
+          ? `${Math.round(h.rhythm.accuracyPct)}% ACC`
+          : h.spinRpm && h.spinRpm > 0
+            ? `${h.spinRpm} RPM`
+            : '3 JUDGES';
       } else if (h.mode === 'downhill') {
         this.shieldsEl.setAttribute('aria-label', 'Distance Remaining');
         const remM = Math.max(0, (h.courseLengthM ?? 2600) - h.distanceM);
@@ -1246,7 +1390,9 @@ export class GameController {
     const slideLabelEl = document.getElementById('hud-slide-label');
     if (slideLabelEl) {
       slideLabelEl.textContent =
-        h.mode === 'figure' ? (h.finaleActive ? 'FINALE CHARGE' : 'EDGE CHARGE') : 'SLIDE CHARGE';
+        h.mode === 'figure'
+          ? (h.rhythm?.activeMoveLabel ?? (h.finaleActive ? 'FINALE POSE' : 'DANCE FLOW'))
+          : 'SLIDE CHARGE';
     }
     if (this.flowFillEl) {
       this.flowFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, h.flowMeter))})`;
@@ -1320,13 +1466,14 @@ export class GameController {
             }
           : undefined,
     });
-    this.updateHud();
+    this.updateHud(dt);
     this.rafId = requestAnimationFrame(this.loop);
   };
 
   dispose(): void {
     cancelAnimationFrame(this.rafId);
     this.resizeObserver?.disconnect();
+    this.rhythmRenderer?.dispose();
     window.removeEventListener('resize', this.handleResize);
     window.visualViewport?.removeEventListener('resize', this.handleResize);
     window.screen?.orientation?.removeEventListener?.('change', this.handleOrientationChange);

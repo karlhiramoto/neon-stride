@@ -4,12 +4,13 @@
 
 ---
 
-## P0 — Wave 6: Closing Commercial Launch Gates (Post-FA#5)
+## P0 — Wave 6: Rhythm & Dance Figure Ship Loop (Post-FA#5 → FA#6)
 
-- [x] **Iter 26 (`PR #27`, `Audit 024`):** Layer 4 `overdriveBoost` (`-14.1→-14.0 LUFS` escalation, `lowmidMinusSubDb -0.81 dB`, `+0.989` mono), `try/finally graph.dispose()`, wide-head/tapered-tail spark needles (**blind Spark/VFX `8.0 vs 4.5`!**), real persisted `Reduced Motion [ Off / On ]` (`aria-pressed`), hardened CI zero-leak step (`test -d dist` + exit `1`), `gitSha` in `manifest.json`, **record `p95=83.4ms, fps=13.0`**. **Unanimous 2–0 Blind Win over `023`!**
+- [x] **Iter 27 (`Audit 025`):** Full **Rhythm & Dance Figure Redesign** (3 routines × 3 diffs, auto-glide 3-act path, `RhythmTrackRenderer`, 8 dance poses, 3 synthwave routine tracks, `figure-matrix` sweep `9/9` monotonic `0` viol, `51/51` tests, `ZERO_LEAKS_OK`). R1 split held & reworked → **R2 Unanimous `4–0` Blind Shuffled Win over `024`**!
+- [ ] **Iter 28 (`Audit 026`) — Audio Seam/Mix Fix + Highway/HUD Parity:** Fix `analyze-audio.py` `max(L, R)` seam check, `groove-118bpm-l2.wav` L-ch seam (`0.02515`), `figure-disco-126bpm.wav` low-mid mud (`+0.32 dB`) & boundary dip (`-6.37 dB`), `figure-gala-138bpm.wav` `-13.7→-14.2 LUFS`; sync Lane 4 color (`#b28cff` on pad & canvas), cut highway header banner & redundant bottom-left move label, make Career modal opaque & hide Hub behind Career.
+- [ ] **Iter 29 (`Audit 027`) — Finale Craft, Ribbon Caps & Novice Fall Tuning:** Replace hard yellow finale disc with soft alpha-feathered radial glow halo + sleeker tapered ribbon; soften `casual_novice` Figure wipeouts (`6.8→<=2.0` falls); align all 3 Hub card heights cleanly so base ring shines above every card; run paired-seed A/B if scoring/timing changes.
+- [ ] **Iter 30 (`Audit 028` — Full Audit #6 vs FA#5 `023`):** Final hardening + Release `dist/` Figure soak + full 5-rubric blind shuffled panel vs FA#5 (`023`) + `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md`.
 - [ ] **Owner Real-Device HTTPS Playtest & GPU Perf Gate (`p95 <= 16.6 ms`):** Test `v1.0.0` on physical iOS/Android + desktop GPU (Tilt-to-Carve permission, haptics, subjective fun/feel sign-off).
-- [ ] **Audio Loop Seam Tail Fold & Overdrive Upper-Air Trim** *(Targets: Audio `6.9→8.0`)*: Fix `groove` L-channel wrap discontinuity (`seamDelta 0.02515`) and trim boundary RMS dip (`-5.15..-5.35 dB`).
-- [ ] **Remaining Polish Items:** Downhill mercy DNF / max-wipeout cutoff & Figure chaos floor penalty; cohesive synthwave obstacle styling; retain fresh `300s` full soak artifact on `HEAD`.
 
 ## Completed (Wave 5: Merges 21–25)
 

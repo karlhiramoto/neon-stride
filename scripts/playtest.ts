@@ -13,7 +13,9 @@ import {
   runABTest,
   runPlaytestBatch,
 } from '../src/game/playtest/ABTestRunner';
-import { getRegisteredModes } from '../src/game/playtest/HeadlessSimulator';
+import { FIGURE_DIFFICULTIES, FIGURE_ROUTINES } from '../src/game/modes/FigureChart';
+import { ALL_BOT_PERSONAS } from '../src/game/playtest/BotPolicies';
+import { getRegisteredModes, runHeadlessEpisode } from '../src/game/playtest/HeadlessSimulator';
 
 const TOP_KEYS = new Set(['version', 'physics', 'cardio', 'figure', 'downhill']);
 
@@ -180,7 +182,90 @@ function main(): void {
     return;
   }
 
-  throw new Error(`Unknown command "${cmd}". Use "run" or "ab".`);
+  if (cmd === 'figure-matrix') {
+    const tuning = loadTuning(flags['tuning']);
+    const startMs = Date.now();
+    const cells: Array<{
+      routine: string;
+      difficulty: string;
+      personas: Record<
+        string,
+        {
+          meanJudgeTotal: number;
+          meanAccuracyPct: number;
+          meanMissteps: number;
+          meanWipeouts: number;
+          violations: number;
+        }
+      >;
+    }> = [];
+    let totalViolations = 0;
+
+    for (const r of FIGURE_ROUTINES) {
+      for (const d of FIGURE_DIFFICULTIES) {
+        const personas: Record<
+          string,
+          {
+            meanJudgeTotal: number;
+            meanAccuracyPct: number;
+            meanMissteps: number;
+            meanWipeouts: number;
+            violations: number;
+          }
+        > = {};
+        for (const p of ALL_BOT_PERSONAS) {
+          const runs = seeds.map((seed) =>
+            runHeadlessEpisode({
+              mode: 'figure',
+              seed,
+              persona: p,
+              tuning,
+              figureRoutine: r.id,
+              figureDifficulty: d.id,
+            }),
+          );
+          const n = Math.max(1, runs.length);
+          const viol = runs.reduce(
+            (a, x) => a + x.nanCount + x.oobCount + x.softLockCount + x.impossibleGeometryCount,
+            0,
+          );
+          totalViolations += viol;
+          personas[p] = {
+            meanJudgeTotal: Math.round((runs.reduce((a, x) => a + (x.result.judgeScores?.total ?? 0), 0) / n) * 100) / 100,
+            meanAccuracyPct: Math.round((runs.reduce((a, x) => a + (x.result.rhythmStats?.accuracyPct ?? 0), 0) / n) * 10) / 10,
+            meanMissteps: Math.round((runs.reduce((a, x) => a + (x.result.rhythmStats?.missteps ?? 0), 0) / n) * 10) / 10,
+            meanWipeouts: Math.round((runs.reduce((a, x) => a + x.result.wipeoutCount, 0) / n) * 10) / 10,
+            violations: viol,
+          };
+        }
+        cells.push({ routine: r.id, difficulty: d.id, personas });
+        console.log(
+          `  [${r.id} / ${d.id}] chaos=${personas['chaos_fuzzer']?.meanJudgeTotal} | nov=${personas['casual_novice']?.meanJudgeTotal} (${personas['casual_novice']?.meanAccuracyPct}%) | ski=${personas['skilled_arcade']?.meanJudgeTotal} (${personas['skilled_arcade']?.meanAccuracyPct}%) | pro=${personas['pro_speedrunner']?.meanJudgeTotal} (${personas['pro_speedrunner']?.meanAccuracyPct}%)`,
+        );
+      }
+    }
+    const elapsedMs = Date.now() - startMs;
+    const report = {
+      seeds: seeds.length,
+      elapsedMs,
+      totalViolations,
+      hardGatePassed: totalViolations === 0,
+      cells,
+    };
+    console.log(
+      `Figure 3x3 Matrix complete (${cells.length * ALL_BOT_PERSONAS.length * seeds.length} runs in ${elapsedMs}ms) | Hard Gate: ${report.hardGatePassed ? 'PASS' : 'FAIL'}`,
+    );
+    if (flags['out']) {
+      const outPath = path.resolve(flags['out']);
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
+      console.log(`Wrote JSON report: ${outPath}`);
+    }
+    if (!report.hardGatePassed) process.exitCode = 1;
+    return;
+  }
+
+  throw new Error(`Unknown command "${cmd}". Use "run", "ab", or "figure-matrix".`);
 }
 
 main();

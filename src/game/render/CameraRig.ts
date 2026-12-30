@@ -144,13 +144,38 @@ export class CameraRig {
       desiredPos.set(0, isPortrait ? 13.5 : 10.5, isPortrait ? 28.0 : 24.5);
       desiredLook.set(0, 1.8, -4.0);
     } else if (skater.mode === 'rink') {
-      // Open Cyber Rink camera: frames skater, horizon sun/mountains, and arena choreography cleanly
-      const distBack = isPortrait ? 13.8 : 11.2;
-      const heightUp = isPortrait ? 6.2 : 4.6;
-      const fx = Math.sin(skater.heading);
-      const fz = -Math.cos(skater.heading);
+      // Choreographed broadcast stage camera keeping skater framed clear of rhythm highway
+      const move = skater.danceMove ?? 'glide';
+      const isFinale = move === 'finale_pose';
+      const isSpin = move === 'spotlight_spin';
+      const isJump = move === 'axel_jump';
+
+      const baseDist = isPortrait ? 11.4 : 9.4;
+      const distBack = isFinale ? 6.6 : isSpin ? 8.2 : isJump ? baseDist + 1.4 : baseDist;
+      const heightUp = isFinale ? 2.6 : isSpin ? 3.8 : (isPortrait ? 4.4 : 3.6) + skater.y * 0.48;
+
+      let camAngle = skater.heading;
+      if (isSpin && !reducedMotion) {
+        camAngle = skater.heading + Math.sin(ctx.elapsedSec * 1.15) * 0.85;
+      } else if (isFinale) {
+        // Heroic low sunset-backed angle facing the skater's front salute
+        camAngle = skater.heading + Math.PI;
+      }
+      const fx = Math.sin(camAngle);
+      const fz = -Math.cos(camAngle);
+      const rightX = Math.cos(camAngle);
+      const rightZ = Math.sin(camAngle);
+
       desiredPos.set(skater.x - fx * distBack, skater.y + heightUp, skater.z - fz * distBack);
-      desiredLook.set(skater.x + fx * 11.0, skater.y + 1.5, skater.z + fz * 11.0);
+      // Offset framing so skater sits in upper 55% on Portrait (clear of bottom highway)
+      // and slightly left-of-center on Desktop (clear of right-docked rhythm rail)
+      const desktopRightShift = aspect >= 1.15 && !isFinale ? 1.55 : 0;
+      const portraitLookY = isPortrait ? -0.95 : 1.15;
+      desiredLook.set(
+        skater.x + fx * (isFinale ? 0.5 : 5.2) + rightX * desktopRightShift,
+        skater.y + (isFinale ? 1.2 : portraitLookY),
+        skater.z + fz * (isFinale ? 0.5 : 5.2) + rightZ * desktopRightShift,
+      );
     } else if (trackFrame) {
       // Curved & sloped spline chase camera with portrait pullback compensation
       const pos = this.scratchBase.set(trackFrame.pos.x, trackFrame.pos.y, trackFrame.pos.z);

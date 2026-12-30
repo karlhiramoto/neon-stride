@@ -116,6 +116,10 @@ export class SynthwaveScene {
   private readonly trackGroup = new THREE.Group();
   private readonly rinkGroup = new THREE.Group();
   private readonly rinkDynamicGroup = new THREE.Group();
+  private readonly rinkRibbonGroup = new THREE.Group();
+  private lastRinkRibbonSig = '';
+  private rinkTravTube: THREE.Mesh | null = null;
+  private rinkTravTotalIndices = 0;
   private readonly obstacleGroup = new THREE.Group();
   private readonly skidGroup = new THREE.Group();
   private readonly garagePodiumGroup = new THREE.Group();
@@ -229,6 +233,7 @@ export class SynthwaveScene {
 
     // Dynamic world groups
     this.scene.add(this.trackGroup);
+    this.rinkGroup.add(this.rinkRibbonGroup);
     this.rinkGroup.add(this.rinkDynamicGroup);
     this.rinkGroup.visible = false;
     this.scene.add(this.rinkGroup);
@@ -825,12 +830,13 @@ export class SynthwaveScene {
 
   private buildCyberRink(hw: number, hl: number): void {
     const keep = this.rinkDynamicGroup;
+    const keepRibbon = this.rinkRibbonGroup;
     const geoms = new Set<THREE.BufferGeometry>();
     const mats = new Set<THREE.Material>();
     const texs = new Set<THREE.Texture>();
     for (let i = this.rinkGroup.children.length - 1; i >= 0; i -= 1) {
       const child = this.rinkGroup.children[i];
-      if (!child || child === keep) continue;
+      if (!child || child === keep || child === keepRibbon) continue;
       child.traverse((obj) => {
         if (obj instanceof THREE.InstancedMesh) {
           obj.dispose();
@@ -1026,7 +1032,54 @@ export class SynthwaveScene {
     this.rinkGroup.add(towerMesh, trimMesh);
   }
 
-  private syncRinkElements(snapshot: ModeRenderSnapshot, elapsedSec: number): void {
+  private syncRinkElements(snapshot: ModeRenderSnapshot, elapsedSec: number, reducedMotion = false): void {
+    const stage = snapshot.figureStage;
+
+    // Build sleek choreographed laser ribbon ONCE per routine and update draw range (zero GC churn!)
+    const ribbonSig = stage ? `${stage.routineId}:${stage.pathPoints.length}:${stage.accentPrimary}` : '';
+    if (ribbonSig !== this.lastRinkRibbonSig) {
+      this.lastRinkRibbonSig = ribbonSig;
+      this.clearGroup(this.rinkRibbonGroup);
+      this.rinkTravTube = null;
+      this.rinkTravTotalIndices = 0;
+      if (stage && stage.pathPoints.length >= 4) {
+        const allPts = stage.pathPoints.map((p) => new THREE.Vector3(p.x, 0.065, p.z));
+        const curve = new THREE.CatmullRomCurve3(allPts, false);
+        const aheadGeom = new THREE.TubeGeometry(curve, 160, 0.065, 6, false);
+        this.rinkRibbonGroup.add(
+          new THREE.Mesh(
+            aheadGeom,
+            new THREE.MeshBasicMaterial({
+              color: new THREE.Color(stage.accentSecondary),
+              transparent: true,
+              opacity: 0.36,
+              depthWrite: false,
+            }),
+          ),
+        );
+        const travGeom = new THREE.TubeGeometry(curve, 160, 0.11, 6, false);
+        this.rinkTravTotalIndices = travGeom.index ? travGeom.index.count : 0;
+        travGeom.setDrawRange(0, 0);
+        const travMesh = new THREE.Mesh(
+          travGeom,
+          new THREE.MeshBasicMaterial({
+            color: new THREE.Color(stage.accentPrimary),
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false,
+          }),
+        );
+        travMesh.position.y = 0.01;
+        this.rinkTravTube = travMesh;
+        this.rinkRibbonGroup.add(travMesh);
+      }
+    }
+    if (stage && this.rinkTravTube && this.rinkTravTotalIndices > 0) {
+      const radialTris = 6 * 6;
+      const segsDone = Math.floor(stage.pathProgress * 160);
+      this.rinkTravTube.geometry.setDrawRange(0, Math.min(this.rinkTravTotalIndices, segsDone * radialTris));
+    }
+
     const sig = snapshot.rinkElements
       .map((el) => `${el.kind}:${el.x.toFixed(1)},${el.z.toFixed(1)}:${el.active ? 1 : 0}:${el.closed ? 1 : 0}:${el.points.length}:${Math.round(el.progress * 20)}`)
       .join('|');
@@ -1035,28 +1088,29 @@ export class SynthwaveScene {
       this.clearGroup(this.rinkDynamicGroup);
 
       for (const el of snapshot.rinkElements) {
-        if (el.kind === 'ribbon' && el.points.length >= 2) {
+        if (el.kind === 'ribbon' && !stage && el.points.length >= 2) {
           const pts = el.points.map((p) => new THREE.Vector3(p.x, 0.09, p.z));
           const first = pts[0];
           if (el.closed && first) pts.push(first.clone());
           const curve = new THREE.CatmullRomCurve3(pts, false);
           const tube = new THREE.Mesh(
-            new THREE.TubeGeometry(curve, 128, 0.24, 8, false),
+            new THREE.TubeGeometry(curve, 128, 0.14, 8, false),
             new THREE.MeshBasicMaterial({
               color: el.progress >= 0.8 ? 0xffb800 : 0x00e5ff,
               transparent: true,
-              opacity: 0.88,
+              opacity: 0.82,
             }),
           );
           this.rinkDynamicGroup.add(tube);
         } else if (el.kind === 'launch_arc') {
           const ring = new THREE.Mesh(
-            new THREE.RingGeometry(el.radius * 0.72, el.radius, 36),
+            new THREE.RingGeometry(el.radius * 0.78, el.radius, 36),
             new THREE.MeshBasicMaterial({
-              color: el.active ? 0x39ff88 : 0x245e42,
+              color: el.active ? 0xff2bd6 : 0x45204d,
               transparent: true,
-              opacity: el.active ? 0.92 : 0.24,
+              opacity: el.active ? 0.68 : 0.18,
               side: THREE.DoubleSide,
+              depthWrite: false,
             }),
           );
           ring.rotation.x = -Math.PI / 2;
@@ -1064,11 +1118,11 @@ export class SynthwaveScene {
           this.rinkDynamicGroup.add(ring);
           if (el.active) {
             const inner = new THREE.Mesh(
-              new THREE.RingGeometry(el.radius * 0.35, el.radius * 0.48, 32),
+              new THREE.RingGeometry(el.radius * 0.35, el.radius * 0.5, 32),
               new THREE.MeshBasicMaterial({
                 color: 0x00e5ff,
                 transparent: true,
-                opacity: 0.78,
+                opacity: 0.76,
                 side: THREE.DoubleSide,
               }),
             );
@@ -1090,7 +1144,6 @@ export class SynthwaveScene {
           ring.position.set(el.x, 0.09, el.z);
           this.rinkDynamicGroup.add(ring);
           if (el.active) {
-            // Crisp ground-anchored pulsing target pool + inner accent ring (no unanchored mid-air cone!)
             const pool = new THREE.Mesh(
               new THREE.RingGeometry(0.45, el.radius * 0.78, 40),
               new THREE.MeshBasicMaterial({
@@ -1120,7 +1173,6 @@ export class SynthwaveScene {
             inner.position.set(el.x, 0.095, el.z);
             this.rinkDynamicGroup.add(inner);
 
-            // Low ground-anchored floating holo-ring gives 3D spatial elevation with zero sky-slashing cone!
             const holoRing = new THREE.Mesh(
               new THREE.TorusGeometry(el.radius * 0.62, 0.06, 8, 40),
               new THREE.MeshBasicMaterial({
@@ -1136,22 +1188,58 @@ export class SynthwaveScene {
           }
         } else if (el.kind === 'finale') {
           const disc = new THREE.Mesh(
-            new THREE.RingGeometry(0.4, el.radius, 40),
+            new THREE.RingGeometry(0.4, el.radius, 48),
             new THREE.MeshBasicMaterial({
-              color: 0xffb800,
+              color: 0xffd84d,
               transparent: true,
-              opacity: el.active ? 0.44 : 0.14,
+              opacity: el.active ? 0.46 : 0.18,
               side: THREE.DoubleSide,
             }),
           );
           disc.rotation.x = -Math.PI / 2;
           disc.position.set(0, 0.11, 0);
           this.rinkDynamicGroup.add(disc);
+          if (el.active) {
+            const sunburst = new THREE.Mesh(
+              new THREE.TorusGeometry(el.radius * 0.72, 0.09, 8, 48),
+              new THREE.MeshBasicMaterial({
+                color: 0xffd84d,
+                transparent: true,
+                opacity: 0.85,
+                depthWrite: false,
+              }),
+            );
+            sunburst.rotation.x = Math.PI / 2;
+            sunburst.position.set(0, 0.62, 0);
+            this.rinkDynamicGroup.add(sunburst);
+          }
+        }
+      }
+
+      // Add subtle gold spiral floor arcs for active hold cues
+      if (stage) {
+        for (const m of stage.cueMarkers) {
+          if (m.kind !== 'hold' || !m.active) continue;
+          const arc = new THREE.Mesh(
+            new THREE.RingGeometry(m.radius * 0.58, m.radius * 0.86, 28),
+            new THREE.MeshBasicMaterial({
+              color: 0xffb800,
+              transparent: true,
+              opacity: 0.64,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+            }),
+          );
+          arc.rotation.x = -Math.PI / 2;
+          arc.position.set(m.x, 0.075, m.z);
+          this.rinkDynamicGroup.add(arc);
         }
       }
     }
 
-    const pulse = 0.20 + 0.06 * Math.sin(elapsedSec * 4.2);
+    const beatLift = reducedMotion ? 0 : Math.max(0, 1 - snapshot.beatPhase * 4) * 0.08;
+    const hitLift = stage ? stage.hitPulseStrength * 0.12 : 0;
+    const pulse = Math.min(0.45, 0.2 + 0.05 * Math.sin(elapsedSec * 4.2) + beatLift + hitLift);
     for (const child of this.rinkDynamicGroup.children) {
       if (child.userData['pulse'] && child instanceof THREE.Mesh && child.material instanceof THREE.MeshBasicMaterial) {
         child.material.opacity = pulse;
@@ -1411,16 +1499,22 @@ export class SynthwaveScene {
       if (uOff && uOff.value instanceof THREE.Vector2) {
         uOff.value.set(0, 0);
       }
-      this.syncRinkElements(snapshot, elapsedSec);
+      this.syncRinkElements(snapshot, elapsedSec, reducedMotion);
 
       // Emit sparks at a fixed 60 Hz cadence so >= 120 Hz displays never wrap the 420-slot pool
       this.sparkAccum += dt;
-      if (skater.powersliding && skater.grounded && emitVfx && this.sparkAccum >= 1 / 60) {
+      const danceEmit =
+        skater.powersliding ||
+        skater.danceMove === 'hydroblade' ||
+        skater.danceMove === 'spiral' ||
+        skater.danceMove === 'finale_pose';
+      if (danceEmit && skater.grounded && emitVfx && this.sparkAccum >= 1 / 60) {
         this.sparkAccum = Math.min(this.sparkAccum - 1 / 60, 1 / 60);
         this.scratchBackDir.set(-Math.sin(skater.heading), 0.25, Math.cos(skater.heading));
         this.scratchSparkPos.set(skater.x, skater.y + 0.12, skater.z);
-        this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, skater.slideCharge, skater.slideCharge >= 0.7 ? 8 : 6);
-      } else if (!skater.powersliding) {
+        const charge = skater.danceMove === 'finale_pose' ? 1.0 : Math.max(0.55, skater.slideCharge);
+        this.particles.emitSparks(this.scratchSparkPos, this.scratchBackDir, charge, charge >= 0.8 ? 7 : 5);
+      } else if (!danceEmit) {
         this.sparkAccum = 0;
       }
 
@@ -1570,9 +1664,11 @@ export class SynthwaveScene {
       this.ghostMesh.root.visible = true;
       this.ghostMesh.root.position.copy(params.ghostState.pos);
       this.ghostMesh.root.rotation.set(0, params.ghostState.yaw, 0);
+      // Ghost proximity fade (fade out cleanly when overlapping hero in Figure rink)
       const ghostDist = params.ghostState.pos.distanceTo(this.skaterMesh.root.position);
-      const tProx = Math.max(0, Math.min(1, (ghostDist - 1.2) / 3.3));
-      this.ghostMesh.setGhostOpacityScale(0.22 + 0.78 * tProx);
+      const tProx = Math.max(0, Math.min(1, (ghostDist - 2.2) / 3.8));
+      const baseScale = snapshot.mode === 'figure' ? 0.55 : 1.0;
+      this.ghostMesh.setGhostOpacityScale((snapshot.mode === 'figure' ? tProx : 0.22 + 0.78 * tProx) * baseScale);
       if (params.ghostState.pose !== undefined) {
         this.ghostMesh.applyPoseCode(params.ghostState.pose);
       }
@@ -1608,6 +1704,7 @@ export class SynthwaveScene {
     this.disposeComposer();
     this.clearObstaclePool();
     this.clearGroup(this.trackGroup);
+    this.clearGroup(this.rinkRibbonGroup);
     this.clearGroup(this.rinkDynamicGroup);
     this.clearGroup(this.rinkGroup);
     this.clearGroup(this.mountainGroup);

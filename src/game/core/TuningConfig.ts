@@ -35,13 +35,18 @@ export interface TuningConfig {
     invulnAfterHitSec: number; // grace period after losing a shield
   };
   figure: {
-    durationSec: number; // 75s routine
+    durationSec: number; // 72s routine
     rinkHalfWidth: number; // half width along X (48m total -> 24)
     rinkHalfLength: number; // half length along Z (34m total -> 17)
     ribbonWidth: number; // forgiveness radius on flow ribbons
     spinZoneRadius: number; // spotlight spin ring radius
     finaleZoneRadius: number; // golden finale target radius
     fallPenaltyTech: number; // judge deduction per wipeout
+    perfectWindowSec: number; // ±s exact beat window
+    greatWindowSec: number; // ±s great beat window
+    goodWindowSec: number; // ±s good beat window
+    noteLookaheadSec: number; // seconds ahead notes appear on highway
+    misstepStylePenalty: number; // off-beat spam penalty to style score
   };
   downhill: {
     courseLengthM: number; // 2600m mountain descent
@@ -98,13 +103,18 @@ export const DEFAULT_TUNING: TuningConfig = {
     invulnAfterHitSec: 1.15,
   },
   figure: {
-    durationSec: 75,
+    durationSec: 72,
     rinkHalfWidth: 24,
     rinkHalfLength: 17,
     ribbonWidth: 2.1,
     spinZoneRadius: 4.2,
     finaleZoneRadius: 5.5,
-    fallPenaltyTech: 1.15,
+    fallPenaltyTech: 0.75,
+    perfectWindowSec: 0.055,
+    greatWindowSec: 0.115,
+    goodWindowSec: 0.175,
+    noteLookaheadSec: 1.9,
+    misstepStylePenalty: 0.12,
   },
   downhill: {
     courseLengthM: 2600,
@@ -221,6 +231,17 @@ export function validateTuning(cfg: TuningConfig): string[] {
   positive('figure.spinZoneRadius', cfg.figure.spinZoneRadius);
   positive('figure.finaleZoneRadius', cfg.figure.finaleZoneRadius);
   nonNeg('figure.fallPenaltyTech', cfg.figure.fallPenaltyTech);
+  positive('figure.perfectWindowSec', cfg.figure.perfectWindowSec);
+  positive('figure.greatWindowSec', cfg.figure.greatWindowSec);
+  positive('figure.goodWindowSec', cfg.figure.goodWindowSec);
+  if (cfg.figure.greatWindowSec < cfg.figure.perfectWindowSec) {
+    errors.push('figure.greatWindowSec must be >= figure.perfectWindowSec');
+  }
+  if (cfg.figure.goodWindowSec < cfg.figure.greatWindowSec) {
+    errors.push('figure.goodWindowSec must be >= figure.greatWindowSec');
+  }
+  minBound('figure.noteLookaheadSec', cfg.figure.noteLookaheadSec, 0.4);
+  nonNeg('figure.misstepStylePenalty', cfg.figure.misstepStylePenalty);
 
   minBound('downhill.courseLengthM', cfg.downhill.courseLengthM, 100);
   nonNeg('downhill.gravityBoost', cfg.downhill.gravityBoost);

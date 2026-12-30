@@ -1,25 +1,37 @@
-import { SeededRandom } from '../core/prng';
-import {
-  awardComboAndFlow,
-  createInitialSkaterState,
-  launchFromRamp,
-  stepSkaterPhysics,
-} from '../core/SkaterPhysics';
+import { awardComboAndFlow, createInitialSkaterState } from '../core/SkaterPhysics';
 import type { TuningConfig } from '../core/TuningConfig';
 import type {
   CrashHotspot,
+  FigureDanceMove,
+  FigureDifficultyId,
+  FigureRhythmCueObs,
+  FigureRhythmStats,
+  FigureRoutineId,
   GameModeId,
   GeometryAuditIssue,
   InputFrame,
   JudgeScores,
   PlaytestObservation,
-  RinkTargetLookahead,
+  RhythmJudgment,
+  RhythmLane,
   RunResult,
   SkaterState,
   SkidMarkSample,
   TrickEvent,
 } from '../core/types';
+import {
+  auditFigureChart,
+  generateFigureChart,
+  getFigureDifficultyDef,
+  getFigureRoutineDef,
+  sampleChoreoPath,
+  type GeneratedFigureChart,
+  type RhythmNote,
+} from './FigureChart';
 import type {
+  FigureRhythmJudgmentHud,
+  FigureRhythmNoteRender,
+  FigureStageCueMarker,
   MiniGameMode,
   ModeHudSnapshot,
   ModeRenderSnapshot,
@@ -27,27 +39,12 @@ import type {
   ModeStepEvents,
 } from './MiniGameMode';
 
-interface RibbonElement {
-  id: number;
-  points: Array<{ x: number; z: number }>;
-  hitFlags: boolean[];
-  active: boolean;
-  progress: number;
-}
-
-interface ZoneElement {
-  id: number;
-  kind: 'launch_arc' | 'spotlight';
-  x: number;
-  z: number;
-  radius: number;
-  active: boolean;
-  progress: number; // 0..1 completion
-  cooldownSec: number;
-}
-
-const FIGURE_BPM = 124;
 const SKID_MAX_AGE_SEC = 3.2;
+const ACT_LABELS: readonly [string, string, string] = [
+  'ACT 1 · OPENING STEPS',
+  'ACT 2 · SHOWCASE',
+  'ACT 3 · FINALE',
+];
 
 export const FIGURE_GRADE_THRESHOLDS: ReadonlyArray<{ readonly grade: JudgeScores['grade']; readonly min: number }> = [
   { grade: 'S+', min: 27.5 },
@@ -78,12 +75,27 @@ export function formatNextRank(total: number): string {
   return fallback;
 }
 
+interface RuntimeNote {
+  note: RhythmNote;
+  state: 'pending' | 'holding' | 'hit' | 'missed';
+  holdProgress: number;
+  holdElapsedSec: number;
+  holdMissGraceSec: number;
+  tapsDone: number;
+  worldX: number;
+  worldZ: number;
+}
+
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 function round1(v: number): number {
   return Math.round(v * 10) / 10;
+}
+
+function wrapAngleRad(a: number): number {
+  return (((a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
 }
 
 export class FigureFreestyleMode implements MiniGameMode {
@@ -93,26 +105,53 @@ export class FigureFreestyleMode implements MiniGameMode {
   readonly spline = null;
 
   private seed = 1;
-  private rng = new SeededRandom(1);
-  private ribbons: RibbonElement[] = [];
-  private activeRibbonIdx = 0;
-  private zones: ZoneElement[] = [];
+  private routineId: FigureRoutineId = 'neon_disco';
+  private difficulty: FigureDifficultyId = 'freestyle';
+  private chart!: GeneratedFigureChart;
+  private runtimeNotes: RuntimeNote[] = [];
+  private pathPoints: Array<{ x: number; z: number }> = [];
   private skidMarks: SkidMarkSample[] = [];
   private crashHotspots: CrashHotspot[] = [];
   private callouts: TrickEvent[] = [];
-  private finished = false;
-  private beatAccumSec = 0;
-  private skidAccum = 0;
 
-  private ribbonsCompleted = 0;
-  private ribbonNodesHit = 0;
-  private totalRibbonNodes = 1;
-  private spotlightSpinSec = 0;
-  private finaleActive = false;
-  private finaleTriggered = false;
-  private wallHits = 0;
-  private launchBoostsHit = 0;
+  private finished = false;
+  private skidAccum = 0;
+  private lastJudgment: FigureRhythmJudgmentHud | null = null;
+  private judgmentSeq = 0;
+  private hitPulseColor = 0x00e5ff;
+  private hitPulseStrength = 0;
+
+  // Dance move & air animation state
+  private activeMove: FigureDanceMove = 'glide';
+  private activeMoveTimer = 0;
+  private activeMoveDuration = 0.5;
+  private activeMoveSide: -1 | 1 = 1;
+  private activeMoveLabel = 'GLIDE';
+  private airJumpTimer = 0;
+  private airJumpDuration = 0;
+  private airJumpPeakY = 0;
+  private airJumpTargetSpinDeg = 0;
+  private stumbleTimer = 0;
+
+  // Rhythm scoring & anti-mash telemetry
+  private perfectCount = 0;
+  private greatCount = 0;
+  private goodCount = 0;
+  private missCount = 0;
+  private missteps = 0;
+  private consecutiveMisses = 0;
+  private holdsTotal = 0;
+  private holdsCompleted = 0;
+  private spinBurstsTotal = 0;
+  private spinBurstsCompleted = 0;
   private highSpinJumpCount = 0;
+  private finaleTriggered = false;
+  private finaleAnnounced = false;
+  private lastLaneHeld: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+  private prevLegacySteerSign: -1 | 0 | 1 = 0;
+  private prevLegacySlide = false;
+  private prevLegacyDuck = false;
+  private prevSpinTapSide: -1 | 1 = 1;
 
   private moveCounts = {
     carveFrames: 0,
@@ -122,33 +161,110 @@ export class FigureFreestyleMode implements MiniGameMode {
     pushOrSpinCount: 0,
   };
 
+  configureRoutine(routineId: FigureRoutineId, difficulty: FigureDifficultyId): void {
+    this.routineId = routineId;
+    this.difficulty = difficulty;
+  }
+
+  getRoutineId(): FigureRoutineId {
+    return this.routineId;
+  }
+
+  getDifficulty(): FigureDifficultyId {
+    return this.difficulty;
+  }
+
+  private getTimingWindows(): { perfect: number; great: number; good: number } {
+    const scale = getFigureDifficultyDef(this.difficulty).windowScale;
+    return {
+      perfect: this.tuning.figure.perfectWindowSec * scale,
+      great: this.tuning.figure.greatWindowSec * scale,
+      good: this.tuning.figure.goodWindowSec * scale,
+    };
+  }
+
   init(seed: number, tuning: TuningConfig): void {
     this.seed = seed >>> 0;
-    this.rng = new SeededRandom(this.seed ^ 0x5f3759df);
     this.tuning = tuning;
+    this.chart = generateFigureChart(this.routineId, this.difficulty, this.seed, tuning);
+
+    const hw = tuning.figure.rinkHalfWidth;
+    const hl = tuning.figure.rinkHalfLength;
+    this.pathPoints = [];
+    const pathSamples = 128;
+    for (let i = 0; i <= pathSamples; i += 1) {
+      const p = sampleChoreoPath(this.routineId, i / pathSamples, hw, hl);
+      this.pathPoints.push({ x: p.x, z: p.z });
+    }
+
+    this.runtimeNotes = this.chart.notes.map((note) => {
+      const p = sampleChoreoPath(this.routineId, clamp(note.timeSec / this.chart.durationSec, 0, 1), hw, hl);
+      return {
+        note,
+        state: 'pending',
+        holdProgress: 0,
+        holdElapsedSec: 0,
+        holdMissGraceSec: 0,
+        tapsDone: 0,
+        worldX: p.x,
+        worldZ: p.z,
+      };
+    });
+
+    this.holdsTotal = this.runtimeNotes.filter((r) => r.note.kind === 'hold').length;
+    this.spinBurstsTotal = this.runtimeNotes.filter((r) => r.note.kind === 'spin_burst').length;
+
+    const start = sampleChoreoPath(this.routineId, 0, hw, hl);
     this.skater = createInitialSkaterState('rink', tuning.physics.baseSpeed);
-    this.skater.x = 0;
-    this.skater.z = Math.min(8, tuning.figure.rinkHalfLength * 0.48);
-    this.skater.heading = 0;
-    this.skater.speed = Math.max(9.5, tuning.physics.baseSpeed * 0.56);
-    this.skater.forwardVelX = 0;
-    this.skater.forwardVelZ = -this.skater.speed;
+    this.skater.x = start.x;
+    this.skater.z = start.z;
+    this.skater.heading = start.heading;
+    this.skater.speed = 11.5;
+    this.skater.forwardVelX = Math.sin(start.heading) * this.skater.speed;
+    this.skater.forwardVelZ = -Math.cos(start.heading) * this.skater.speed;
+    this.skater.danceMove = 'glide';
+    this.skater.danceMoveProgress = 0;
+    this.skater.danceMoveSide = 1;
+    this.skater.stumbleTimer = 0;
 
     this.skidMarks = [];
     this.crashHotspots = [];
     this.callouts = [];
     this.finished = false;
-    this.beatAccumSec = 0;
     this.skidAccum = 0;
+    this.lastJudgment = null;
+    this.judgmentSeq = 0;
+    this.hitPulseColor = getFigureRoutineDef(this.routineId).accentPrimaryHex;
+    this.hitPulseStrength = 0;
 
-    this.ribbonsCompleted = 0;
-    this.ribbonNodesHit = 0;
-    this.spotlightSpinSec = 0;
-    this.finaleActive = false;
-    this.finaleTriggered = false;
-    this.wallHits = 0;
-    this.launchBoostsHit = 0;
+    this.activeMove = 'glide';
+    this.activeMoveTimer = 0;
+    this.activeMoveDuration = 0.5;
+    this.activeMoveSide = 1;
+    this.activeMoveLabel = 'GLIDE';
+    this.airJumpTimer = 0;
+    this.airJumpDuration = 0;
+    this.airJumpPeakY = 0;
+    this.airJumpTargetSpinDeg = 0;
+    this.stumbleTimer = 0;
+
+    this.perfectCount = 0;
+    this.greatCount = 0;
+    this.goodCount = 0;
+    this.missCount = 0;
+    this.missteps = 0;
+    this.consecutiveMisses = 0;
+    this.holdsCompleted = 0;
+    this.spinBurstsCompleted = 0;
     this.highSpinJumpCount = 0;
+    this.finaleTriggered = false;
+    this.finaleAnnounced = false;
+    this.lastLaneHeld = [false, false, false, false];
+    this.prevLegacySteerSign = 0;
+    this.prevLegacySlide = false;
+    this.prevLegacyDuck = false;
+    this.prevSpinTapSide = 1;
+
     this.moveCounts = {
       carveFrames: 0,
       jumpCount: 0,
@@ -156,125 +272,176 @@ export class FigureFreestyleMode implements MiniGameMode {
       powerslideCount: 0,
       pushOrSpinCount: 0,
     };
-
-    this.buildChoreography();
   }
 
-  private buildChoreography(): void {
-    const rx = Math.max(6, this.tuning.figure.rinkHalfWidth - 5.5);
-    const rz = Math.max(5, this.tuning.figure.rinkHalfLength - 4.5);
-    const phase = this.rng.range(0, Math.PI * 2);
-
-    // 1. Figure-8 Ribbon
-    const fig8Pts: Array<{ x: number; z: number }> = [];
-    const n8 = 18;
-    for (let i = 0; i < n8; i += 1) {
-      const t = (i / n8) * Math.PI * 2 + phase * 0.15;
-      fig8Pts.push({
-        x: Math.sin(t) * rx * 0.82,
-        z: Math.sin(t * 2) * rz * 0.72,
-      });
+  private resolveInputChannel(input: InputFrame): {
+    pressed: [boolean, boolean, boolean, boolean];
+    held: [boolean, boolean, boolean, boolean];
+  } {
+    if (input.rhythm) {
+      return {
+        pressed: [
+          Boolean(input.rhythm.pressed[0]),
+          Boolean(input.rhythm.pressed[1]),
+          Boolean(input.rhythm.pressed[2]),
+          Boolean(input.rhythm.pressed[3]),
+        ],
+        held: [
+          Boolean(input.rhythm.held[0]),
+          Boolean(input.rhythm.held[1]),
+          Boolean(input.rhythm.held[2]),
+          Boolean(input.rhythm.held[3]),
+        ],
+      };
     }
 
-    // 2. Wide Sweeping Oval Ribbon
-    const ovalPts: Array<{ x: number; z: number }> = [];
-    const nOval = 16;
-    for (let i = 0; i < nOval; i += 1) {
-      const t = (i / nOval) * Math.PI * 2;
-      ovalPts.push({
-        x: Math.cos(t) * rx * 0.9,
-        z: Math.sin(t) * rz * 0.85,
-      });
-    }
+    // Legacy InputFrame fallback (supports simplified tests & older callers)
+    const steerSign: -1 | 0 | 1 = input.steer < -0.35 ? -1 : input.steer > 0.35 ? 1 : 0;
+    const pLeft = steerSign === -1 && this.prevLegacySteerSign !== -1;
+    const pRight = steerSign === 1 && this.prevLegacySteerSign !== 1;
+    const pDown = (input.duckHeld && !this.prevLegacyDuck) || (input.powerslideHeld && !this.prevLegacySlide);
+    const pUp = input.jumpPressed || (this.isFinaleWindowOpen() && input.powerslideHeld && !this.prevLegacySlide);
+    const pushLeft = input.pushTap && this.prevSpinTapSide === 1;
+    const pushRight = input.pushTap && this.prevSpinTapSide === -1;
+    if (input.pushTap) this.prevSpinTapSide = this.prevSpinTapSide === 1 ? -1 : 1;
 
-    // 3. Diagonal Star / S-Arc Ribbon
-    const arcPts: Array<{ x: number; z: number }> = [];
-    const nArc = 14;
-    for (let i = 0; i < nArc; i += 1) {
-      const u = i / (nArc - 1);
-      arcPts.push({
-        x: (-0.82 + u * 1.64) * rx,
-        z: Math.sin(u * Math.PI * 2) * rz * 0.7,
-      });
-    }
+    this.prevLegacySteerSign = steerSign;
+    this.prevLegacyDuck = input.duckHeld;
+    this.prevLegacySlide = input.powerslideHeld;
 
-    this.ribbons = [fig8Pts, ovalPts, arcPts].map((points, idx) => ({
-      id: idx + 1,
-      points,
-      hitFlags: points.map(() => false),
-      active: idx === 0,
-      progress: 0,
-    }));
-    this.activeRibbonIdx = 0;
-    this.totalRibbonNodes = this.ribbons.reduce((acc, r) => acc + r.points.length, 0);
-
-    // Choreography Zones: 2 Jump-Spin Launch Arcs + 2 Pulsing Spotlight Spin Rings
-    const lx = rx * 0.52;
-    const lz = rz * 0.35;
-    this.zones = [
-      {
-        id: 101,
-        kind: 'launch_arc',
-        x: -lx,
-        z: -lz,
-        radius: 3.1,
-        active: true,
-        progress: 0,
-        cooldownSec: 0,
-      },
-      {
-        id: 102,
-        kind: 'launch_arc',
-        x: lx,
-        z: lz,
-        radius: 3.1,
-        active: true,
-        progress: 0,
-        cooldownSec: 0,
-      },
-      {
-        id: 201,
-        kind: 'spotlight',
-        x: this.rng.range(-4, 4),
-        z: -rz * 0.45,
-        radius: this.tuning.figure.spinZoneRadius,
-        active: true,
-        progress: 0,
-        cooldownSec: 0,
-      },
-      {
-        id: 202,
-        kind: 'spotlight',
-        x: this.rng.range(-4, 4),
-        z: rz * 0.42,
-        radius: this.tuning.figure.spinZoneRadius,
-        active: true,
-        progress: 0,
-        cooldownSec: 0,
-      },
-    ];
+    return {
+      pressed: [pLeft || pushLeft, pDown, pUp, pRight || pushRight],
+      held: [steerSign === -1, input.duckHeld || input.powerslideHeld, input.jumpHeld, steerSign === 1],
+    };
   }
 
-  private getBeatDeltaSec(): number {
-    const beatPeriod = 60 / FIGURE_BPM;
-    const pos = this.beatAccumSec % beatPeriod;
-    return Math.min(pos, beatPeriod - pos);
+  private getActiveSpinBurst(): RuntimeNote | null {
+    const t = this.skater.elapsedSec;
+    for (const rn of this.runtimeNotes) {
+      if (rn.note.kind !== 'spin_burst') continue;
+      if (rn.state === 'hit' || rn.state === 'missed') continue;
+      if (t >= rn.note.timeSec - 0.12 && t <= rn.note.timeSec + rn.note.durationSec + 0.15) {
+        return rn;
+      }
+    }
+    return null;
   }
 
-  private isInSpotlight(): boolean {
-    if (this.finaleActive) return false;
-    return this.zones.some(
-      (z) =>
-        z.kind === 'spotlight' &&
-        z.active &&
-        Math.hypot(this.skater.x - z.x, this.skater.z - z.z) <= z.radius,
+  private isInSpinBurstCooldown(t: number): boolean {
+    for (const rn of this.runtimeNotes) {
+      if (rn.note.kind !== 'spin_burst' || rn.state !== 'hit') continue;
+      if (t >= rn.note.timeSec - 0.12 && t <= rn.note.timeSec + rn.note.durationSec + 0.18) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isFinaleWindowOpen(): boolean {
+    const fin = this.runtimeNotes.find((r) => r.note.kind === 'finale');
+    if (!fin || fin.state === 'hit' || fin.state === 'missed') return false;
+    return this.skater.elapsedSec >= fin.note.timeSec - 0.9;
+  }
+
+  private setDanceMove(move: FigureDanceMove, durationSec: number, label: string, side: -1 | 1 = 1): void {
+    this.activeMove = move;
+    this.activeMoveDuration = Math.max(0.15, durationSec);
+    this.activeMoveTimer = this.activeMoveDuration;
+    this.activeMoveLabel = label;
+    this.activeMoveSide = side;
+  }
+
+  private pushCallout(ev: TrickEvent): void {
+    this.callouts.push(ev);
+    if (this.callouts.length > 6) this.callouts.shift();
+  }
+
+  private recordJudgment(label: RhythmJudgment, offsetSec: number, lane: RhythmLane, colorHex: number): void {
+    this.judgmentSeq += 1;
+    this.lastJudgment = {
+      label,
+      timingOffsetMs: Math.round(offsetSec * 1000),
+      lane,
+      seq: this.judgmentSeq,
+    };
+    this.hitPulseColor = colorHex;
+    this.hitPulseStrength = label === 'miss' ? 0.55 : label === 'perfect' ? 1.0 : 0.72;
+  }
+
+  private applyTimingPoints(
+    judgment: Exclude<RhythmJudgment, 'miss'>,
+    basePts: number,
+    flowGain: number,
+    label: string,
+    events: TrickEvent[],
+  ): number {
+    const mult = judgment === 'perfect' ? 1.0 : judgment === 'great' ? 0.75 : 0.45;
+    if (judgment === 'perfect') this.perfectCount += 1;
+    else if (judgment === 'great') this.greatCount += 1;
+    else this.goodCount += 1;
+
+    this.consecutiveMisses = 0;
+    const pts = awardComboAndFlow(
+      this.skater,
+      this.tuning.physics,
+      Math.round(basePts * mult),
+      flowGain * mult,
+      true,
+      events,
     );
+    const evType =
+      judgment === 'perfect'
+        ? 'rhythm_perfect'
+        : judgment === 'great'
+          ? 'rhythm_great'
+          : 'rhythm_good';
+    const ev: TrickEvent = {
+      type: evType,
+      label,
+      points: pts,
+      timestampSec: this.skater.elapsedSec,
+    };
+    events.push(ev);
+    this.pushCallout(ev);
+    return pts;
   }
 
-  private isInFinaleZone(): boolean {
-    return (
-      Math.hypot(this.skater.x, this.skater.z) <= this.tuning.figure.finaleZoneRadius
-    );
+  private triggerMiss(rn: RuntimeNote, label: string, events: TrickEvent[], isFallTrigger: boolean): void {
+    rn.state = 'missed';
+    this.missCount += 1;
+    this.consecutiveMisses += 1;
+    this.skater.combo = 1;
+    this.skater.comboTimer = 0;
+    this.stumbleTimer = 0.42;
+    this.setDanceMove('stumble', 0.42, 'STUMBLE', rn.note.lane === 0 ? -1 : 1);
+    this.recordJudgment('miss', 0, rn.note.lane, 0xff3b5c);
+
+    const isFall = isFallTrigger || this.consecutiveMisses >= 3;
+    if (isFall) {
+      this.consecutiveMisses = 0;
+      this.skater.wipeoutCount += 1;
+      this.skater.wipeoutTimer = 0.45;
+      this.crashHotspots.push({
+        s: this.skater.distanceM,
+        x: this.skater.x,
+        z: this.skater.z,
+        reason: label,
+        speed: this.skater.speed,
+        curvature: 0,
+      });
+    }
+    const ev: TrickEvent = {
+      type: 'rhythm_miss',
+      label: isFall ? `${label} (FALL)` : label,
+      points: 0,
+      timestampSec: this.skater.elapsedSec,
+    };
+    events.push(ev);
+    this.pushCallout(ev);
+  }
+
+  private getBeatDuration(): number {
+    return this.chart.beatDurationSec;
   }
 
   step(dt: number, input: InputFrame): ModeStepEvents {
@@ -290,243 +457,401 @@ export class FigureFreestyleMode implements MiniGameMode {
       };
     }
 
-    this.beatAccumSec += dt;
-    const inSpotlight = this.isInSpotlight();
+    const s = this.skater;
+    const events: TrickEvent[] = [];
+    const windows = this.getTimingWindows();
+    const { pressed, held } = this.resolveInputChannel(input);
+    this.lastLaneHeld = [...held];
 
-    // Update finale activation in final 10 seconds
-    const remainingSec = Math.max(0, this.tuning.figure.durationSec - this.skater.elapsedSec);
-    if (!this.finaleActive && remainingSec <= 10) {
-      this.finaleActive = true;
+    s.elapsedSec += dt;
+    if (s.wipeoutTimer > 0) s.wipeoutTimer = Math.max(0, s.wipeoutTimer - dt);
+    if (s.invulnTimer > 0) s.invulnTimer = Math.max(0, s.invulnTimer - dt);
+    if (this.stumbleTimer > 0) this.stumbleTimer = Math.max(0, this.stumbleTimer - dt);
+    if (this.hitPulseStrength > 0) this.hitPulseStrength = Math.max(0, this.hitPulseStrength - dt * 2.6);
+
+    // Flow Overdrive decay
+    if (s.flowActive) {
+      s.flowTimeTotal += dt;
+      s.flowTimer -= dt;
+      s.flowMeter = clamp(s.flowTimer / Math.max(0.1, this.tuning.physics.flowDurationSec), 0, 1);
+      if (s.flowTimer <= 0) {
+        s.flowActive = false;
+        s.flowTimer = 0;
+        s.flowMeter = 0;
+        events.push({ type: 'flow_exit', label: 'FLOW ENDED', points: 0, timestampSec: s.elapsedSec });
+      }
+    }
+
+    // Combo decay only after generous rhythm phrase gap
+    if (s.combo > 1) {
+      s.comboTimer -= dt;
+      if (s.comboTimer <= 0) {
+        s.combo = 1;
+        s.comboTimer = 0;
+      }
+    }
+
+    // Announce Golden Finale approach inside final 4 seconds
+    const finNote = this.runtimeNotes.find((r) => r.note.kind === 'finale');
+    if (finNote && !this.finaleAnnounced && s.elapsedSec >= finNote.note.timeSec - 3.6) {
+      this.finaleAnnounced = true;
       this.pushCallout({
         type: 'finale_stop',
-        label: 'FINALE: SLIDE CENTER!',
+        label: 'FINALE POSE READY!',
         points: 0,
-        timestampSec: this.skater.elapsedSec,
+        timestampSec: s.elapsedSec,
       });
     }
 
-    // Track move diversity inputs (gated on accepted skater states below)
-    if (this.skater.wipeoutTimer <= 0 && Math.abs(input.steer) > 0.25) {
-      this.moveCounts.carveFrames += 1;
-    }
-
-    // Gentle skating target cruise inside open rink
-    const physOut = stepSkaterPhysics(this.skater, input, {
-      dt,
-      tuning: this.tuning.physics,
-      rinkHalfWidth: this.tuning.figure.rinkHalfWidth,
-      rinkHalfLength: this.tuning.figure.rinkHalfLength,
-      beatDeltaSec: this.getBeatDeltaSec(),
-      beatWindowSec: 0.16,
-      inSpotlight,
-      targetCruiseSpeed: Math.max(10.5, this.tuning.physics.baseSpeed * 0.68),
-    });
-
-    if (physOut.hitRinkWall) {
-      this.wallHits += 1;
-    }
-    if (physOut.startedPowerslide) this.moveCounts.powerslideCount += 1;
-    if (this.skater.ducking) this.moveCounts.duckFrames += 1;
-
-    const events = [...physOut.events];
-    for (const ev of events) {
-      if (ev.type === 'jump') this.moveCounts.jumpCount += 1;
-      if (ev.type === 'clean_land' && (ev.magnitude ?? 0) >= 540) {
-        this.highSpinJumpCount += 1;
-      }
-      if (ev.type === 'perfect_push' || ev.type === 'good_push' || ev.type === 'spotlight_spin') {
-        this.moveCounts.pushOrSpinCount += 1;
-      }
-      if (ev.type === 'wipeout') {
-        this.crashHotspots.push({
-          s: this.skater.distanceM,
-          x: this.skater.x,
-          z: this.skater.z,
-          reason: ev.label,
-          speed: this.skater.speed,
-          curvature: 0,
+    // 1. Evaluate Spotlight Spin Burst taps (multi-tap freestyle stage!)
+    const activeBurst = this.getActiveSpinBurst();
+    const anyPressed = pressed[0] || pressed[1] || pressed[2] || pressed[3];
+    const consumedLanes: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+    if (activeBurst && anyPressed) {
+      const tapCount = (pressed[0] ? 1 : 0) + (pressed[1] ? 1 : 0) + (pressed[2] ? 1 : 0) + (pressed[3] ? 1 : 0);
+      activeBurst.tapsDone += tapCount;
+      consumedLanes[0] = true;
+      consumedLanes[1] = true;
+      consumedLanes[2] = true;
+      consumedLanes[3] = true;
+      this.moveCounts.pushOrSpinCount += tapCount;
+      s.spinRpm = clamp(s.spinRpm + 48 * tapCount, 0, 360);
+      this.setDanceMove('spotlight_spin', 0.45, `SPIN ${Math.round(s.spinRpm)} RPM`, 1);
+      const target = activeBurst.note.targetTaps ?? 5;
+      if (activeBurst.tapsDone >= target && activeBurst.state === 'pending') {
+        activeBurst.state = 'hit';
+        this.spinBurstsCompleted += 1;
+        const pts = this.applyTimingPoints('perfect', 420, 0.28, 'SPOTLIGHT CLIMAX!', events);
+        events.push({
+          type: 'rhythm_spin_complete',
+          label: 'SPOTLIGHT CLIMAX!',
+          points: pts,
+          timestampSec: s.elapsedSec,
+          magnitude: Math.round(s.spinRpm),
         });
-      }
-      if (ev.points > 0 || ev.type === 'wipeout' || ev.type === 'powerslide_start') {
-        this.pushCallout(ev);
+        this.recordJudgment('perfect', 0, 0, 0xffb800);
+      } else {
+        const pts = awardComboAndFlow(s, this.tuning.physics, 55 * tapCount, 0.05, false, events);
+        events.push({
+          type: 'spotlight_spin',
+          label: `SPIN ${activeBurst.tapsDone}/${target}`,
+          points: pts,
+          timestampSec: s.elapsedSec,
+          magnitude: Math.round(s.spinRpm),
+        });
+        this.recordJudgment('great', 0, 0, 0xff2bd6);
       }
     }
 
-    // Cool down launch zones
-    for (const z of this.zones) {
-      if (z.cooldownSec > 0) z.cooldownSec = Math.max(0, z.cooldownSec - dt);
-    }
+    // 2. Evaluate lane rising edges against earliest pending note on that lane
+    const t = s.elapsedSec;
+    for (let laneIdx = 0; laneIdx < 4; laneIdx += 1) {
+      const lane = laneIdx as RhythmLane;
+      if (!pressed[lane] || consumedLanes[lane]) continue;
 
-    // Check Floor Flow Ribbon tracing
-    const ribbon = this.ribbons[this.activeRibbonIdx];
-    if (ribbon) {
-      const tol = this.tuning.figure.ribbonWidth;
-      let hitAny = 0;
-      for (let i = 0; i < ribbon.points.length; i += 1) {
-        if (ribbon.hitFlags[i]) {
-          hitAny += 1;
+      let candidate: RuntimeNote | null = null;
+      let bestAbs = Infinity;
+      for (const rn of this.runtimeNotes) {
+        if (rn.state !== 'pending' || rn.note.kind === 'spin_burst') continue;
+        // Allow finale to respond to its lane (▲) or simultaneous edge strike in easy/normal
+        const laneMatch =
+          rn.note.lane === lane ||
+          (rn.note.kind === 'finale' && this.difficulty !== 'championship');
+        if (!laneMatch) continue;
+        const diff = t - rn.note.timeSec;
+        const absDiff = Math.abs(diff);
+        if (absDiff <= windows.good && absDiff < bestAbs) {
+          bestAbs = absDiff;
+          candidate = rn;
+        }
+      }
+
+      if (!candidate) {
+        // Ignore trailing rapid taps inside an already-completed spin_burst window
+        if (this.isInSpinBurstCooldown(t)) {
+          s.spinRpm = clamp(s.spinRpm + 18, 0, 360);
           continue;
         }
-        const pt = ribbon.points[i];
-        if (pt && Math.hypot(this.skater.x - pt.x, this.skater.z - pt.z) <= tol) {
-          ribbon.hitFlags[i] = true;
-          hitAny += 1;
-          this.ribbonNodesHit += 1;
-          const pts = awardComboAndFlow(
-            this.skater,
-            this.tuning.physics,
-            65,
-            0.065,
-            true,
-            events,
+        // Off-beat mash penalty (only once notes have begun & not during finale celebration)
+        if (t > 1.2 && !this.finaleTriggered) {
+          this.missteps += 1;
+          s.combo = 1;
+          s.comboTimer = 0;
+          if (!s.flowActive) {
+            s.flowMeter = Math.max(0, s.flowMeter - 0.08);
+          }
+          this.stumbleTimer = 0.24;
+          this.setDanceMove('stumble', 0.24, 'OFF-BEAT', lane === 0 ? -1 : 1);
+          this.recordJudgment('miss', 0, lane, 0xff3b5c);
+        }
+        continue;
+      }
+
+      const offsetSec = t - candidate.note.timeSec;
+      const absOff = Math.abs(offsetSec);
+      const judgment: Exclude<RhythmJudgment, 'miss'> =
+        absOff <= windows.perfect ? 'perfect' : absOff <= windows.great ? 'great' : 'good';
+      const colorHex =
+        judgment === 'perfect' ? 0xffb800 : judgment === 'great' ? 0x00e5ff : 0x39ff88;
+      this.recordJudgment(judgment, offsetSec, lane, colorHex);
+
+      if (candidate.note.kind === 'step') {
+        candidate.state = 'hit';
+        const isLeft = lane === 0;
+        this.moveCounts.carveFrames += 24;
+        s.perfectPushCount += judgment === 'perfect' ? 1 : 0;
+        const holdingNow = this.runtimeNotes.some((x) => x.state === 'holding');
+        if (!holdingNow) {
+          this.setDanceMove(
+            isLeft ? 'edge_left' : 'edge_right',
+            this.chart.beatDurationSec * 0.95,
+            judgment === 'perfect' ? 'PERFECT EDGE!' : isLeft ? 'LEFT EDGE' : 'RIGHT EDGE',
+            isLeft ? -1 : 1,
           );
-          if (hitAny === ribbon.points.length) {
-            ribbon.active = false;
-            this.ribbonsCompleted += 1;
-            const bonus = awardComboAndFlow(
-              this.skater,
-              this.tuning.physics,
-              420,
-              0.24,
-              true,
-              events,
-            );
+        }
+        this.applyTimingPoints(judgment, 120, 0.08, `${judgment.toUpperCase()} EDGE`, events);
+      } else if (candidate.note.kind === 'hold') {
+        candidate.state = 'holding';
+        candidate.holdElapsedSec = 0;
+        candidate.holdMissGraceSec = 0;
+        const isHydro = candidate.note.styleTag === 'hydroblade';
+        this.moveCounts.duckFrames += 18;
+        this.setDanceMove(
+          isHydro ? 'hydroblade' : 'spiral',
+          Math.max(0.5, candidate.note.durationSec),
+          isHydro ? 'HYDROBLADE!' : 'SPIRAL HOLD!',
+          1,
+        );
+        this.applyTimingPoints(
+          judgment,
+          140,
+          0.1,
+          isHydro ? 'HYDROBLADE!' : 'SPIRAL!',
+          events,
+        );
+      } else if (candidate.note.kind === 'jump') {
+        candidate.state = 'hit';
+        const spinDeg = candidate.note.spinDeg ?? 360;
+        this.moveCounts.jumpCount += 1;
+        s.cleanJumpCount += 1;
+        const achievedDeg = judgment === 'good' ? Math.max(360, spinDeg - 180) : spinDeg;
+        if (achievedDeg > s.maxSingleSpinDeg) s.maxSingleSpinDeg = achievedDeg;
+        if (achievedDeg >= 540) this.highSpinJumpCount += 1;
+
+        this.airJumpDuration = 0.72 + (achievedDeg >= 720 ? 0.16 : 0.0);
+        this.airJumpTimer = this.airJumpDuration;
+        this.airJumpPeakY = 2.0 + (achievedDeg >= 720 ? 0.65 : 0.0);
+        this.airJumpTargetSpinDeg = achievedDeg;
+        const moveLabel =
+          achievedDeg >= 1080
+            ? 'TRIPLE AXEL!'
+            : achievedDeg >= 720
+              ? 'DOUBLE AXEL!'
+              : achievedDeg >= 540
+                ? '540° SALCHOW!'
+                : '360° AXEL!';
+        this.setDanceMove('axel_jump', this.airJumpDuration, moveLabel, 1);
+        this.applyTimingPoints(judgment, 220 + achievedDeg * 0.25, 0.2, moveLabel, events);
+      } else if (candidate.note.kind === 'finale') {
+        candidate.state = 'hit';
+        this.finaleTriggered = true;
+        this.moveCounts.powerslideCount += 1;
+        s.powerslideCount += 1;
+        this.setDanceMove('finale_pose', 3.0, 'FINALE POSE!!', 1);
+        const pts = this.applyTimingPoints(judgment, 760, 0.45, 'FINALE POSE!!', events);
+        events.push({
+          type: 'finale_stop',
+          label: 'FINALE POSE!!',
+          points: pts,
+          timestampSec: s.elapsedSec,
+        });
+      }
+    }
+
+    // 3. Update active Hold notes & detect expired misses
+    for (const rn of this.runtimeNotes) {
+      if (rn.state === 'holding') {
+        const dur = Math.max(0.15, rn.note.durationSec);
+        const holdInputActive = input.rhythm
+          ? held[rn.note.lane]
+          : held[rn.note.lane] || input.powerslideHeld || input.duckHeld;
+        if (holdInputActive) {
+          rn.holdMissGraceSec = 0;
+          rn.holdElapsedSec = Math.min(dur, rn.holdElapsedSec + dt);
+          rn.holdProgress = clamp(rn.holdElapsedSec / dur, 0, 1);
+          this.moveCounts.duckFrames += 1;
+          s.powersliding = rn.note.styleTag === 'hydroblade';
+          s.slideCharge = rn.holdProgress;
+          s.ducking = rn.note.styleTag === 'hydroblade';
+          s.score += Math.round(65 * dt * s.combo * (s.flowActive ? 2 : 1));
+          if (rn.holdElapsedSec >= dur - 0.04 || t >= rn.note.timeSec + dur + 0.06) {
+            rn.state = 'hit';
+            rn.holdProgress = 1;
+            this.holdsCompleted += 1;
+            s.powersliding = false;
+            s.slideCharge = 0;
+            s.ducking = false;
+            const pts = awardComboAndFlow(s, this.tuning.physics, 220, 0.16, true, events);
             const ev: TrickEvent = {
-              type: 'ribbon_hit',
-              label: `RIBBON #${ribbon.id} COMPLETE!`,
-              points: bonus,
-              timestampSec: this.skater.elapsedSec,
+              type: 'rhythm_hold_complete',
+              label: rn.note.styleTag === 'hydroblade' ? 'HYDROBLADE CLEAN!' : 'SPIRAL CLEAN!',
+              points: pts,
+              timestampSec: s.elapsedSec,
             };
             events.push(ev);
             this.pushCallout(ev);
-            this.activeRibbonIdx = (this.activeRibbonIdx + 1) % this.ribbons.length;
-            const nextRibbon = this.ribbons[this.activeRibbonIdx];
-            if (nextRibbon) {
-              nextRibbon.hitFlags.fill(false);
-              nextRibbon.active = true;
-              nextRibbon.progress = 0;
+          }
+        } else {
+          rn.holdMissGraceSec += dt;
+          if (rn.holdMissGraceSec > 0.14) {
+            s.powersliding = false;
+            s.slideCharge = 0;
+            s.ducking = false;
+            if (rn.holdProgress >= 0.72) {
+              rn.state = 'hit';
+              this.holdsCompleted += 1;
+              this.applyTimingPoints('good', 120, 0.08, 'HOLD RELEASE', events);
+            } else {
+              this.triggerMiss(rn, 'HOLD DROPPED', events, false);
             }
-          } else if (hitAny % 3 === 0) {
-            const ev: TrickEvent = {
-              type: 'ribbon_hit',
-              label: 'FLOW RIBBON',
-              points: pts,
-              timestampSec: this.skater.elapsedSec,
-            };
-            events.push(ev);
-            this.pushCallout(ev);
           }
         }
-      }
-      ribbon.progress = hitAny / Math.max(1, ribbon.points.length);
-    }
-
-    // Check Jump-Spin Launch Arcs & Spotlight Spin Rings
-    for (const z of this.zones) {
-      if (!z.active) continue;
-      const dist = Math.hypot(this.skater.x - z.x, this.skater.z - z.z);
-      if (z.kind === 'launch_arc') {
-        if (dist <= z.radius && z.cooldownSec <= 0 && (input.jumpPressed || (!this.skater.grounded && this.skater.vy > 6.5))) {
-          const launched = launchFromRamp(this.skater, this.tuning.physics, 1.28, events);
-          if (launched) {
-            z.cooldownSec = 4.5;
-            this.launchBoostsHit += 1;
-            const ev: TrickEvent = {
-              type: 'ramp_launch',
-              label: 'AXEL LAUNCH ARC!',
-              points: 200,
-              timestampSec: this.skater.elapsedSec,
-            };
-            this.skater.score += 200;
-            events.push(ev);
-            this.pushCallout(ev);
+      } else if (rn.state === 'pending') {
+        if (rn.note.kind === 'spin_burst') {
+          if (t > rn.note.timeSec + rn.note.durationSec + 0.16) {
+            const target = rn.note.targetTaps ?? 5;
+            if (rn.tapsDone >= Math.max(2, Math.floor(target * 0.5))) {
+              rn.state = 'hit';
+              this.spinBurstsCompleted += 0.5;
+              this.applyTimingPoints('good', 180, 0.1, 'SPIN COMPLETE', events);
+            } else {
+              this.triggerMiss(rn, 'SPIN MISSED', events, false);
+            }
           }
-        }
-      } else if (z.kind === 'spotlight' && !this.finaleActive) {
-        if (dist <= z.radius && this.skater.grounded && (input.spinDir !== 0 || this.skater.spinRpm > 40)) {
-          this.spotlightSpinSec += dt;
-          z.progress = clamp(z.progress + dt * 0.42, 0, 1);
-          if (z.progress >= 1) {
-            z.progress = 0;
-            const pts = awardComboAndFlow(
-              this.skater,
-              this.tuning.physics,
-              320,
-              0.22,
-              true,
-              events,
-            );
-            const ev: TrickEvent = {
-              type: 'spotlight_spin',
-              label: 'SPOTLIGHT SPIN!',
-              points: pts,
-              timestampSec: this.skater.elapsedSec,
-              magnitude: Math.round(this.skater.spinRpm),
-            };
-            events.push(ev);
-            this.pushCallout(ev);
-          }
+        } else if (t > rn.note.timeSec + windows.good) {
+          const isJumpFall = rn.note.kind === 'jump';
+          const lbl =
+            rn.note.kind === 'jump'
+              ? 'AXEL MISSED'
+              : rn.note.kind === 'finale'
+                ? 'FINALE MISSED'
+                : rn.note.kind === 'hold'
+                  ? 'SPIRAL MISSED'
+                  : 'MISSED STEP';
+          this.triggerMiss(rn, lbl, events, isJumpFall);
         }
       }
     }
 
-    // Check Final-10s Golden Powerslide Finale Stop
-    if (
-      this.finaleActive &&
-      !this.finaleTriggered &&
-      this.isInFinaleZone() &&
-      this.skater.powersliding
-    ) {
-      this.finaleTriggered = true;
-      const pts = awardComboAndFlow(
-        this.skater,
-        this.tuning.physics,
-        950,
-        0.5,
-        true,
-        events,
-      );
-      const ev: TrickEvent = {
-        type: 'finale_stop',
-        label: 'FINALE STOP!!',
-        points: pts,
-        timestampSec: this.skater.elapsedSec,
-      };
-      events.push(ev);
-      this.pushCallout(ev);
+    // 4. Advance choreographed auto-glide path kinematics
+    const progress = clamp(s.elapsedSec / Math.max(1, this.chart.durationSec), 0, 1);
+    const hw = this.tuning.figure.rinkHalfWidth;
+    const hl = this.tuning.figure.rinkHalfLength;
+    const path = sampleChoreoPath(this.routineId, progress, hw, hl);
+    const prevX = s.x;
+    const prevZ = s.z;
+    const prevHeading = s.heading;
+
+    s.x = path.x;
+    s.z = path.z;
+    s.heading = path.heading;
+    const stepDx = s.x - prevX;
+    const stepDz = s.z - prevZ;
+    const stepDist = Math.hypot(stepDx, stepDz);
+    const instSpeed = dt > 0 ? stepDist / dt : 0;
+    s.forwardVelX = dt > 0 ? stepDx / dt : 0;
+    s.forwardVelZ = dt > 0 ? stepDz / dt : 0;
+    s.speed = clamp(instSpeed > 0.2 ? instSpeed : 11.5 * path.speedScale, 2.0, 26.0);
+    if (s.speed > s.maxSpeed) s.maxSpeed = s.speed;
+    s.distanceM += stepDist;
+
+    const dHeading = wrapAngleRad(s.heading - prevHeading);
+    const targetLean = clamp(-dHeading * 4.5, -0.45, 0.45);
+    s.leanAngle += (targetLean - s.leanAngle) * Math.min(1, dt * 10);
+
+    // Smooth spin RPM decay outside spotlight burst
+    if (!activeBurst) {
+      s.spinRpm = Math.max(0, s.spinRpm - 180 * dt);
     }
 
-    // Record glowing blade carve & powerslide skid marks
+    // Parabolic Axel Jump arc + multi-rotation spin animation
+    if (this.airJumpTimer > 0) {
+      this.airJumpTimer = Math.max(0, this.airJumpTimer - dt);
+      const uAir = 1 - this.airJumpTimer / Math.max(0.01, this.airJumpDuration);
+      s.y = Math.sin(uAir * Math.PI) * this.airJumpPeakY;
+      s.vy = Math.cos(uAir * Math.PI) * (this.airJumpPeakY * Math.PI / Math.max(0.01, this.airJumpDuration));
+      s.grounded = false;
+      const spinEase = uAir < 0.85 ? uAir / 0.85 : 1;
+      s.airSpinRad = (this.airJumpTargetSpinDeg * Math.PI / 180) * spinEase;
+      s.totalAirSpinDeg = Math.abs((s.airSpinRad * 180) / Math.PI);
+      s.pose = 'spin';
+      if (this.airJumpTimer <= 0) {
+        s.y = 0;
+        s.vy = 0;
+        s.grounded = true;
+        s.airSpinRad = 0;
+        s.totalAirSpinDeg = 0;
+      }
+    } else {
+      s.y = 0;
+      s.vy = 0;
+      s.grounded = true;
+      s.airSpinRad = 0;
+      s.totalAirSpinDeg = 0;
+    }
+
+    // Update active dance move timer & SkaterState presentation fields
+    if (this.activeMoveTimer > 0) {
+      this.activeMoveTimer = Math.max(0, this.activeMoveTimer - dt);
+      s.danceMoveProgress = 1 - this.activeMoveTimer / Math.max(0.01, this.activeMoveDuration);
+      if (this.activeMoveTimer <= 0 && !this.finaleTriggered) {
+        this.activeMove = 'glide';
+        this.activeMoveLabel = 'GLIDE';
+        s.danceMoveProgress = 0;
+      }
+    }
+    s.danceMove = this.finaleTriggered ? 'finale_pose' : this.activeMove;
+    s.danceMoveSide = this.activeMoveSide;
+    s.stumbleTimer = this.stumbleTimer;
+
+    // Mirror onto existing 7-state SkaterPoseState for GhostCodec compatibility
+    if (this.stumbleTimer > 0.1) s.pose = 'wipeout';
+    else if (!s.grounded) s.pose = 'spin';
+    else if (s.danceMove === 'hydroblade') s.pose = 'duck';
+    else if (s.danceMove === 'finale_pose') s.pose = 'powerslide';
+    else if (s.danceMove === 'edge_left' || s.danceMove === 'edge_right') s.pose = 'carve';
+    else s.pose = 'stride';
+
+    if (s.grounded && s.danceMove !== 'hydroblade' && s.danceMove !== 'finale_pose') {
+      s.stridePhase += dt * (2.8 + s.speed * 0.14);
+    }
+
+    // Glowing blade carve skid marks on ice
     for (let i = this.skidMarks.length - 1; i >= 0; i -= 1) {
       const m = this.skidMarks[i];
       if (!m) continue;
       m.age += dt;
-      if (m.age > SKID_MAX_AGE_SEC) {
-        this.skidMarks.splice(i, 1);
-      }
+      if (m.age > SKID_MAX_AGE_SEC) this.skidMarks.splice(i, 1);
     }
     this.skidAccum += dt;
-    const emitEvery = this.skater.powersliding ? 0.032 : 0.095;
-    if (this.skater.grounded && this.skidAccum >= emitEvery) {
+    const emitEvery = s.danceMove === 'hydroblade' || s.danceMove === 'spiral' || s.danceMove === 'finale_pose' ? 0.04 : 0.095;
+    if (s.grounded && this.skidAccum >= emitEvery) {
       this.skidAccum = 0;
       this.skidMarks.push({
-        x: this.skater.x,
+        x: s.x,
         y: 0.04,
-        z: this.skater.z,
-        heading: this.skater.heading,
-        charge: this.skater.powersliding ? Math.max(0.4, this.skater.slideCharge) : 0.22,
+        z: s.z,
+        heading: s.heading,
+        charge: s.danceMove === 'finale_pose' ? 1.0 : s.danceMove === 'hydroblade' ? 0.78 : s.danceMove === 'spiral' ? 0.6 : 0.25,
         age: 0,
       });
-      if (this.skidMarks.length > 160) {
-        this.skidMarks.shift();
-      }
+      if (this.skidMarks.length > 160) this.skidMarks.shift();
     }
 
-    // Prune callouts older than 1.8s
-    this.callouts = this.callouts.filter((c) => this.skater.elapsedSec - c.timestampSec < 1.8);
+    // Prune callouts older than 1.6s
+    this.callouts = this.callouts.filter((c) => s.elapsedSec - c.timestampSec < 1.6);
 
-    // Finish routine at 75s
-    if (this.skater.elapsedSec >= this.tuning.figure.durationSec) {
+    if (s.elapsedSec >= this.chart.durationSec) {
       this.finished = true;
     }
 
@@ -535,58 +860,85 @@ export class FigureFreestyleMode implements MiniGameMode {
       shieldHit: false,
       nearMiss: false,
       finished: this.finished,
-      scrapedGuardrail: physOut.hitRinkWall,
-      startedPowerslide: physOut.startedPowerslide,
-      releasedSnapBoost: physOut.releasedSnapBoost,
+      scrapedGuardrail: false,
+      startedPowerslide: false,
+      releasedSnapBoost: false,
     };
   }
 
-  private pushCallout(ev: TrickEvent): void {
-    this.callouts.push(ev);
-    if (this.callouts.length > 6) this.callouts.shift();
+  private computeAccuracyPct(): number {
+    const judged = this.perfectCount + this.greatCount + this.goodCount + this.missCount;
+    const denom = judged + this.missteps * 0.5;
+    if (denom <= 0) return 100;
+    const weighted = this.perfectCount * 1.0 + this.greatCount * 0.8 + this.goodCount * 0.52;
+    return round1(clamp((weighted / denom) * 100, 0, 100));
+  }
+
+  private computeRhythmStats(): FigureRhythmStats {
+    const accuracyPct = this.computeAccuracyPct();
+    return {
+      perfect: this.perfectCount,
+      great: this.greatCount,
+      good: this.goodCount,
+      miss: this.missCount,
+      missteps: this.missteps,
+      accuracyPct,
+      fullCombo: this.missCount === 0 && this.missteps === 0 && this.perfectCount + this.greatCount + this.goodCount > 0,
+    };
   }
 
   private computeJudgeScores(): JudgeScores {
     const s = this.skater;
+    const judged = Math.max(1, this.perfectCount + this.greatCount + this.goodCount + this.missCount);
+    const totalNotes = Math.max(1, this.runtimeNotes.length);
+    const accuracyRatio = clamp(
+      (this.perfectCount * 1.0 + this.greatCount * 0.82 + this.goodCount * 0.52) /
+        (judged + this.missteps * 0.5),
+      0,
+      1,
+    );
+    const perfectRatio = clamp(this.perfectCount / (judged + this.missteps * 0.35), 0, 1);
     const deductions = round1(s.wipeoutCount * this.tuning.figure.fallPenaltyTech);
+    const spinRatio = this.spinBurstsTotal > 0 ? clamp(this.spinBurstsCompleted / this.spinBurstsTotal, 0, 1) : 1;
+    const holdRatio = this.holdsTotal > 0 ? clamp(this.holdsCompleted / this.holdsTotal, 0, 1) : 1;
+    const comboRatio = clamp(s.maxCombo / Math.max(1, totalNotes * 0.65), 0, 1);
+    const flowPct = s.elapsedSec > 0 ? (s.flowTimeTotal / s.elapsedSec) * 100 : 0;
+
+    // Technical: timing precision + Axel rotation mastery + Spin Bursts - fall & spam deductions
+    const techSpamPenalty = Math.min(4.2, Math.max(0, this.missteps - 4) * 0.14);
     const techRaw =
-      1.9 +
-      Math.min(1.2, s.cleanJumpCount * 0.12) +
-      Math.min(3.4, s.maxSingleSpinDeg / 210) +
-      Math.min(2.2, this.highSpinJumpCount * 0.65) +
-      Math.min(1.4, this.spotlightSpinSec * 0.40) +
-      Math.min(1.2, this.launchBoostsHit * 0.35) +
-      (this.finaleTriggered ? 0.85 : 0) -
-      deductions;
+      1.4 +
+      accuracyRatio * 5.8 +
+      Math.min(1.6, this.highSpinJumpCount * 0.6) +
+      spinRatio * 1.2 +
+      (this.finaleTriggered ? 0.6 : 0) -
+      deductions -
+      techSpamPenalty;
     const technical = round1(clamp(techRaw, 1.0, 10.0));
 
-    const flowPct = s.elapsedSec > 0 ? (s.flowTimeTotal / s.elapsedSec) * 100 : 0;
-    const nodeRatio = clamp(this.ribbonNodesHit / Math.max(1, this.totalRibbonNodes * 0.72), 0, 1);
+    // Flow: hold execution + combo continuity + overdrive uptime - misstep disruption
     const flowRaw =
-      2.6 +
-      nodeRatio * 3.0 +
-      Math.min(2.2, this.ribbonsCompleted * 0.75) +
-      Math.min(1.8, flowPct * 0.04) +
-      Math.min(1.4, s.perfectPushCount * 0.08) +
-      Math.min(1.4, s.snapBoostCount * 0.35) -
-      Math.min(1.6, this.wallHits * 0.14);
+      1.6 +
+      holdRatio * 3.2 +
+      comboRatio * 3.8 +
+      Math.min(2.2, flowPct * 0.06) -
+      Math.min(5.0, this.missteps * 0.16);
     const flow = round1(clamp(flowRaw, 1.0, 10.0));
 
+    // Style: move diversity + Perfect brilliance + clean Finale - anti-mash penalty
     const diversityCount =
+      (this.moveCounts.carveFrames > 0 ? 1 : 0) +
       (this.moveCounts.jumpCount > 0 ? 1 : 0) +
-      (this.moveCounts.powerslideCount > 0 ? 1 : 0) +
-      (this.spotlightSpinSec > 0.25 ? 1 : 0) +
-      (this.ribbonNodesHit >= 3 ? 1 : 0) +
-      (this.launchBoostsHit > 0 ? 1 : 0);
+      (this.holdsCompleted > 0 ? 1 : 0) +
+      (this.spinBurstsCompleted > 0 ? 1 : 0) +
+      (this.finaleTriggered ? 1 : 0);
     const styleRaw =
-      1.8 +
-      diversityCount * 0.68 +
-      Math.min(2.0, s.maxCombo * 0.07) +
-      Math.min(1.2, s.powerslideCount * 0.22) +
-      Math.min(1.0, s.snapBoostCount * 0.25) +
-      (s.wipeoutCount === 0 ? 0.5 : 0) +
-      (this.finaleTriggered ? 0.9 : 0) -
-      Math.min(1.6, s.wipeoutCount * 0.4);
+      1.2 +
+      diversityCount * 0.85 +
+      perfectRatio * 3.8 +
+      (this.finaleTriggered ? 0.95 : 0) +
+      (this.missCount === 0 && this.missteps === 0 ? 0.6 : 0) -
+      Math.min(5.5, this.missteps * this.tuning.figure.misstepStylePenalty);
     const style = round1(clamp(styleRaw, 1.0, 10.0));
 
     const total = round1(clamp(technical + flow + style, 3.0, 30.0));
@@ -595,73 +947,40 @@ export class FigureFreestyleMode implements MiniGameMode {
   }
 
   getObservation(): PlaytestObservation {
-    const beatPeriod = 60 / FIGURE_BPM;
-    const hw = this.tuning.figure.rinkHalfWidth;
-    const hl = this.tuning.figure.rinkHalfLength;
-    const inSpotlight = this.isInSpotlight();
-    const inFinaleZone = this.isInFinaleZone();
+    const t = this.skater.elapsedSec;
+    const windows = this.getTimingWindows();
+    const beatDur = this.getBeatDuration();
+    const pos = t % beatDur;
+    const beatDeltaSec = Math.min(pos, beatDur - pos);
+    const activeBurst = this.getActiveSpinBurst();
 
-    let rinkTarget: RinkTargetLookahead | undefined;
-    if (this.finaleActive && !this.finaleTriggered) {
-      rinkTarget = {
-        kind: 'finale',
-        x: 0,
-        z: 0,
-        radius: this.tuning.figure.finaleZoneRadius,
-        distance: Math.hypot(this.skater.x, this.skater.z),
-      };
-    } else if (inSpotlight) {
-      const spot = this.zones.find(
-        (z) =>
-          z.kind === 'spotlight' &&
-          Math.hypot(this.skater.x - z.x, this.skater.z - z.z) <= z.radius,
-      );
-      if (spot) {
-        rinkTarget = {
-          kind: 'spotlight',
-          x: spot.x,
-          z: spot.z,
-          radius: spot.radius,
-          distance: Math.hypot(this.skater.x - spot.x, this.skater.z - spot.z),
-        };
-      }
-    } else {
-      const ribbon = this.ribbons[this.activeRibbonIdx];
-      const nextPtIdx = ribbon ? ribbon.hitFlags.findIndex((h) => !h) : -1;
-      const nextPt = ribbon && nextPtIdx >= 0 ? ribbon.points[nextPtIdx] : undefined;
-      const arc = this.zones.find(
-        (z) =>
-          z.kind === 'launch_arc' &&
-          z.active &&
-          z.cooldownSec <= 0 &&
-          Math.hypot(this.skater.x - z.x, this.skater.z - z.z) < 8.5,
-      );
-      if (arc && (!nextPt || Math.hypot(this.skater.x - arc.x, this.skater.z - arc.z) < 6.0)) {
-        rinkTarget = {
-          kind: 'launch_arc',
-          x: arc.x,
-          z: arc.z,
-          radius: arc.radius,
-          distance: Math.hypot(this.skater.x - arc.x, this.skater.z - arc.z),
-        };
-      } else if (nextPt) {
-        rinkTarget = {
-          kind: 'ribbon',
-          x: nextPt.x,
-          z: nextPt.z,
-          radius: this.tuning.figure.ribbonWidth,
-          distance: Math.hypot(this.skater.x - nextPt.x, this.skater.z - nextPt.z),
-        };
-      }
+    const nextCues: FigureRhythmCueObs[] = [];
+    for (const rn of this.runtimeNotes) {
+      if (rn.state === 'hit' || rn.state === 'missed') continue;
+      const delta = rn.note.timeSec - t;
+      if (delta > this.tuning.figure.noteLookaheadSec + 0.35) break;
+      if (delta < -windows.good - rn.note.durationSec - 0.1) continue;
+      nextCues.push({
+        id: rn.note.id,
+        lane: rn.note.lane,
+        kind: rn.note.kind,
+        timeSec: rn.note.timeSec,
+        durationSec: rn.note.durationSec,
+        deltaSec: delta,
+        ...(rn.note.spinDeg !== undefined ? { spinDeg: rn.note.spinDeg } : {}),
+        ...(rn.note.targetTaps !== undefined ? { targetTaps: rn.note.targetTaps } : {}),
+        holding: rn.state === 'holding',
+      });
+      if (nextCues.length >= 12) break;
     }
 
     return {
       mode: 'figure',
-      elapsedSec: this.skater.elapsedSec,
-      durationSec: this.tuning.figure.durationSec,
+      elapsedSec: t,
+      durationSec: this.chart.durationSec,
       s: this.skater.distanceM,
       lateral: 0,
-      trackHalfWidth: hw,
+      trackHalfWidth: this.tuning.figure.rinkHalfWidth,
       x: this.skater.x,
       z: this.skater.z,
       heading: this.skater.heading,
@@ -677,26 +996,64 @@ export class FigureFreestyleMode implements MiniGameMode {
       vy: this.skater.vy,
       upcomingCurvature: 0,
       maxAbsCurvatureAhead: 0,
-      beatDeltaSec: this.getBeatDeltaSec() % beatPeriod,
-      bpm: FIGURE_BPM,
+      beatDeltaSec,
+      bpm: this.chart.bpm,
       hazards: [],
-      rinkTarget,
-      inSpotlight,
-      inFinaleZone,
-      finaleActive: this.finaleActive,
-      rinkHalfWidth: hw,
-      rinkHalfLength: hl,
+      inSpotlight: Boolean(activeBurst),
+      inFinaleZone: this.isFinaleWindowOpen(),
+      finaleActive: this.finaleAnnounced,
+      rinkHalfWidth: this.tuning.figure.rinkHalfWidth,
+      rinkHalfLength: this.tuning.figure.rinkHalfLength,
+      rhythm: {
+        routineId: this.routineId,
+        difficulty: this.difficulty,
+        songTimeSec: t,
+        perfectWindowSec: windows.perfect,
+        greatWindowSec: windows.great,
+        goodWindowSec: windows.good,
+        nextCues,
+        activeSpinBurst: Boolean(activeBurst),
+        spinBurstTapsRemaining: activeBurst
+          ? Math.max(0, (activeBurst.note.targetTaps ?? 5) - activeBurst.tapsDone)
+          : 0,
+      },
     };
   }
 
   getHudState(): ModeHudSnapshot {
-    const remaining = Math.max(0, this.tuning.figure.durationSec - this.skater.elapsedSec);
+    const t = this.skater.elapsedSec;
+    const remaining = Math.max(0, this.chart.durationSec - t);
+    const progress01 = clamp(t / Math.max(1, this.chart.durationSec), 0, 1);
+    const actIndex: 0 | 1 | 2 = progress01 < 0.35 ? 0 : progress01 < 0.7 ? 1 : 2;
+    const lookahead = this.tuning.figure.noteLookaheadSec;
+    const routine = getFigureRoutineDef(this.routineId);
+    const activeBurst = this.getActiveSpinBurst();
+
+    const visibleNotes: FigureRhythmNoteRender[] = [];
+    for (const rn of this.runtimeNotes) {
+      const end = rn.note.timeSec + rn.note.durationSec;
+      if (end < t - 0.35) continue;
+      if (rn.note.timeSec > t + lookahead + 0.25) break;
+      visibleNotes.push({
+        id: rn.note.id,
+        lane: rn.note.lane,
+        kind: rn.note.kind,
+        timeSec: rn.note.timeSec,
+        durationSec: rn.note.durationSec,
+        state: rn.state,
+        holdProgress: rn.holdProgress,
+        ...(rn.note.spinDeg !== undefined ? { spinDeg: rn.note.spinDeg } : {}),
+        ...(rn.note.targetTaps !== undefined ? { targetTaps: rn.note.targetTaps } : {}),
+        tapsDone: rn.tapsDone,
+      });
+    }
+
     return {
       mode: 'figure',
       timeRemainingSec: remaining,
-      elapsedSec: this.skater.elapsedSec,
-      progressPct: Math.min(100, (this.skater.elapsedSec / this.tuning.figure.durationSec) * 100),
-      speedKmh: Math.round(this.skater.speed * 3.6),
+      elapsedSec: t,
+      progressPct: progress01 * 100,
+      speedKmh: Math.round(clamp(this.skater.speed * 3.6 + 14, 18, 44)),
       score: this.skater.score,
       combo: this.skater.combo,
       flowMeter: this.skater.flowMeter,
@@ -706,53 +1063,119 @@ export class FigureFreestyleMode implements MiniGameMode {
       ducking: this.skater.ducking,
       grounded: this.skater.grounded,
       airSpinDeg: Math.round(Math.abs((this.skater.airSpinRad * 180) / Math.PI)),
-      bpm: FIGURE_BPM,
-      waveLabel: this.finaleActive ? 'FINALE STOP' : `RIBBON ${this.ribbonsCompleted + 1}`,
-      finaleActive: this.finaleActive,
+      bpm: this.chart.bpm,
+      waveLabel: ACT_LABELS[actIndex],
+      finaleActive: this.finaleAnnounced,
       spinRpm: Math.round(this.skater.spinRpm),
       distanceM: Math.round(this.skater.distanceM),
-      callouts: [...this.callouts],
+      callouts: this.callouts.map((c) => ({ ...c })),
+      rhythm: {
+        routineId: this.routineId,
+        routineLabel: routine.label,
+        difficulty: this.difficulty,
+        actIndex,
+        actLabel: ACT_LABELS[actIndex],
+        songTimeSec: t,
+        durationSec: this.chart.durationSec,
+        beatDurationSec: this.chart.beatDurationSec,
+        lookaheadSec: lookahead,
+        visibleNotes,
+        laneHeld: [...this.lastLaneHeld] as [boolean, boolean, boolean, boolean],
+        lastJudgment: this.lastJudgment ? { ...this.lastJudgment } : null,
+        accuracyPct: this.computeAccuracyPct(),
+        perfectCount: this.perfectCount,
+        greatCount: this.greatCount,
+        goodCount: this.goodCount,
+        missCount: this.missCount,
+        missteps: this.missteps,
+        activeSpinBurst: activeBurst
+          ? {
+              tapsDone: activeBurst.tapsDone,
+              targetTaps: activeBurst.note.targetTaps ?? 5,
+              remainingSec: Math.max(0, activeBurst.note.timeSec + activeBurst.note.durationSec - t),
+            }
+          : null,
+        activeMoveLabel: this.activeMoveLabel,
+        finaleCueActive: this.isFinaleWindowOpen(),
+      },
     };
   }
 
   getRenderSnapshot(): ModeRenderSnapshot {
-    const beatPeriod = 60 / FIGURE_BPM;
-    const rinkElements: ModeRinkElementRender[] = [];
+    const t = this.skater.elapsedSec;
+    const progress01 = clamp(t / Math.max(1, this.chart.durationSec), 0, 1);
+    const actIndex: 0 | 1 | 2 = progress01 < 0.35 ? 0 : progress01 < 0.7 ? 1 : 2;
+    const routine = getFigureRoutineDef(this.routineId);
+    const beatDur = this.chart.beatDurationSec;
 
-    for (const r of this.ribbons) {
-      if (!r.active) continue;
-      rinkElements.push({
+    const cueMarkers: FigureStageCueMarker[] = [];
+    for (const rn of this.runtimeNotes) {
+      if (rn.note.kind === 'step') continue;
+      if (rn.note.timeSec + rn.note.durationSec < t - 0.8) continue;
+      if (rn.note.timeSec > t + 10) continue;
+      cueMarkers.push({
+        id: rn.note.id,
+        kind: rn.note.kind,
+        x: rn.worldX,
+        z: rn.worldZ,
+        radius: rn.note.kind === 'finale' ? 4.8 : rn.note.kind === 'spin_burst' ? 3.8 : 2.3,
+        active: rn.state !== 'hit' && rn.state !== 'missed',
+        progress: rn.note.kind === 'hold' ? rn.holdProgress : rn.state === 'hit' ? 1 : 0,
+        accent:
+          rn.note.kind === 'jump'
+            ? '#ff2bd6'
+            : rn.note.kind === 'hold'
+              ? '#ffb800'
+              : rn.note.kind === 'finale'
+                ? '#ffd84d'
+                : routine.accentPrimary,
+      });
+    }
+
+    const rinkElements: ModeRinkElementRender[] = [
+      {
         kind: 'ribbon',
-        points: r.points.map((p) => ({ x: p.x, z: p.z })),
-        closed: r.id !== 3,
+        points: this.pathPoints.map((p) => ({ x: p.x, z: p.z })),
+        closed: false,
         x: 0,
         z: 0,
         radius: this.tuning.figure.ribbonWidth,
         active: true,
-        progress: r.progress,
-      });
-    }
-    for (const z of this.zones) {
-      rinkElements.push({
-        kind: z.kind,
-        points: [],
-        x: z.x,
-        z: z.z,
-        radius: z.radius,
-        active: z.kind === 'spotlight' ? z.active && !this.finaleActive : z.active && z.cooldownSec <= 0,
-        progress: z.progress,
-      });
-    }
-    if (this.finaleActive) {
-      rinkElements.push({
-        kind: 'finale',
-        points: [],
-        x: 0,
-        z: 0,
-        radius: this.tuning.figure.finaleZoneRadius,
-        active: !this.finaleTriggered,
-        progress: this.finaleTriggered ? 1 : 0,
-      });
+        progress: progress01,
+      },
+    ];
+    for (const m of cueMarkers) {
+      if (m.kind === 'jump') {
+        rinkElements.push({
+          kind: 'launch_arc',
+          points: [],
+          x: m.x,
+          z: m.z,
+          radius: m.radius,
+          active: m.active,
+          progress: m.progress,
+        });
+      } else if (m.kind === 'spin_burst') {
+        rinkElements.push({
+          kind: 'spotlight',
+          points: [],
+          x: m.x,
+          z: m.z,
+          radius: m.radius,
+          active: m.active,
+          progress: m.progress,
+        });
+      } else if (m.kind === 'finale') {
+        rinkElements.push({
+          kind: 'finale',
+          points: [],
+          x: 0,
+          z: 0,
+          radius: this.tuning.figure.finaleZoneRadius,
+          active: m.active,
+          progress: m.progress,
+        });
+      }
     }
 
     return {
@@ -763,8 +1186,20 @@ export class FigureFreestyleMode implements MiniGameMode {
       obstacles: [],
       rinkElements,
       skidMarks: this.skidMarks.map((m) => ({ ...m })),
-      beatPhase: (this.beatAccumSec % beatPeriod) / beatPeriod,
-      waveIndex: this.finaleActive ? 2 : 0,
+      beatPhase: (t % beatDur) / beatDur,
+      waveIndex: actIndex,
+      figureStage: {
+        routineId: this.routineId,
+        actIndex,
+        accentPrimary: routine.accentPrimary,
+        accentSecondary: routine.accentSecondary,
+        pathPoints: this.pathPoints.map((p) => ({ x: p.x, z: p.z })),
+        pathProgress: progress01,
+        cueMarkers,
+        activeDanceMove: this.skater.danceMove ?? 'glide',
+        hitPulseColor: this.hitPulseColor,
+        hitPulseStrength: this.hitPulseStrength,
+      },
     };
   }
 
@@ -775,9 +1210,11 @@ export class FigureFreestyleMode implements MiniGameMode {
   buildResult(): RunResult {
     const s = this.skater;
     const judgeScores = this.computeJudgeScores();
+    const rhythmStats = this.computeRhythmStats();
+    const diffBonus = this.difficulty === 'championship' ? 1.25 : this.difficulty === 'freestyle' ? 1.0 : 0.85;
     const creditsEarned = Math.max(
       25,
-      Math.round(judgeScores.total * 6 + s.cleanJumpCount * 6 + (this.finaleTriggered ? 45 : 0)),
+      Math.round((judgeScores.total * 6 + s.cleanJumpCount * 5 + (this.finaleTriggered ? 45 : 0)) * diffBonus),
     );
     return {
       mode: 'figure',
@@ -801,30 +1238,21 @@ export class FigureFreestyleMode implements MiniGameMode {
       crashHotspots: this.crashHotspots.map((c) => ({ ...c })),
       judgeScores,
       finaleStopTriggered: this.finaleTriggered,
+      figureRoutineId: this.routineId,
+      figureDifficulty: this.difficulty,
+      rhythmStats,
       creditsEarned,
       moveCounts: { ...this.moveCounts },
     };
   }
 
   auditGeometry(): GeometryAuditIssue[] {
-    const issues: GeometryAuditIssue[] = [];
-    const hw = this.tuning.figure.rinkHalfWidth;
-    const hl = this.tuning.figure.rinkHalfLength;
-    for (const r of this.ribbons) {
-      if (r.points.length < 3) {
-        issues.push({ code: 'RIBBON_TOO_SHORT', s: r.id, message: `Ribbon ${r.id} has < 3 points` });
-      }
-      for (const p of r.points) {
-        if (!Number.isFinite(p.x) || !Number.isFinite(p.z) || Math.abs(p.x) > hw || Math.abs(p.z) > hl) {
-          issues.push({ code: 'RIBBON_OOB', s: r.id, message: `Ribbon ${r.id} point out of rink bounds` });
-        }
-      }
-    }
-    for (const z of this.zones) {
-      if (Math.abs(z.x) + z.radius > hw + 1 || Math.abs(z.z) + z.radius > hl + 1) {
-        issues.push({ code: 'ZONE_OOB', s: z.id, message: `Zone ${z.id} exceeds rink bounds` });
-      }
-    }
-    return issues;
+    return auditFigureChart(
+      this.chart,
+      this.routineId,
+      this.tuning.figure.rinkHalfWidth,
+      this.tuning.figure.rinkHalfLength,
+      this.chart.durationSec,
+    );
   }
 }

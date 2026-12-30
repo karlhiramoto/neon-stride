@@ -148,20 +148,17 @@ describe('FigureFreestyleMode', () => {
     expect(['S+', 'S', 'A', 'B', 'C']).toContain(js.grade);
   });
 
-  it('activates finale zone during final 10 seconds and credits finale stop powerslide', () => {
+  it('activates finale zone during final seconds and credits finale stop via rhythm or legacy powerslide', () => {
     const mode = new FigureFreestyleMode();
     mode.init(99, mergeTuning(DEFAULT_TUNING, { figure: { durationSec: 12 } }));
     let sawFinale = false;
     for (let i = 0; i < 60 * 13; i += 1) {
-      if (mode.skater.elapsedSec >= 2.2 && !mode.isFinished()) {
-        // Place skater inside center finale zone to verify trigger deterministically
-        mode.skater.x = 0;
-        mode.skater.z = 0;
-      }
+      const obs = mode.getObservation();
+      const fin = obs.rhythm?.nextCues.find((c) => c.kind === 'finale');
+      const fireFinale = Boolean(fin && Math.abs(fin.deltaSec) <= 0.02);
       mode.step(FIXED_DT, {
         ...EMPTY_INPUT,
-        steer: 0.8,
-        powerslideHeld: mode.skater.elapsedSec >= 2.3,
+        powerslideHeld: fireFinale,
       });
       if (mode.getHudState().finaleActive) sawFinale = true;
       if (mode.isFinished()) break;
@@ -197,47 +194,47 @@ describe('FigureFreestyleMode', () => {
     expect(getFigureGrade(NaN)).toBe('C');
   });
 
-  it('credits highSpinJumpCount strictly for clean 540°+ landings and resets it on init', () => {
-    const landWithSpin = (mode: FigureFreestyleMode, spinDeg: number): void => {
-      mode.skater.grounded = false;
-      mode.skater.y = 0.01;
-      mode.skater.vy = -5;
-      mode.skater.airSpinRad = (spinDeg * Math.PI) / 180;
-      mode.skater.totalAirSpinDeg = spinDeg;
-      mode.step(FIXED_DT, EMPTY_INPUT);
+  it('credits Axel Jump rhythm cues, applies fall deductions on missed jumps, and resets cleanly on init', () => {
+    const runJumpPhase = (hitJumps: boolean): FigureFreestyleMode => {
+      const mode = new FigureFreestyleMode();
+      mode.configureRoutine('neon_disco', 'freestyle');
+      mode.init(42, mergeTuning(DEFAULT_TUNING, { figure: { durationSec: 20 } }));
+      const hitIds = new Set<number>();
+      for (let i = 0; i < 60 * 21; i += 1) {
+        const obs = mode.getObservation();
+        const pressed: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+        const held: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+        for (const c of obs.rhythm?.nextCues ?? []) {
+          if (c.kind === 'jump' && !hitJumps) continue;
+          if (c.holding) {
+            held[c.lane] = true;
+            continue;
+          }
+          if (!hitIds.has(c.id) && Math.abs(c.deltaSec) <= 0.015) {
+            pressed[c.lane] = true;
+            if (c.kind === 'hold') held[c.lane] = true;
+            hitIds.add(c.id);
+          }
+        }
+        mode.step(FIXED_DT, { ...EMPTY_INPUT, rhythm: { pressed, held } });
+        if (mode.isFinished()) break;
+      }
+      return mode;
     };
 
-    const base = new FigureFreestyleMode();
-    const hi = new FigureFreestyleMode();
-    base.init(42, DEFAULT_TUNING);
-    hi.init(42, DEFAULT_TUNING);
-    landWithSpin(base, 360);
-    landWithSpin(hi, 540);
-    // Max spin alone adds (540 - 360) / 210 ≈ 0.857; highSpinJumpCount adds an extra +0.65
-    const techAfterOne = hi.buildResult().judgeScores?.technical ?? 0;
-    const techDelta = techAfterOne - (base.buildResult().judgeScores?.technical ?? 0);
-    expect(techDelta).toBeGreaterThanOrEqual(1.4);
-
-    // A second clean 540° adds highSpinJumpCount (+0.65) independently of maxSingleSpinDeg
-    landWithSpin(hi, 540);
-    const techAfterTwo = hi.buildResult().judgeScores?.technical ?? 0;
-    expect(techAfterTwo - techAfterOne).toBeGreaterThanOrEqual(0.6);
-
-    // An over-rotated 630° wipeout must NOT increment highSpinJumpCount (it applies fall deduction)
-    const wiped = new FigureFreestyleMode();
-    wiped.init(42, DEFAULT_TUNING);
-    landWithSpin(wiped, 630);
-    expect(wiped.buildResult().judgeScores?.deductions ?? 0).toBeGreaterThan(0);
-    expect(wiped.buildResult().judgeScores?.technical ?? 0).toBeLessThan(
-      base.buildResult().judgeScores?.technical ?? 0,
+    const clean = runJumpPhase(true);
+    const missed = runJumpPhase(false);
+    expect(clean.buildResult().cleanJumpCount).toBeGreaterThanOrEqual(1);
+    expect(clean.buildResult().maxSingleSpinDeg).toBeGreaterThanOrEqual(360);
+    expect(missed.buildResult().judgeScores?.deductions ?? 0).toBeGreaterThan(0);
+    expect(clean.buildResult().judgeScores?.technical ?? 0).toBeGreaterThan(
+      missed.buildResult().judgeScores?.technical ?? 0,
     );
 
-    // Re-init must clear highSpinJumpCount so a second routine starts fresh
-    hi.init(42, DEFAULT_TUNING);
-    landWithSpin(hi, 360);
-    expect(hi.buildResult().judgeScores?.technical).toBe(
-      base.buildResult().judgeScores?.technical,
-    );
+    // Re-init must reset jump & deduction counters completely
+    missed.init(42, mergeTuning(DEFAULT_TUNING, { figure: { durationSec: 20 } }));
+    expect(missed.buildResult().cleanJumpCount).toBe(0);
+    expect(missed.buildResult().judgeScores?.deductions).toBe(0);
   });
 });
 

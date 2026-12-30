@@ -30,6 +30,66 @@ export type AchievementId =
   | 'sub_two_downhill'
   | 'daily_streak_3';
 
+export type FigureRoutineId = 'midnight_waltz' | 'neon_disco' | 'hyper_gala';
+
+export type FigureDifficultyId = 'showcase' | 'freestyle' | 'championship';
+
+export type RhythmLane = 0 | 1 | 2 | 3;
+
+export type RhythmNoteKind = 'step' | 'jump' | 'hold' | 'spin_burst' | 'finale';
+
+export type RhythmJudgment = 'perfect' | 'great' | 'good' | 'miss';
+
+export type FigureDanceMove =
+  | 'glide'
+  | 'edge_left'
+  | 'edge_right'
+  | 'spiral'
+  | 'hydroblade'
+  | 'axel_jump'
+  | 'spotlight_spin'
+  | 'finale_pose'
+  | 'stumble';
+
+export interface RhythmInputChannel {
+  pressed: readonly [boolean, boolean, boolean, boolean];
+  held: readonly [boolean, boolean, boolean, boolean];
+}
+
+export interface FigureRhythmStats {
+  perfect: number;
+  great: number;
+  good: number;
+  miss: number;
+  missteps: number;
+  accuracyPct: number;
+  fullCombo: boolean;
+}
+
+export interface FigureRhythmCueObs {
+  id: number;
+  lane: RhythmLane;
+  kind: RhythmNoteKind;
+  timeSec: number;
+  durationSec: number;
+  deltaSec: number; // cue.timeSec - songTimeSec (0 = exact hit moment)
+  spinDeg?: number;
+  targetTaps?: number;
+  holding: boolean;
+}
+
+export interface FigureRhythmObservation {
+  routineId: FigureRoutineId;
+  difficulty: FigureDifficultyId;
+  songTimeSec: number;
+  perfectWindowSec: number;
+  greatWindowSec: number;
+  goodWindowSec: number;
+  nextCues: FigureRhythmCueObs[];
+  activeSpinBurst: boolean;
+  spinBurstTapsRemaining: number;
+}
+
 export type SkaterPoseState =
   | 'stride'
   | 'carve'
@@ -60,7 +120,14 @@ export interface InputFrame {
   duckHeld: boolean;
   /** Air or rink spin direction: -1 left, 0 none, +1 right. */
   spinDir: -1 | 0 | 1;
+  /** Optional 4-lane rhythm-dance input channel (Figure & Freestyle Jam). */
+  rhythm?: RhythmInputChannel;
 }
+
+export const EMPTY_RHYTHM_INPUT: Readonly<RhythmInputChannel> = Object.freeze({
+  pressed: Object.freeze([false, false, false, false]) as readonly [boolean, boolean, boolean, boolean],
+  held: Object.freeze([false, false, false, false]) as readonly [boolean, boolean, boolean, boolean],
+});
 
 export const EMPTY_INPUT: Readonly<InputFrame> = Object.freeze({
   steer: 0,
@@ -134,6 +201,11 @@ export interface SkaterState {
   wipeoutCount: number;
   maxSingleSpinDeg: number;
   elapsedSec: number;
+  // Optional choreographic dance presentation fields (Figure & Freestyle Jam)
+  danceMove?: FigureDanceMove;
+  danceMoveProgress?: number; // 0..1 progress inside active move
+  danceMoveSide?: -1 | 1;
+  stumbleTimer?: number;
 }
 
 export type TrickEventType =
@@ -152,7 +224,13 @@ export type TrickEventType =
   | 'slalom_gate'
   | 'ribbon_hit'
   | 'spotlight_spin'
-  | 'finale_stop';
+  | 'finale_stop'
+  | 'rhythm_perfect'
+  | 'rhythm_great'
+  | 'rhythm_good'
+  | 'rhythm_miss'
+  | 'rhythm_hold_complete'
+  | 'rhythm_spin_complete';
 
 export interface TrickEvent {
   type: TrickEventType;
@@ -217,6 +295,9 @@ export interface RunResult {
   slalomGatesHit?: number;
   sectorSplitsMs?: number[];
   finaleStopTriggered?: boolean;
+  figureRoutineId?: FigureRoutineId;
+  figureDifficulty?: FigureDifficultyId;
+  rhythmStats?: FigureRhythmStats;
   // Credits earned
   creditsEarned: number;
   // Internal move counts for diversity metrics
@@ -280,6 +361,7 @@ export interface PlaytestObservation {
   rinkHalfWidth?: number;
   rinkHalfLength?: number;
   shieldsRemaining?: number;
+  rhythm?: FigureRhythmObservation;
 }
 
 export interface GeometryAuditIssue {

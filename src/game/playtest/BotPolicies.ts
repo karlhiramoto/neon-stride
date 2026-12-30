@@ -64,10 +64,6 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-function wrapAngleRad(a: number): number {
-  return ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-}
-
 /**
  * Finds the safest lateral position inside [-usable, +usable] given upcoming hazards.
  */
@@ -145,6 +141,9 @@ class StandardBot implements BotPolicy {
   private slideHoldFrames = 0;
   private lastJumpedBarS = -1000;
   private airTargetSpinDeg = 0;
+  private readonly noteTimingPlans = new Map<number, { offsetSec: number; willMiss: boolean; dropHold: boolean }>();
+  private readonly spinTapAccum = new Map<number, number>();
+  private spinTapSide: 0 | 3 = 0;
 
   constructor(id: Exclude<BotPersonaId, 'chaos_fuzzer'>) {
     this.id = id;
@@ -158,9 +157,16 @@ class StandardBot implements BotPolicy {
     this.slideHoldFrames = 0;
     this.lastJumpedBarS = -1000;
     this.airTargetSpinDeg = 0;
+    this.noteTimingPlans.clear();
+    this.spinTapAccum.clear();
+    this.spinTapSide = 0;
   }
 
   decide(obs: PlaytestObservation): InputFrame {
+    // Figure rhythm mode operates directly on precise musical timing windows
+    if (obs.mode === 'figure' && obs.rhythm) {
+      return this.decideRink(obs);
+    }
     const raw =
       obs.mode === 'figure' ? this.decideRink(obs) : this.decideSpline(obs);
     const pushTap = raw.pushTap;
@@ -303,124 +309,90 @@ class StandardBot implements BotPolicy {
   }
 
   private decideRink(obs: PlaytestObservation): InputFrame {
-    let steer = 0;
-    let jumpPressed = false;
-    let powerslideHeld = false;
-    let spinDir: -1 | 0 | 1 = 0;
-    let pushTap = false;
+    const r = obs.rhythm;
+    if (!r) return { ...EMPTY_INPUT };
 
-    const hw = obs.rinkHalfWidth ?? 24;
-    const hl = obs.rinkHalfLength ?? 17;
+    const pressed: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+    const held: [boolean, boolean, boolean, boolean] = [false, false, false, false];
 
-    if (
-      !obs.grounded ||
-      obs.finaleActive ||
-      obs.inSpotlight ||
-      obs.wipeoutTimer > 0 ||
-      !obs.rinkTarget ||
-      Math.abs(obs.x) > hw - 4.5 ||
-      Math.abs(obs.z) > hl - 4.5
-    ) {
-      this.slideHoldFrames = 0;
-    }
+    const jitterAmp =
+      this.id === 'pro_speedrunner'
+        ? 0.022
+        : this.id === 'skilled_arcade'
+          ? 0.068
+          : 0.135;
+    const missProb =
+      this.id === 'pro_speedrunner'
+        ? 0.015
+        : this.id === 'skilled_arcade'
+          ? 0.09
+          : 0.25;
+    const holdDropProb =
+      this.id === 'pro_speedrunner'
+        ? 0.0
+        : this.id === 'skilled_arcade'
+          ? 0.12
+          : 0.35;
+    const spinTapInterval =
+      this.id === 'pro_speedrunner'
+        ? 0.12
+        : this.id === 'skilled_arcade'
+          ? 0.18
+          : 0.28;
 
-    if (obs.finaleActive && obs.inFinaleZone && this.params.powerslideSkill > 0.35) {
-      powerslideHeld = true;
-      steer = 0.85;
-    } else if (obs.inSpotlight && this.params.powerslideSkill >= 0.5) {
-      spinDir = 1;
-      pushTap = this.rng.chance(0.25);
-      steer = 0.3;
-    } else if (obs.rinkTarget) {
-      const dx = obs.rinkTarget.x - obs.x;
-      const dz = obs.rinkTarget.z - obs.z;
-      const desiredHeading = Math.atan2(dx, -dz);
-      const err = wrapAngleRad(desiredHeading - obs.heading);
-      steer = clamp(err * 1.6, -1, 1);
+    for (const cue of r.nextCues) {
+      if (cue.kind === 'spin_burst') {
+        if (cue.deltaSec <= 0.05 && cue.deltaSec >= -cue.durationSec) {
+          const lastTap = this.spinTapAccum.get(cue.id) ?? -10;
+          if (r.songTimeSec - lastTap >= spinTapInterval && r.spinBurstTapsRemaining > 0) {
+            this.spinTapAccum.set(cue.id, r.songTimeSec);
+            pressed[this.spinTapSide] = true;
+            this.spinTapSide = this.spinTapSide === 0 ? 3 : 0;
+          }
+        }
+        continue;
+      }
 
-      if (obs.rinkTarget.kind === 'launch_arc' && obs.rinkTarget.distance < 3.0 && obs.grounded) {
-        this.slideHoldFrames = 0;
-        jumpPressed = true;
-      } else if (this.slideHoldFrames > 0) {
-        this.slideHoldFrames -= 1;
-        powerslideHeld = true;
-        if (Math.abs(steer) < 0.3) steer = 0.55;
-      } else if (
-        this.id === 'pro_speedrunner' &&
-        obs.grounded &&
-        !obs.powersliding &&
-        !obs.finaleActive &&
-        !obs.inSpotlight &&
-        obs.rinkTarget.distance > 11 &&
-        Math.abs(obs.x) < hw - 5.5 &&
-        Math.abs(obs.z) < hl - 5.5 &&
-        this.rng.chance(0.025)
-      ) {
-        this.slideHoldFrames = 44;
-        powerslideHeld = true;
-        if (Math.abs(steer) < 0.3) steer = 0.55;
+      let plan = this.noteTimingPlans.get(cue.id);
+      if (!plan) {
+        plan = {
+          offsetSec: this.rng.range(-jitterAmp, jitterAmp),
+          willMiss: this.rng.chance(missProb),
+          dropHold: cue.kind === 'hold' && this.rng.chance(holdDropProb),
+        };
+        this.noteTimingPlans.set(cue.id, plan);
+      }
+      if (plan.willMiss) continue;
+
+      if (cue.holding) {
+        const holdElapsed = r.songTimeSec - cue.timeSec;
+        const holdKeep = plan.dropHold ? cue.durationSec * 0.45 : cue.durationSec + 0.08;
+        if (holdElapsed <= holdKeep) {
+          held[cue.lane] = true;
+        }
+        continue;
+      }
+
+      // Fire rising edge when song reaches cue.timeSec + planned offset
+      const triggerAt = cue.timeSec + plan.offsetSec;
+      const err = r.songTimeSec - triggerAt;
+      if (err >= 0 && err <= 0.032) {
+        pressed[cue.lane] = true;
+        if (cue.kind === 'hold') {
+          held[cue.lane] = true;
+        }
       }
     }
-
-    // Avoid hugging rink walls
-    if (Math.abs(obs.x) > hw - 4 || Math.abs(obs.z) > hl - 4) {
-      const centerHeading = Math.atan2(-obs.x, obs.z);
-      steer = clamp(wrapAngleRad(centerHeading - obs.heading) * 2.0, -1, 1);
-    }
-
-    // Periodic jump tricks for figure flair (don't interrupt an active powerslide)
-    if (
-      obs.grounded &&
-      !obs.finaleActive &&
-      !powerslideHeld &&
-      this.params.maxSpinDeg >= 360 &&
-      this.rng.chance(this.id === 'pro_speedrunner' ? 0.015 : 0.012)
-    ) {
-      jumpPressed = true;
-    }
-
-    if (obs.grounded) {
-      this.airTargetSpinDeg = 0;
-    } else if (this.params.maxSpinDeg >= 180) {
-      if (this.airTargetSpinDeg === 0) {
-        // Compute physically reachable spin from launch vy (avoids suicidal over-rotation!)
-        this.airTargetSpinDeg =
-          this.id === 'pro_speedrunner' && obs.vy > 12.6
-            ? 540
-            : 360;
-      }
-      // Account for angular damping coast cleanly; explicitly clear spotlight latch airborne
-      const stopMargin = this.id === 'pro_speedrunner' ? 38 : 34;
-      const minY = this.airTargetSpinDeg >= 540 ? 0.35 : 0.65;
-      if (obs.airSpinDeg < this.airTargetSpinDeg - stopMargin && (obs.vy > -1.2 || obs.y > minY)) {
-        spinDir = 1;
-      } else {
-        spinDir = 0;
-      }
-    }
-
-    if (this.params.steerNoise > 0) {
-      steer = clamp(
-        steer + this.rng.range(-this.params.steerNoise, this.params.steerNoise),
-        -1,
-        1,
-      );
-    }
-
-    const onBeat = obs.beatDeltaSec < 0.09;
-    if (onBeat && !this.lastBeatSign && obs.grounded) {
-      if (this.rng.chance(this.params.beatAccuracy)) pushTap = true;
-    }
-    this.lastBeatSign = onBeat;
 
     return {
-      steer,
-      pushTap,
-      jumpPressed,
-      jumpHeld: !obs.grounded,
-      powerslideHeld,
-      duckHeld: false,
-      spinDir,
+      steer: 0,
+      pushTap: false,
+      jumpPressed: pressed[2],
+      jumpHeld: held[2],
+      powerslideHeld: false,
+      duckHeld: held[1],
+      spinDir: 0,
+      rhythm: { pressed, held },
     };
   }
 }
@@ -443,6 +415,20 @@ class ChaosFuzzerBot implements BotPolicy {
       powerslideHeld: this.rng.chance(0.55),
       duckHeld: this.rng.chance(0.45),
       spinDir: this.rng.pick([-1, 0, 1] as const),
+      rhythm: {
+        pressed: [
+          this.rng.chance(0.32),
+          this.rng.chance(0.28),
+          this.rng.chance(0.28),
+          this.rng.chance(0.32),
+        ],
+        held: [
+          this.rng.chance(0.4),
+          this.rng.chance(0.4),
+          this.rng.chance(0.4),
+          this.rng.chance(0.4),
+        ],
+      },
     };
   }
 }

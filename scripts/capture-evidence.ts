@@ -287,16 +287,58 @@ async function main(): Promise<void> {
     });
     await captureShot('stills/landscape-cardio-rotated.png', 'landscape_cardio_rotated', true);
 
-    // 4b. Desktop Figure & Freestyle Jam preview shot
+    // 4b. Desktop Figure & Freestyle Jam Rhythm-Dance captures (Action, Motion Strip, Spin Burst, Finale, Portrait, Landscape)
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.evaluate(() => {
       const ag = window.__NEON_STRIDE_AGENT__;
       ag?.resizeNow(1280, 800);
-      ag?.startRun('figure', 20261229);
+      ag?.startRun('figure', 20261229, 'neon_disco', 'freestyle');
       ag?.setAutopilot('skilled_arcade');
-      ag?.stepFrames(240);
+      ag?.stepFrames(340);
     });
     await captureShot('stills/desktop-figure-action.png', 'desktop_figure_action', true);
+
+    // 6-frame Figure Rhythm & Dance motion strip (approaching cues -> execution -> air/sparks)
+    for (let f = 0; f < 6; f += 1) {
+      await page.evaluate(() => window.__NEON_STRIDE_AGENT__?.stepFrames(18));
+      await captureShot(`motion/figure-dance-0${f + 1}.png`, `motion_figure_dance_${f + 1}`, f === 2 || f === 5);
+    }
+
+    // Mobile Portrait (390x844) Figure Rhythm Highway + Bottom Receptors
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.resizeNow(390, 844);
+      ag?.stepFrames(12);
+    });
+    await captureShot('stills/portrait-figure-action.png', 'portrait_figure_action', true);
+
+    // Mobile Landscape (844x390) Figure Rhythm Compact Highway + Split Thumb Pads
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.resizeNow(844, 390);
+      ag?.stepFrames(12);
+    });
+    await captureShot('stills/landscape-figure-action.png', 'landscape_figure_action', true);
+
+    // Desktop Spotlight Spin Burst climax (~50% of 72s = ~2180 frames)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.resizeNow(1280, 800);
+      ag?.startRun('figure', 20261229, 'neon_disco', 'freestyle');
+      ag?.setAutopilot('pro_speedrunner');
+      ag?.stepFrames(2180);
+    });
+    await captureShot('stills/desktop-figure-spin.png', 'desktop_figure_spin', true);
+
+    // Desktop Golden Finale Pose (~97% of 72s = ~4190 frames)
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.stepFrames(2010);
+    });
+    await captureShot('stills/desktop-figure-finale.png', 'desktop_figure_finale', true);
 
     // 4c. Desktop Downhill Powerslide Bomb preview shot
     await page.evaluate(() => {
@@ -317,12 +359,21 @@ async function main(): Promise<void> {
     });
     await captureShot('stills/portrait-hub.png', 'portrait_hub', true);
 
-    // 5b. Render runtime Web Audio WAV clips & run objective DSP analyzer
+    // 5b. Render runtime Web Audio WAV clips (Cardio baseline + all 3 Figure routine themes) & run objective DSP analyzer
     const grooveClip = await page.evaluate(() =>
-      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(118, 2, 2),
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(118, 2, 2, 'default'),
     );
     const overdriveClip = await page.evaluate(() =>
-      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(146, 2, 4),
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(146, 2, 4, 'default'),
+    );
+    const figMidnight = await page.evaluate(() =>
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(116, 2, 3, 'midnight_waltz'),
+    );
+    const figDisco = await page.evaluate(() =>
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(126, 2, 3, 'neon_disco'),
+    );
+    const figGala = await page.evaluate(() =>
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(138, 2, 4, 'hyper_gala'),
     );
     if (grooveClip) {
       fs.writeFileSync(
@@ -334,6 +385,24 @@ async function main(): Promise<void> {
       fs.writeFileSync(
         path.join(outRoot, 'audio', 'overdrive-146bpm-l4.wav'),
         Buffer.from(overdriveClip.b64, 'base64'),
+      );
+    }
+    if (figMidnight) {
+      fs.writeFileSync(
+        path.join(outRoot, 'audio', 'figure-midnight-116bpm.wav'),
+        Buffer.from(figMidnight.b64, 'base64'),
+      );
+    }
+    if (figDisco) {
+      fs.writeFileSync(
+        path.join(outRoot, 'audio', 'figure-disco-126bpm.wav'),
+        Buffer.from(figDisco.b64, 'base64'),
+      );
+    }
+    if (figGala) {
+      fs.writeFileSync(
+        path.join(outRoot, 'audio', 'figure-gala-138bpm.wav'),
+        Buffer.from(figGala.b64, 'base64'),
       );
     }
     const dspScript = path.resolve('scripts/analyze-audio.py');
@@ -361,7 +430,7 @@ async function main(): Promise<void> {
       ),
     );
 
-    // 6. Run headless AI playtest summary into evidence pack
+    // 6. Run headless AI playtest summary + Figure 3x3 routine/difficulty matrix into evidence pack
     const playtest = runPlaytestBatch(
       DEFAULT_TUNING,
       getRegisteredModes(),
@@ -370,6 +439,11 @@ async function main(): Promise<void> {
     fs.writeFileSync(
       path.join(outRoot, 'playtest', 'summary.json'),
       JSON.stringify(playtest, null, 2),
+    );
+    execFileSync(
+      'npx',
+      ['tsx', 'scripts/playtest.ts', 'figure-matrix', '--seeds', '6', '--out', path.join(outRoot, 'playtest', 'figure-matrix.json')],
+      { stdio: 'inherit', cwd: repoDir },
     );
 
     fs.writeFileSync(

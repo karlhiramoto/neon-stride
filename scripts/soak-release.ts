@@ -77,9 +77,12 @@ async function main(): Promise<void> {
   let distDir = path.resolve('dist');
   let durationSec = 25; // compact CI-friendly smoke soak; pass --seconds 300 for full 5m soak
   let outFile = '';
+  let mode: 'cardio' | 'figure' = 'cardio';
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--dist' && argv[i + 1]) {
       distDir = path.resolve(argv[++i] as string);
+    } else if (argv[i] === '--mode' && (argv[i + 1] === 'figure' || argv[i + 1] === 'cardio')) {
+      mode = argv[++i] as 'cardio' | 'figure';
     } else if (argv[i] === '--seconds' && argv[i + 1]) {
       const raw = Number(argv[++i]);
       if (!Number.isFinite(raw) || raw <= 0) {
@@ -156,22 +159,35 @@ async function main(): Promise<void> {
     const debugHooksExposed = await page.evaluate(
       () => Boolean((window as unknown as Record<string, unknown>)['__NEON_STRIDE_AGENT__']),
     );
-    await page.click('#btn-play-cardio');
+    await page.click(mode === 'figure' ? '#btn-play-figure' : '#btn-play-cardio');
 
     const heapSamples: Array<{ t: number; mb: number }> = [];
     const startMs = Date.now();
     const endMs = startMs + durationSec * 1000;
     let contextLost = false;
     while (Date.now() < endMs) {
-      // Simulate light player weaving + push taps in clean Release build (zero debug APIs!)
-      await page.keyboard.down('KeyA');
-      await page.waitForTimeout(450);
-      await page.keyboard.up('KeyA');
-      await page.keyboard.press('KeyF');
-      await page.keyboard.down('KeyD');
-      await page.waitForTimeout(450);
-      await page.keyboard.up('KeyD');
-      await page.waitForTimeout(1600);
+      if (mode === 'figure') {
+        await page.keyboard.press('KeyA');
+        await page.waitForTimeout(300);
+        await page.keyboard.press('KeyD');
+        await page.waitForTimeout(300);
+        await page.keyboard.press('KeyW');
+        await page.waitForTimeout(300);
+        await page.keyboard.down('KeyS');
+        await page.waitForTimeout(450);
+        await page.keyboard.up('KeyS');
+        await page.waitForTimeout(1200);
+      } else {
+        // Simulate light player weaving + push taps in clean Release build (zero debug APIs!)
+        await page.keyboard.down('KeyA');
+        await page.waitForTimeout(450);
+        await page.keyboard.up('KeyA');
+        await page.keyboard.press('KeyF');
+        await page.keyboard.down('KeyD');
+        await page.waitForTimeout(450);
+        await page.keyboard.up('KeyD');
+        await page.waitForTimeout(1600);
+      }
 
       const probe = await page.evaluate(() => {
         const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
@@ -194,6 +210,7 @@ async function main(): Promise<void> {
     const survived = !debugHooksExposed && errors.length === 0 && !contextLost && actualDurationSec >= Math.min(durationSec, 5);
     const report = {
       gitSha,
+      mode,
       build: path.basename(distDir),
       soakTier: durationSec >= 300 ? 'full' : 'smoke',
       durationSec: actualDurationSec,
