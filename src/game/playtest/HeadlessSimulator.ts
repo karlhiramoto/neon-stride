@@ -79,7 +79,7 @@ export function runHeadlessEpisode(opts: {
     opts.mode === 'cardio'
       ? tuning.cardio.durationSec
       : opts.mode === 'figure'
-        ? tuning.figure.durationSec
+        ? Math.max(tuning.figure.durationSec, game.getObservation().durationSec)
         : Math.max(240, tuning.downhill.courseLengthM / Math.max(8, tuning.physics.baseSpeed * 0.5));
   const maxTicks = opts.maxTicks ?? Math.ceil((durationHint + 30) / FIXED_DT);
   for (let tick = 0; tick < maxTicks; tick += 1) {

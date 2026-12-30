@@ -38,7 +38,6 @@ TRACKS = [
         "licenseUrl": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
         "bpmMin": 96.0,
         "bpmMax": 108.0,
-        "targetDurationSec": 88.0,
     },
     {
         "id": "neon_disco",
@@ -51,7 +50,6 @@ TRACKS = [
         "licenseUrl": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
         "bpmMin": 122.0,
         "bpmMax": 134.0,
-        "targetDurationSec": 92.0,
     },
     {
         "id": "hyper_gala",
@@ -64,7 +62,6 @@ TRACKS = [
         "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
         "bpmMin": 122.0,
         "bpmMax": 134.0,
-        "targetDurationSec": 90.0,
     },
     {
         "id": "dance_party",
@@ -77,7 +74,6 @@ TRACKS = [
         "licenseUrl": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
         "bpmMin": 122.0,
         "bpmMax": 134.0,
-        "targetDurationSec": 69.0,
     },
     {
         "id": "ciclos_infinitos",
@@ -90,7 +86,6 @@ TRACKS = [
         "licenseUrl": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
         "bpmMin": 124.0,
         "bpmMax": 136.0,
-        "targetDurationSec": 88.0,
     },
 ]
 
@@ -277,6 +272,16 @@ def enforce_grid_sanity(beat_times: List[float], bpm: float, max_dur: float) -> 
     return [t for t in cleaned if t <= max_dur]
 
 
+def compute_audible_duration_sec(x: np.ndarray, total_dur: float) -> float:
+    win = int(SR * 0.25)
+    for i in range(len(x) - win, 0, -win):
+        seg = x[i : i + win]
+        rms = float(np.sqrt(np.mean(seg * seg) + 1e-12))
+        if 20.0 * math.log10(rms) > -38.0:
+            return round(min(total_dur, (i + win) / SR), 3)
+    return round(total_dur, 3)
+
+
 def main() -> None:
     entries = []
     for cfg in TRACKS:
@@ -284,29 +289,36 @@ def main() -> None:
         if not mp3.exists():
             raise FileNotFoundError(f"Missing MP3: {mp3}")
         x = decode_mono(mp3)
-        dur = len(x) / SR
+        dur = round(len(x) / SR, 3)
+        audible_dur = compute_audible_duration_sec(x, dur)
         low_flux, full_flux = compute_onset_envelopes(x)
         bpm = estimate_bpm(low_flux, dur, cfg["bpmMin"], cfg["bpmMax"])
         beat_dur = 60.0 / bpm
 
-        target_dur = min(cfg["targetDurationSec"], max(30.0, dur - 0.8))
-        raw_beats = dp_beat_track(full_flux * 0.65 + low_flux * 0.35, bpm, target_dur + 1.0)
-        beats = enforce_grid_sanity(raw_beats, bpm, target_dur)
+        # Match every Figure level 1:1 to the full audible song length (trimming only dead silence)
+        raw_beats = dp_beat_track(full_flux * 0.65 + low_flux * 0.35, bpm, audible_dur + 0.5)
+        beats = enforce_grid_sanity(raw_beats, bpm, audible_dur)
 
-        # Snap routine duration neatly to end of the last complete 4-beat bar (or last beat)
+        # Snap routine duration cleanly to the end of the last complete 4-beat bar (or last beat
+        # if trimming a full bar would leave > 2.2s gap before audible_dur)
         if len(beats) >= 8:
             full_bars = len(beats) // 4
-            beats = beats[: full_bars * 4]
-            routine_dur = round(min(dur - 0.25, beats[-1] + beat_dur), 3)
+            bar_end = min(dur, beats[full_bars * 4 - 1] + beat_dur)
+            if audible_dur - bar_end <= 2.2:
+                beats = beats[: full_bars * 4]
+                routine_dur = round(bar_end, 3)
+            else:
+                routine_dur = round(min(dur, beats[-1] + beat_dur), 3)
         else:
-            routine_dur = round(target_dur, 3)
+            routine_dur = round(audible_dur, 3)
 
         sections = classify_bars(x, beats, beat_dur)
         intervals = np.diff(beats)
         med_bpm = 60.0 / float(np.median(intervals)) if len(intervals) else bpm
         print(
             f"{cfg['id']:17s} | {cfg['title']:22s} | bpm={bpm:6.2f} (med={med_bpm:6.2f}) "
-            f"| beats={len(beats):3d} | bars={len(sections):2d} | dur={routine_dur:6.2f}s "
+            f"| beats={len(beats):3d} | bars={len(sections):3d} "
+            f"| routine={routine_dur:6.2f}s audible={audible_dur:6.2f}s mp3={dur:6.2f}s "
             f"| min/max dt={intervals.min():.3f}/{intervals.max():.3f}s "
             f"| drops={sections.count('drop')} grooves={sections.count('groove')} "
             f"intros={sections.count('intro')} breaks={sections.count('breakdown')}"
@@ -316,8 +328,10 @@ def main() -> None:
         assert len(beats) >= 100, f"Too few beats for {cfg['id']}: {len(beats)}"
         assert float(np.min(intervals)) >= 0.30, f"Interval too short in {cfg['id']}"
         assert float(np.max(intervals)) <= 0.85, f"Interval too long in {cfg['id']}"
+        assert routine_dur <= dur + 0.01, f"Routine exceeds MP3 duration for {cfg['id']}"
+        assert abs(routine_dur - audible_dur) <= 2.6, f"Routine/audible gap too large for {cfg['id']}: {routine_dur} vs {audible_dur}"
 
-        entries.append((cfg, bpm, routine_dur, beats, sections))
+        entries.append((cfg, bpm, dur, audible_dur, routine_dur, beats, sections))
 
     lines: List[str] = [
         "// Auto-generated by scripts/analyze-figure-tracks.py — DO NOT HAND-EDIT.",
@@ -336,6 +350,8 @@ def main() -> None:
         "  readonly licenseLabel: string;",
         "  readonly licenseUrl: string;",
         "  readonly bpm: number;",
+        "  readonly audioDurationSec: number;",
+        "  readonly audibleDurationSec: number;",
         "  readonly routineDurationSec: number;",
         "  readonly beatTimesSec: readonly number[];",
         "  readonly barSections: readonly FigureBarSection[];",
@@ -344,7 +360,7 @@ def main() -> None:
         "export const FIGURE_TRACK_MAPS: Record<FigureRoutineId, FigureTrackMap> = {",
     ]
 
-    for cfg, bpm, routine_dur, beats, sections in entries:
+    for cfg, bpm, dur, audible_dur, routine_dur, beats, sections in entries:
         lines.append(f"  {cfg['id']}: {{")
         lines.append(f"    id: '{cfg['id']}',")
         lines.append(f"    title: '{cfg['title']}',")
@@ -355,6 +371,8 @@ def main() -> None:
         lines.append(f"    licenseLabel: '{cfg['licenseLabel']}',")
         lines.append(f"    licenseUrl: '{cfg['licenseUrl']}',")
         lines.append(f"    bpm: {bpm},")
+        lines.append(f"    audioDurationSec: {dur},")
+        lines.append(f"    audibleDurationSec: {audible_dur},")
         lines.append(f"    routineDurationSec: {routine_dur},")
         # Format 10 timestamps per line for readability
         beat_rows = [

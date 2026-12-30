@@ -245,6 +245,7 @@ function rawChoreoPoint(
   uRaw: number,
   hw: number,
   hl: number,
+  durationSec = 80,
 ): { x: number; z: number; actIndex: 0 | 1 | 2; zoneKind: 'flow' | 'spotlight' | 'finale' } {
   const u = clamp(uRaw, 0, 1);
   const rx = Math.max(4, hw - 3.6);
@@ -255,35 +256,40 @@ function rawChoreoPoint(
   if (u >= 0.88) zoneKind = 'finale';
   else if ((u >= 0.48 && u <= 0.57) || (u >= 0.77 && u <= 0.85)) zoneKind = 'spotlight';
 
+  // Scale rink loop phase proportionally for full 3-4 min songs so auto-glide stays lively
+  // (~1 lap per ~80s) while always spiraling cleanly into center ice during the final 13%.
+  const laps = Math.max(1, durationSec / 80);
+  const uLoop = u * laps;
+
   let bx = 0;
   let bz = 0;
   if (routineId === 'midnight_waltz') {
     // Graceful sweeping Figure-8s -> wide waltz oval -> gentle spiral to center
-    const t = u * Math.PI * 2;
+    const t = uLoop * Math.PI * 2;
     const figure8 = Math.sin(t * 1.5);
     const sweep = Math.sin(t * 3.0);
-    const phase = u * Math.PI * 4.0;
+    const phase = uLoop * Math.PI * 4.0;
     bx = (0.55 * figure8 + 0.45 * Math.cos(phase)) * rx * 0.88;
     bz = (0.52 * sweep + 0.48 * Math.sin(phase * 0.5)) * rz * 0.86;
   } else if (routineId === 'hyper_gala') {
     // Dramatic diagonal Olympic star arcs & perimeter speed sweeps
-    const t = u * Math.PI * 2;
+    const t = uLoop * Math.PI * 2;
     bx = (Math.sin(t * 2.0) * 0.72 + Math.sin(t * 5.0) * 0.28) * rx * 0.92;
     bz = (Math.cos(t * 1.5) * 0.68 - Math.sin(t * 3.5) * 0.32) * rz * 0.88;
   } else if (routineId === 'dance_party') {
     // High-energy double-loop clover crossing center ice on every chorus drop
-    const t = u * Math.PI * 2;
+    const t = uLoop * Math.PI * 2;
     bx = (Math.sin(t * 3.0) * 0.68 + Math.cos(t * 1.0) * 0.32) * rx * 0.88;
     bz = (Math.sin(t * 2.0) * 0.74 - Math.cos(t * 4.0) * 0.26) * rz * 0.86;
   } else if (routineId === 'ciclos_infinitos') {
     // Hypnotic spiraling infinite-loop ribbon expanding & contracting around center
-    const t = u * Math.PI * 2;
+    const t = uLoop * Math.PI * 2;
     const radiusMod = 0.66 + 0.3 * Math.sin(t * 2.5);
     bx = Math.sin(t * 2.5) * radiusMod * rx * 0.92;
     bz = Math.cos(t * 1.5) * radiusMod * rz * 0.88;
   } else {
     // neon_disco (Midnight Run): snappy butterfly crossovers curving past wing spotlights
-    const t = u * Math.PI * 2;
+    const t = uLoop * Math.PI * 2;
     bx = (Math.sin(t * 2.0) * 0.78 + Math.cos(t * 3.0) * 0.22) * rx * 0.9;
     bz = (Math.sin(t * 4.0) * 0.55 + Math.cos(t * 1.0) * 0.45) * rz * 0.85;
   }
@@ -305,9 +311,12 @@ function rawChoreoPoint(
     bz = bz + (spotZ - bz) * blend;
   }
 
-  // Graceful spiraling finish directly onto center ice (0, 0) for Golden Finale Pose
-  if (u > 0.87) {
-    const finT = smoothstep((u - 0.87) / 0.11);
+  // Graceful spiraling finish directly onto center ice (0, 0) for the Golden Finale Pose
+  // Scaled to wall-clock seconds so 4-minute songs don't park at center ice for 5+ seconds.
+  const finaleStartU = Math.max(0.87, 1 - 10.0 / Math.max(20, durationSec));
+  const finaleHoldU = Math.max(finaleStartU + 0.01, Math.min(0.996, 1 - 1.5 / Math.max(20, durationSec)));
+  if (u > finaleStartU) {
+    const finT = smoothstep((u - finaleStartU) / (finaleHoldU - finaleStartU));
     bx = bx * (1 - finT);
     bz = bz * (1 - finT);
   }
@@ -330,12 +339,13 @@ export function sampleChoreoPath(
   progress01: number,
   hw: number,
   hl: number,
+  durationSec = 80,
 ): ChoreoPathSample {
   const u = clamp(progress01, 0, 1);
-  const eps = 0.0012;
-  const cur = rawChoreoPoint(routineId, u, hw, hl);
-  const prev = rawChoreoPoint(routineId, Math.max(0, u - eps), hw, hl);
-  const next = rawChoreoPoint(routineId, Math.min(1, u + eps), hw, hl);
+  const eps = 0.0012 / Math.max(1, durationSec / 80);
+  const cur = rawChoreoPoint(routineId, u, hw, hl, durationSec);
+  const prev = rawChoreoPoint(routineId, Math.max(0, u - eps), hw, hl, durationSec);
+  const next = rawChoreoPoint(routineId, Math.min(1, u + eps), hw, hl, durationSec);
   const dx = next.x - prev.x;
   const dz = next.z - prev.z;
   const mag = Math.hypot(dx, dz);
@@ -451,16 +461,16 @@ export function generateFigureChart(
   const barSectionAt = (barIdx: number): FigureBarSection =>
     trackMap.barSections[barIdx] ?? (barIdx < 4 ? 'intro' : 'groove');
 
-  // Align Spotlight Spin Bursts directly to real energetic bars near Act 2 (~50%) and Act 3 (~78%)
+  // Align Spotlight Spin Bursts directly to real energetic bars (2 for < 140s, 3 for full 3-4 min songs)
   const hasFullBursts = durationSec >= 28 && numBars >= 14;
-  const pickBurstBar = (targetFrac: number, loFrac: number, hiFrac: number, avoidBar: number): number => {
+  const pickBurstBar = (targetFrac: number, loFrac: number, hiFrac: number, avoidBars: number[]): number => {
     const loBar = Math.max(2, Math.floor(numBars * loFrac));
     const hiBar = Math.min(numBars - 3, Math.floor(numBars * hiFrac));
     const ideal = numBars * targetFrac;
     let best = Math.max(loBar, Math.min(hiBar, Math.round(ideal)));
     let bestScore = -1e9;
     for (let b = loBar; b <= hiBar; b += 1) {
-      if (Math.abs(b - avoidBar) < 4) continue;
+      if (avoidBars.some((ab) => Math.abs(b - ab) < 4)) continue;
       const bt = beatTimesSec[b * 4] ?? 0;
       const endBt = beatTimesSec[b * 4 + 3] ?? bt + beatDur * 3;
       if (bt < leadInSec || endBt >= finaleTimeSec - beatDur * 0.85) continue;
@@ -477,12 +487,21 @@ export function generateFigureChart(
 
   const burstWindows: Array<{ bar: number; start: number; end: number; act: 1 | 2; taps: number }> = [];
   if (hasFullBursts) {
-    const b1 = pickBurstBar(0.50, 0.38, 0.62, -99);
-    const b2 = pickBurstBar(0.77, 0.66, 0.88, b1);
-    for (const [b, act, taps] of [
-      [b1, 1 as const, diff.spinTapBase],
-      [b2, 2 as const, diff.spinTapBase + 2],
-    ] as const) {
+    const specs: ReadonlyArray<readonly [number, number, number, 1 | 2, number]> =
+      durationSec >= 140
+        ? [
+            [0.33, 0.24, 0.44, 1, diff.spinTapBase],
+            [0.58, 0.48, 0.68, 1, diff.spinTapBase + 1],
+            [0.81, 0.72, 0.90, 2, diff.spinTapBase + 2],
+          ]
+        : [
+            [0.50, 0.38, 0.62, 1, diff.spinTapBase],
+            [0.77, 0.66, 0.88, 2, diff.spinTapBase + 2],
+          ];
+    const pickedBars: number[] = [];
+    for (const [tf, lf, hf, act, taps] of specs) {
+      const b = pickBurstBar(tf, lf, hf, pickedBars);
+      pickedBars.push(b);
       const s = beatTimesSec[b * 4] ?? 0;
       const e = (beatTimesSec[b * 4 + 3] ?? s + beatDur * 3) + beatDur * 0.4;
       if (s >= leadInSec && e < finaleTimeSec - beatDur * 0.7) {

@@ -346,6 +346,7 @@ export class AudioEngine {
   private figureTrackStartOffsetSec = 0;
   private figureTrackPausedOffsetSec = 0;
   private figureTrackPaused = false;
+  private figureTrackEnded = false;
   private figureTrackLoop = false;
   private figureTrackLoopEndSec = 0;
   private figureTrackFadeOutStartSec = 0;
@@ -517,8 +518,10 @@ export class AudioEngine {
     gain.connect(this.graph.musicBus);
     src.onended = () => {
       if (this.figureSrc === src) {
+        const naturalEnd = !this.figureTrackPaused && !this.figureTrackLoop;
         this.figureSrc = null;
         this.figureGain = null;
+        if (naturalEnd) this.figureTrackEnded = true;
       }
       try {
         src.disconnect();
@@ -533,6 +536,7 @@ export class AudioEngine {
     this.figureTrackStartCtxTime = now;
     this.figureTrackStartOffsetSec = safeOffset;
     this.figureTrackPaused = false;
+    this.figureTrackEnded = false;
   }
 
   private loadFigureBuffer(id: FigureRoutineId, url: string): Promise<AudioBuffer | null> {
@@ -587,6 +591,7 @@ export class AudioEngine {
     this.figureTrackFadeOutStartSec = opts?.fadeOutStartSec ?? 0;
     this.figureTrackFadeOutDurSec = opts?.fadeOutDurSec ?? 0;
     this.figureTrackPaused = false;
+    this.figureTrackEnded = false;
     this.figureTrackPausedOffsetSec = opts?.offsetSec ?? 0;
 
     if (!this.ctx || !this.graph) return;
@@ -620,6 +625,7 @@ export class AudioEngine {
   resumeFigureTrack(): void {
     if (!this.activeFigureTrackId || !this.activeFigureTrackUrl || !this.figureTrackPaused) return;
     this.figureTrackPaused = false;
+    this.figureTrackEnded = false;
     const buf = this.figureBuffers.get(this.activeFigureTrackId);
     if (buf) {
       this.spawnFigureSource(buf, this.figureTrackPausedOffsetSec);
@@ -639,6 +645,7 @@ export class AudioEngine {
     this.activeFigureTrackId = null;
     this.activeFigureTrackUrl = null;
     this.figureTrackPaused = false;
+    this.figureTrackEnded = false;
     this.figureTrackPausedOffsetSec = 0;
     this.figureTrackLoop = false;
     this.figureTrackLoopEndSec = 0;
@@ -649,6 +656,10 @@ export class AudioEngine {
 
   isFigureTrackPlaying(): boolean {
     return this.figureSrc !== null && !this.figureTrackPaused;
+  }
+
+  hasFigureTrackEnded(): boolean {
+    return this.figureTrackEnded;
   }
 
   getFigureTrackTimeSec(): number | null {

@@ -30,9 +30,16 @@ describe('FigureChart & Choreo Path', () => {
     const hw = DEFAULT_TUNING.figure.rinkHalfWidth;
     const hl = DEFAULT_TUNING.figure.rinkHalfLength;
     for (const r of FIGURE_ROUTINES) {
-      // Sample 1000 points along the continuous choreographed path
+      const tm = FIGURE_TRACK_MAPS[r.id];
+      // Verify 1:1 music-vs-level length parity (music is never shorter than the level!)
+      expect(tm.routineDurationSec).toBeLessThanOrEqual(tm.audioDurationSec + 0.05);
+      expect(Math.abs(tm.routineDurationSec - tm.audibleDurationSec)).toBeLessThanOrEqual(3.0);
+      const defaultChart = generateFigureChart(r.id, 'freestyle', 42, DEFAULT_TUNING);
+      expect(defaultChart.durationSec).toBe(tm.routineDurationSec);
+
+      // Sample 1000 points along the continuous choreographed path at full song length
       for (let i = 0; i <= 1000; i += 1) {
-        const p = sampleChoreoPath(r.id, i / 1000, hw, hl);
+        const p = sampleChoreoPath(r.id, i / 1000, hw, hl, tm.routineDurationSec);
         expect(Number.isFinite(p.x)).toBe(true);
         expect(Number.isFinite(p.z)).toBe(true);
         expect(Number.isFinite(p.heading)).toBe(true);
@@ -285,9 +292,10 @@ describe('FigureFreestyleMode (Rhythm & Dance)', () => {
     showcaseMode.syncAudioTime(6.0);
     expect(showcaseMode.skater.elapsedSec).toBeCloseTo(6.0, 4);
 
-    // Full Showcase routine produces zero wipeouts even with zero input
+    // Full Showcase routine (4:17 Electric Bloom) produces zero wipeouts even with zero input
     showcaseMode.init(42, DEFAULT_TUNING);
-    for (let i = 0; i < 60 * 90; i += 1) {
+    const maxSteps = Math.ceil((FIGURE_TRACK_MAPS.midnight_waltz.routineDurationSec + 2) * 60);
+    for (let i = 0; i < maxSteps; i += 1) {
       showcaseMode.step(FIXED_DT, EMPTY_INPUT);
       if (showcaseMode.isFinished()) break;
     }
