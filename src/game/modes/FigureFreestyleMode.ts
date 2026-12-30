@@ -209,10 +209,6 @@ export class FigureFreestyleMode implements MiniGameMode {
       return;
     }
     const clamped = clamp(audioTimeSec, 0, Math.max(0, this.chart.durationSec - 0.02));
-    // Ignore tiny backward wrap jumps in tutorial loop so wrap reset runs cleanly in step()
-    if (this.tutorialPractice && this.skater.elapsedSec > this.chart.durationSec - 1.5 && clamped < 2.0) {
-      return;
-    }
     const err = clamped - this.skater.elapsedSec;
     if (Math.abs(err) > 0.08) {
       this.skater.elapsedSec = clamped;
@@ -948,36 +944,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     this.callouts = this.callouts.filter((c) => s.elapsedSec - c.timestampSec < 1.6);
 
     if (s.elapsedSec >= this.chart.durationSec) {
-      if (this.tutorialPractice) {
-        // Seamlessly loop the practice drill until player finishes all steps or skips
-        s.elapsedSec = 0;
-        for (const rn of this.runtimeNotes) {
-          rn.state = 'pending';
-          rn.holdProgress = 0;
-          rn.holdElapsedSec = 0;
-          rn.holdMissGraceSec = 0;
-          rn.tapsDone = 0;
-        }
-        this.consecutiveMisses = 0;
-        this.finaleAnnounced = false;
-        this.finaleTriggered = false;
-        this.callouts = [];
-        s.powersliding = false;
-        s.slideCharge = 0;
-        s.ducking = false;
-        s.spinRpm = 0;
-        s.y = 0;
-        s.grounded = true;
-        this.airJumpTimer = 0;
-        this.stumbleTimer = 0;
-        this.activeMove = 'glide';
-        this.activeMoveTimer = 0;
-        this.activeMoveLabel = 'GLIDE';
-        this.strideLateralOffset = 0;
-        this.strideLateralTarget = 0;
-      } else {
-        this.finished = true;
-      }
+      this.finished = true;
     }
 
     return {
@@ -1153,6 +1120,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     const remaining = Math.max(0, this.chart.durationSec - t);
     const progress01 = clamp(t / Math.max(1, this.chart.durationSec), 0, 1);
     const actIndex: 0 | 1 | 2 = progress01 < 0.35 ? 0 : progress01 < 0.7 ? 1 : 2;
+    const actLabel = this.tutorialPractice ? 'TUTORIAL · WARMUP' : ACT_LABELS[actIndex];
     const lookahead = this.getLookaheadSec();
     const routine = getFigureRoutineDef(this.routineId);
     const beatSample = sampleBeatPhaseAt(this.chart.beatTimesSec, t, this.chart.beatDurationSec);
@@ -1193,7 +1161,7 @@ export class FigureFreestyleMode implements MiniGameMode {
       grounded: this.skater.grounded,
       airSpinDeg: Math.round(Math.abs((this.skater.airSpinRad * 180) / Math.PI)),
       bpm: this.chart.bpm,
-      waveLabel: ACT_LABELS[actIndex],
+      waveLabel: actLabel,
       finaleActive: this.finaleAnnounced,
       spinRpm: Math.round(this.skater.spinRpm),
       distanceM: Math.round(this.skater.distanceM),
@@ -1203,7 +1171,7 @@ export class FigureFreestyleMode implements MiniGameMode {
         routineLabel: routine.label,
         difficulty: this.difficulty,
         actIndex,
-        actLabel: ACT_LABELS[actIndex],
+        actLabel,
         songTimeSec: t,
         durationSec: this.chart.durationSec,
         beatDurationSec: this.chart.beatDurationSec,

@@ -23,6 +23,7 @@ import { DownhillBombMode } from './modes/DownhillBombMode';
 import {
   FIGURE_ROUTINES,
   getDailyFigureRoutine,
+  getFigureDifficultyDef,
   getFigureRoutineDef,
   isValidFigureDifficultyId,
   isValidFigureRoutineId,
@@ -55,7 +56,7 @@ import { initModeCarousel } from '../ui/ModeCarousel';
 import { RhythmTrackRenderer } from '../ui/RhythmTrackRenderer';
 import { ToastManager } from '../ui/ToastManager';
 
-export type AppScreen = 'hub' | 'playing' | 'paused' | 'results';
+export type AppScreen = 'hub' | 'playing' | 'paused' | 'results' | 'tutorial_complete';
 
 export interface AgentDebugAPI {
   getState: () => {
@@ -185,6 +186,7 @@ export class GameController {
   private arcadePlaylistIndex = 0;
   private readonly pauseDialog: HTMLDialogElement | null;
   private readonly resultsDialog: HTMLDialogElement | null;
+  private readonly tutorialCompleteDialog: HTMLDialogElement | null;
   private readonly garageDialog: HTMLDialogElement | null;
   private readonly careerDialog: HTMLDialogElement | null;
   private readonly resetDialog: HTMLDialogElement | null;
@@ -271,6 +273,7 @@ export class GameController {
     this.tutorialProgressFillEl = document.getElementById('tutorial-progress-fill');
     this.pauseDialog = document.getElementById('pause-dialog') as HTMLDialogElement | null;
     this.resultsDialog = document.getElementById('results-dialog') as HTMLDialogElement | null;
+    this.tutorialCompleteDialog = document.getElementById('tutorial-complete-dialog') as HTMLDialogElement | null;
     this.garageDialog = document.getElementById('garage-dialog') as HTMLDialogElement | null;
     this.careerDialog = document.getElementById('career-dialog') as HTMLDialogElement | null;
     this.resetDialog = document.getElementById('confirm-reset-dialog') as HTMLDialogElement | null;
@@ -315,6 +318,14 @@ export class GameController {
         this.toasts?.flushQueue();
       });
     }
+    if (this.tutorialCompleteDialog) {
+      enhanceDialog(this.tutorialCompleteDialog, () => {
+        if (this.screen === 'tutorial_complete') {
+          this.goToHub();
+        }
+        this.toasts?.flushQueue();
+      });
+    }
     if (this.garageDialog) {
       enhanceDialog(this.garageDialog, () => {
         if (this.hubEl && this.screen === 'hub') this.hubEl.hidden = false;
@@ -338,7 +349,9 @@ export class GameController {
     this.input = new InputManager({
       onFirstGesture: () => this.audio.unlock(),
       onRestart: () => {
-        if (this.screen !== 'hub') this.startRun(this.mode.id, this.activeSeed);
+        if (this.screen !== 'hub' && this.screen !== 'tutorial_complete') {
+          this.startRun(this.mode.id, this.activeSeed);
+        }
       },
       onPause: () => {
         if (this.screen === 'playing') this.setPaused(true);
@@ -449,7 +462,7 @@ export class GameController {
             attractMode: this.screen === 'hub',
             attractPaused: this.attractPaused,
             garageMode: Boolean(this.garageDialog?.open),
-            resultsMode: this.screen === 'results',
+            resultsMode: this.screen === 'results' || this.screen === 'tutorial_complete',
             reducedMotion: this.reducedMotion,
             emittingVfx: this.screen === 'playing',
           });
@@ -609,6 +622,28 @@ export class GameController {
       this.tutorial.skip();
       this.store.markTutorialCompleted(m);
       this.startRun(m, this.activeSeed, { skipTutorial: true });
+    });
+    document.getElementById('btn-tutorial-continue')?.addEventListener('click', () => {
+      this.audio.unlock();
+      const m = this.mode.id;
+      this.store.markTutorialCompleted(m);
+      if (m === 'figure') {
+        this.startRun('figure', this.activeSeed, {
+          routineId: this.activeFigureRoutine ?? this.selectedFigureRoutine,
+          difficulty: this.activeFigureDifficulty ?? this.selectedFigureDifficulty,
+          skipTutorial: true,
+        });
+      } else {
+        this.startRun(m, this.activeSeed, { skipTutorial: true });
+      }
+    });
+    document.getElementById('btn-tutorial-repeat')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.startTutorial(this.mode.id);
+    });
+    document.getElementById('btn-tutorial-hub')?.addEventListener('click', () => {
+      if (this.tutorialCompleteDialog?.open) void closeDialogAnimated(this.tutorialCompleteDialog);
+      this.goToHub();
     });
     document.getElementById('btn-pause-tutorial')?.addEventListener('click', () => {
       if (this.pauseDialog?.open) void closeDialogAnimated(this.pauseDialog);
@@ -910,6 +945,9 @@ export class GameController {
 
   private goToHub(): void {
     this.screen = 'hub';
+    if (this.tutorialCompleteDialog?.open && !this.tutorialCompleteDialog.hasAttribute('data-closing')) {
+      this.tutorialCompleteDialog.close();
+    }
     this.tutorial.skip();
     this.scene.particles.clear();
     this.input.clearHeld();
@@ -967,6 +1005,10 @@ export class GameController {
       this.resultsDialog.removeAttribute('data-closing');
       this.resultsDialog.close();
     }
+    if (this.tutorialCompleteDialog?.open) {
+      this.tutorialCompleteDialog.removeAttribute('data-closing');
+      this.tutorialCompleteDialog.close();
+    }
     const shouldRunTutorial =
       Boolean(opts?.tutorial) ||
       (!opts?.skipTutorial &&
@@ -1008,10 +1050,10 @@ export class GameController {
       this.audio.setMusicTheme(trackId);
       this.audio.startTrack(trackId, this.getTrackUrl(trackId), {
         offsetSec: 0,
-        loop: shouldRunTutorial,
-        loopEndSec: shouldRunTutorial ? 24 : undefined,
-        fadeOutStartSec: shouldRunTutorial ? undefined : Math.max(0, routineDef.durationSec - 1.0),
-        fadeOutDurSec: shouldRunTutorial ? 0 : 1.0,
+        loop: false,
+        stopAtSec: shouldRunTutorial ? 24 : undefined,
+        fadeOutStartSec: shouldRunTutorial ? 23.0 : Math.max(0, routineDef.durationSec - 1.0),
+        fadeOutDurSec: 1.0,
         getOffsetSec: () => (this.mode instanceof FigureFreestyleMode ? this.mode.skater.elapsedSec : 0),
       });
       this.rhythmRenderer?.reset();
@@ -1073,7 +1115,7 @@ export class GameController {
   }
 
   setPaused(paused: boolean): void {
-    if (this.screen === 'hub' || this.screen === 'results') return;
+    if (this.screen === 'hub' || this.screen === 'results' || this.screen === 'tutorial_complete') return;
     this.screen = paused ? 'paused' : 'playing';
     this.input.clearHeld();
     if (paused) {
@@ -1247,14 +1289,11 @@ export class GameController {
         this.audio.playSfx('perfect_push');
         this.tutorialLastStepIndex = tutSnap.celebrating ? 999 : tutSnap.stepIndex;
       }
-      if (tutSnap.finished && !tutSnap.skipped) {
-        this.store.markTutorialCompleted(this.mode.id);
-        this.startRun(this.mode.id, this.activeSeed, { skipTutorial: true });
+      if ((tutSnap.finished && !tutSnap.skipped) || out.finished) {
+        const allStepsDone = (tutSnap.finished && !tutSnap.skipped) || tutSnap.celebrating;
+        const clearedSteps = allStepsDone ? tutSnap.stepCount : tutSnap.stepIndex;
+        this.openTutorialCompleteModal(allStepsDone, clearedSteps, tutSnap.stepCount);
         return;
-      }
-      if (out.finished && this.mode.id !== 'figure') {
-        this.mode.init(this.activeSeed, this.tuning);
-        this.tutorialPrevLat = this.mode.skater.lateral;
       }
     } else if (this.mode.spline) {
       const frame = this.mode.spline.sample(sk.s);
@@ -1594,6 +1633,70 @@ export class GameController {
     body.appendChild(achGrid);
   }
 
+  private openTutorialCompleteModal(
+    allStepsDone: boolean,
+    clearedSteps: number,
+    totalSteps: number,
+  ): void {
+    const m = this.mode.id;
+    this.tutorial.skip();
+    if (allStepsDone) {
+      this.store.markTutorialCompleted(m);
+    }
+    this.audio.stopTrack();
+    this.audio.playSfx('finish');
+    this.scene.particles.clear();
+    this.input.clearHeld();
+    this.activeArcadeTrack = null;
+    this.screen = 'tutorial_complete';
+
+    const tagEl = document.getElementById('tut-complete-tag');
+    const titleEl = document.getElementById('tut-complete-title');
+    const subEl = document.getElementById('tut-complete-sub');
+    const contBtn = document.getElementById('btn-tutorial-continue');
+
+    if (m === 'figure') {
+      const routineLabel = getFigureRoutineDef(
+        this.activeFigureRoutine ?? this.selectedFigureRoutine,
+      ).label;
+      const diffLabel = getFigureDifficultyDef(
+        this.activeFigureDifficulty ?? this.selectedFigureDifficulty,
+      ).label;
+      if (tagEl) tagEl.textContent = 'FIGURE & FREESTYLE JAM · TUTORIAL';
+      if (titleEl) titleEl.textContent = allStepsDone ? 'WARMUP COMPLETE!' : 'PRACTICE ROUND FINISHED';
+      if (subEl) {
+        subEl.textContent = allStepsDone
+          ? `All ${totalSteps} Figure drills cleared! Ready for ${routineLabel} (${diffLabel}) — Act 1?`
+          : `Warmup track finished (${clearedSteps}/${totalSteps} drills cleared). Continue to ${routineLabel} (${diffLabel}) — Act 1 or repeat the tutorial to practice more.`;
+      }
+      if (contBtn) contBtn.textContent = 'Continue to Act 1';
+    } else if (m === 'downhill') {
+      if (tagEl) tagEl.textContent = 'DOWNHILL POWERSLIDE BOMB · TUTORIAL';
+      if (titleEl) titleEl.textContent = allStepsDone ? 'DRILL COMPLETE!' : 'PRACTICE RUN FINISHED';
+      if (subEl) {
+        subEl.textContent = allStepsDone
+          ? `All ${totalSteps} Downhill drills cleared! Ready to drop into the 2,600m descent or repeat the tutorial?`
+          : `Practice descent finished (${clearedSteps}/${totalSteps} drills cleared). Drop into the real run or repeat the tutorial.`;
+      }
+      if (contBtn) contBtn.textContent = 'Drop Into Run';
+    } else {
+      if (tagEl) tagEl.textContent = 'SPEED CARDIO RUSH · TUTORIAL';
+      if (titleEl) titleEl.textContent = allStepsDone ? 'DRILL COMPLETE!' : 'PRACTICE ROUND FINISHED';
+      if (subEl) {
+        subEl.textContent = allStepsDone
+          ? `All ${totalSteps} Speed Cardio drills cleared! Ready to start your 90s run or repeat the tutorial?`
+          : `Practice run finished (${clearedSteps}/${totalSteps} drills cleared). Continue to your 90s run or repeat the tutorial.`;
+      }
+      if (contBtn) contBtn.textContent = 'Continue to Run';
+    }
+
+    this.syncOverlays();
+    if (this.tutorialCompleteDialog) {
+      this.tutorialCompleteDialog.removeAttribute('data-closing');
+      if (!this.tutorialCompleteDialog.open) this.tutorialCompleteDialog.showModal();
+    }
+  }
+
   private renderResults(): void {
     const res = this.lastResult;
     if (!res) return;
@@ -1808,7 +1911,7 @@ export class GameController {
       attractMode: this.screen === 'hub',
       attractPaused: this.attractPaused,
       garageMode: Boolean(this.garageDialog?.open),
-      resultsMode: this.screen === 'results',
+      resultsMode: this.screen === 'results' || this.screen === 'tutorial_complete',
       reducedMotion: this.reducedMotion,
       emittingVfx: this.screen === 'playing',
       ghostState:
