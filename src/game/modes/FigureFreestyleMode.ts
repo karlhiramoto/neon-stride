@@ -30,6 +30,10 @@ import {
   type RhythmNote,
 } from './FigureChart';
 import { sampleBeatPhaseAt } from './FigureTrackMaps';
+import {
+  FIGURE_STRIDE_GLIDE_ENTRY_U,
+  FIGURE_STRIDE_PUSH_START_U,
+} from '../render/SkatingKinematics';
 import type {
   FigureRhythmJudgmentHud,
   FigureRhythmNoteRender,
@@ -135,6 +139,8 @@ export class FigureFreestyleMode implements MiniGameMode {
   private airJumpPeakY = 0;
   private airJumpTargetSpinDeg = 0;
   private stumbleTimer = 0;
+  private strideLateralOffset = 0;
+  private strideLateralTarget = 0;
 
   // Rhythm scoring & anti-mash telemetry
   private perfectCount = 0;
@@ -301,6 +307,8 @@ export class FigureFreestyleMode implements MiniGameMode {
     this.airJumpPeakY = 0;
     this.airJumpTargetSpinDeg = 0;
     this.stumbleTimer = 0;
+    this.strideLateralOffset = 0;
+    this.strideLateralTarget = 0;
 
     this.perfectCount = 0;
     this.greatCount = 0;
@@ -398,12 +406,29 @@ export class FigureFreestyleMode implements MiniGameMode {
     return this.skater.elapsedSec >= fin.note.timeSec - 0.9;
   }
 
+  private advanceStridePhaseToU(targetU: number): void {
+    const twoPi = Math.PI * 2;
+    const curU = (((this.skater.stridePhase / twoPi) % 1) + 1) % 1;
+    let deltaU = targetU - curU;
+    if (deltaU < 0) deltaU += 1;
+    this.skater.stridePhase += deltaU * twoPi;
+  }
+
   private setDanceMove(move: FigureDanceMove, durationSec: number, label: string, side: -1 | 1 = 1): void {
     this.activeMove = move;
     this.activeMoveDuration = Math.max(0.15, durationSec);
     this.activeMoveTimer = this.activeMoveDuration;
     this.activeMoveLabel = label;
     this.activeMoveSide = side;
+    if (move === 'edge_left') {
+      this.strideLateralTarget = -0.65;
+      this.advanceStridePhaseToU(FIGURE_STRIDE_GLIDE_ENTRY_U);
+    } else if (move === 'edge_right') {
+      this.strideLateralTarget = 0.65;
+      this.advanceStridePhaseToU(FIGURE_STRIDE_PUSH_START_U);
+    } else {
+      this.strideLateralTarget = 0;
+    }
   }
 
   private pushCallout(ev: TrickEvent): void {
@@ -660,7 +685,7 @@ export class FigureFreestyleMode implements MiniGameMode {
         if (!holdingNow) {
           this.setDanceMove(
             isLeft ? 'edge_left' : 'edge_right',
-            this.chart.beatDurationSec * 0.95,
+            clamp(this.chart.beatDurationSec * 1.12, 0.44, 0.72),
             judgment === 'perfect' ? 'PERFECT EDGE!' : isLeft ? 'LEFT EDGE' : 'RIGHT EDGE',
             isLeft ? -1 : 1,
           );
@@ -809,8 +834,19 @@ export class FigureFreestyleMode implements MiniGameMode {
     const prevZ = s.z;
     const prevHeading = s.heading;
 
-    s.x = path.x;
-    s.z = path.z;
+    const weaveTarget =
+      path.zoneKind === 'finale' || path.zoneKind === 'spotlight' || this.finaleTriggered
+        ? 0
+        : this.strideLateralTarget;
+    const weaveRate = weaveTarget === 0 ? 4.2 : 7.5;
+    this.strideLateralOffset += (weaveTarget - this.strideLateralOffset) * Math.min(1, dt * weaveRate);
+
+    const rightX = Math.cos(path.heading);
+    const rightZ = Math.sin(path.heading);
+    const maxSafeX = Math.max(1, hw - 1.5);
+    const maxSafeZ = Math.max(1, hl - 1.5);
+    s.x = clamp(path.x + rightX * this.strideLateralOffset, -maxSafeX, maxSafeX);
+    s.z = clamp(path.z + rightZ * this.strideLateralOffset, -maxSafeZ, maxSafeZ);
     s.heading = path.heading;
     const stepDx = s.x - prevX;
     const stepDz = s.z - prevZ;
@@ -864,6 +900,7 @@ export class FigureFreestyleMode implements MiniGameMode {
       if (this.activeMoveTimer <= 0 && !this.finaleTriggered) {
         this.activeMove = 'glide';
         this.activeMoveLabel = 'GLIDE';
+        this.strideLateralTarget = 0;
         s.danceMoveProgress = 0;
       }
     }
@@ -879,7 +916,9 @@ export class FigureFreestyleMode implements MiniGameMode {
     else if (s.danceMove === 'edge_left' || s.danceMove === 'edge_right') s.pose = 'carve';
     else s.pose = 'stride';
 
-    if (s.grounded && s.danceMove !== 'hydroblade' && s.danceMove !== 'finale_pose') {
+    if (s.grounded && (s.danceMove === 'edge_left' || s.danceMove === 'edge_right')) {
+      s.stridePhase += (Math.PI / Math.max(0.15, this.activeMoveDuration)) * dt;
+    } else if (s.grounded && s.danceMove !== 'hydroblade' && s.danceMove !== 'finale_pose') {
       s.stridePhase += dt * (2.8 + s.speed * 0.14);
     }
 
@@ -934,6 +973,8 @@ export class FigureFreestyleMode implements MiniGameMode {
         this.activeMove = 'glide';
         this.activeMoveTimer = 0;
         this.activeMoveLabel = 'GLIDE';
+        this.strideLateralOffset = 0;
+        this.strideLateralTarget = 0;
       } else {
         this.finished = true;
       }

@@ -85,6 +85,11 @@ const STRIDE_KNOTS: readonly StrideKnot[] = [
   { u: 0.94, hipX: 0.56, hipAbduct: -0.08, toeOut: 0.0, kneeX: -1.12, ankleLevel: 0.98, ankleLiftOffset: 0.0, edgeComp: 0.12, edgeBias: 0.02 },
 ];
 
+/** Gliding-leg cycle phase where a Figure left/right inline stride begins (set-down, ankleLiftOffset = 0). */
+export const FIGURE_STRIDE_GLIDE_ENTRY_U = 0.94;
+/** Pushing-leg cycle phase where a Figure left/right inline stride begins (0.5 cycles ahead of glide entry). */
+export const FIGURE_STRIDE_PUSH_START_U = 0.44;
+
 const TWO_PI = Math.PI * 2;
 const NUM_KNOTS = STRIDE_KNOTS.length;
 
@@ -494,21 +499,48 @@ export function computeSkaterPose(
       case 'edge_left':
       case 'edge_right': {
         const dir = skater.danceMove === 'edge_left' ? -1 : 1;
-        out.bodyRoll = -dir * (0.34 + beatBounce * 0.06);
-        out.bodyYaw = -dir * 0.22 + beatSway * 0.05;
-        out.torsoPitch = -0.24 - beatBounce * 0.04;
-        out.torsoRoll = dir * 0.14;
-        out.pelvisX = dir * 0.08;
-        if (dir < 0) {
-          // Left skating leg deeply bent; right free leg gracefully extended back-outward
-          setLeg(out.leftLeg, 0.54, 0.0, -0.06, -0.94 - beatBounce * 0.08, 0.4, 0.12);
-          setLeg(out.rightLeg, -0.58, -0.22, 0.28, -0.24, -0.32, 0.0);
-        } else {
-          setLeg(out.rightLeg, 0.54, 0.0, 0.06, -0.94 - beatBounce * 0.08, 0.4, -0.12);
-          setLeg(out.leftLeg, -0.58, 0.22, -0.28, -0.24, -0.32, 0.0);
-        }
-        setArm(out.leftArm, 0.22 + beatBounce * 0.12, -1.16 - beatBounce * 0.1, 0.25);
-        setArm(out.rightArm, 0.14 - beatBounce * 0.12, 1.16 + beatBounce * 0.1, 0.25);
+        // Default to 0.44 (peak lateral push uPush = 0.66) when danceMoveProgress is omitted in standalone pose calls
+        const progress = clamp(skater.danceMoveProgress ?? 0.44, 0, 1);
+        const uGlide = wrap01(FIGURE_STRIDE_GLIDE_ENTRY_U + progress * 0.5);
+        const uPush = wrap01(FIGURE_STRIDE_PUSH_START_U + progress * 0.5);
+        const uLeft = dir < 0 ? uGlide : uPush;
+        const uRight = dir < 0 ? uPush : uGlide;
+
+        const strideEnv = Math.sin(progress * Math.PI);
+        const speedNorm = clamp(skater.speed / 22, 0, 1.1);
+        const intensity = clamp(0.88 + speedNorm * 0.1 + strideEnv * 0.06, 0.86, 1.04);
+
+        evaluateInlineStrideLeg(uLeft, -1, intensity, out.leftLeg);
+        evaluateInlineStrideLeg(uRight, 1, intensity, out.rightLeg);
+
+        // Pelvis shifts smoothly over the gliding skate (uLeft=0.22 -> shift=-1 -> pelvisX < 0 LEFT)
+        const shift = -Math.cos((uLeft - 0.22) * TWO_PI);
+        out.pelvisX = shift * 0.12 * intensity;
+        // Match spline stride roll sign so the pushing hip drops slightly and pushing wheels stay pressed on the rink
+        out.bodyRoll = clamp(skater.leanAngle * 0.2 + shift * 0.055, -0.15, 0.15);
+        out.bodyYaw = -dir * 0.12 * strideEnv + beatSway * 0.03;
+        out.torsoPitch = -(0.28 + speedNorm * 0.06 + strideEnv * 0.06 + beatBounce * 0.02);
+        out.torsoYaw = -shift * 0.17;
+        out.torsoRoll = clamp(
+          skater.leanAngle * 0.45 - dir * 0.1 * strideEnv - shift * 0.06,
+          -0.32,
+          0.32,
+        );
+
+        // Athletic contralateral inline arm counter-swing (gliding left / shift < 0 -> right arm forward, left arm back)
+        const armSwing = 0.54 + speedNorm * 0.14 + strideEnv * 0.12;
+        setArm(
+          out.leftArm,
+          0.12 + shift * armSwing,
+          -0.28 - Math.max(0, -shift) * 0.16 - strideEnv * 0.06,
+          0.82 + Math.max(0, shift) * 0.22,
+        );
+        setArm(
+          out.rightArm,
+          0.12 - shift * armSwing,
+          0.28 + Math.max(0, shift) * 0.16 + strideEnv * 0.06,
+          0.82 + Math.max(0, -shift) * 0.22,
+        );
         groundPose(out);
         return;
       }
@@ -589,17 +621,30 @@ export function computeSkaterPose(
         return;
       case 'glide':
       default: {
-        const intensity = clamp(0.7 + (skater.speed / 22) * 0.3, 0.65, 1.08);
+        const speedNorm = clamp(skater.speed / 22, 0, 1.1);
+        const intensity = clamp(0.74 + speedNorm * 0.28, 0.7, 1.08);
         evaluateInlineStrideLeg(uL, -1, intensity, out.leftLeg);
         evaluateInlineStrideLeg(uR, 1, intensity, out.rightLeg);
         const shift = -Math.cos((uL - 0.22) * TWO_PI);
-        out.pelvisX = shift * 0.095 * intensity;
-        out.bodyRoll = skater.leanAngle + beatSway * 0.08 + shift * 0.05;
-        out.bodyYaw = beatSway * 0.08;
-        out.torsoPitch = -0.2 - beatBounce * 0.05;
-        out.torsoYaw = -shift * 0.12;
-        setArm(out.leftArm, 0.16 - beatSway * 0.28, -0.58 - beatBounce * 0.16, 0.62);
-        setArm(out.rightArm, 0.16 + beatSway * 0.28, 0.58 + beatBounce * 0.16, 0.62);
+        out.pelvisX = shift * 0.105 * intensity;
+        out.bodyRoll = clamp(skater.leanAngle * 0.55 + beatSway * 0.04 + shift * 0.04, -0.24, 0.24);
+        out.bodyYaw = beatSway * 0.06;
+        out.torsoPitch = -(0.26 + speedNorm * 0.05 + beatBounce * 0.03);
+        out.torsoYaw = -shift * 0.14;
+        out.torsoRoll = -shift * 0.04;
+        const armSwing = 0.44 + speedNorm * 0.12;
+        setArm(
+          out.leftArm,
+          0.12 + shift * armSwing - beatSway * 0.1,
+          -0.32 - Math.max(0, -shift) * 0.12 - beatBounce * 0.06,
+          0.78 + Math.max(0, shift) * 0.18,
+        );
+        setArm(
+          out.rightArm,
+          0.12 - shift * armSwing + beatSway * 0.1,
+          0.32 + Math.max(0, shift) * 0.12 + beatBounce * 0.06,
+          0.78 + Math.max(0, -shift) * 0.18,
+        );
         groundPose(out);
         return;
       }
