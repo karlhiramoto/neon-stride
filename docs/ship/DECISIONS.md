@@ -960,3 +960,41 @@ Iter 28–29 critics noted two final audit-quality gaps before Full Audit #6:
 
 ### Follow-ups (Wave 7 — `docs/ship/BACKLOG.md`)
 - Saved `artifacts/ship-audits/028/{AUDIT_REPORT,OWNER_PLAYTEST_NOTE}.md`; reordered `BACKLOG.md` for Wave 7 (Landscape `♪`/`‖` clearance & split pads, ms audio/input calibration, ≥10-min multi-mode soak & real-GPU pass, longer 4–8 bar evolving phrases, `overdrive` centroid lift, Finale skyline firework cleanup, per-routine Career PBs, owner HTTPS playtest).
+
+---
+
+## ADR-031: Live In-Engine Tutorials (All 3 Modes), `96 BPM` Showcase Default & Industrial Techno Audio (Iter 31 / Audit 029)
+
+- **Date:** `2026-12-30`
+- **Iteration / Audit:** `Iter 31` / `Audit 029` (Merge #31)
+- **Status:** Accepted
+- **Target Dimension(s):** First Five Minutes (`7.5`), Interface/Mobile UX (`7.0–7.5`), Audio Genre Fit (`7.5 vs 4.0`), Modes/Progression (`7.5`)
+
+### Context & Root Cause
+Direct owner playtest feedback requested:
+1. Interactive tutorials across all 3 modes (*Speed Cardio Rush*, *Figure & Freestyle Jam*, *Downhill Bomb*).
+2. Make *Figure & Freestyle Jam* easier and slower on a player's first game.
+3. Replace Figure's bright synthwave/disco soundtrack with darker, slower **industrial techno** beats.
+
+### Decision & Software Critic Fix
+1. **`src/game/tutorial/TutorialDirector.ts` & `ProgressionStore.ts`:** Pure deterministic state machine (Cardio 4 steps, Figure 4 steps at 96 BPM, Downhill 3 steps) with instant Skip (`44px` coarse touch), `0.85s` celebration, persisted `tutorialsCompleted`, and sanitized legacy/corrupt save handling. Auto-launches on first play of each mode (skipped for Daily, `#ghost=`, and automated runs), replayable via Hub `? Tutorial` and Pause `Replay Tutorial`.
+2. **`src/game/modes/{FigureChart,FigureFreestyleMode,SpeedCardioMode}.ts` & `TuningConfig.ts`:** Defaulted Figure to **`Warehouse Pulse · 96 BPM`** (`midnight_waltz` ID preserved) on **`Showcase (Easy)`** (`windowScale 1.38` → `±94/190/297ms`, `lookaheadScale 1.1` → `2.58s`, `allowFalls: false`, calm 2-beat spacing). Kept `Berlin Strobe (112)` and `Reactor Core (126)` IDs compatible. Added `generateFigureTutorialChart()` and `setTutorialPractice(true)` on both Figure and Cardio.
+3. **`src/game/audio/AudioEngine.ts`:** Kept Cardio/Downhill `default` synthwave 100% untouched. Added `scheduleIndustrialStep()` for all 3 Figure themes (`F / D / C Phrygian`): mono saturated 909-style kick (`tanh` cached `WeakMap`), kick-ducked mono offbeat sub rumble (`118 Hz`), resonant acid bass, inharmonic metallic warehouse clangs, and `1500 Hz` HPF metallic FM ticks — all routed through `buildMasterGraph()`.
+4. **`index.html`, `src/styles/main.css`, `GameController.ts`:** Added `#tutorial-banner`, `.hub-cta-row` (equal-height cards + `15px` clear skater ring), `#btn-pause-tutorial`, `W/↑/Spc` parity, Landscape `♪`/`‖` `19px` clearance, and `body[data-tutorial="true"]` non-overlapping callout offsets.
+5. **Pre-Commit Software Critic (`CHANGES REQUESTED`) → ALL Fixed:** `[P1][S2]` true no-fail `SpeedCardioMode.setTutorialPractice(true)` + guarded `shieldHit`, `[P2][S3]` clean Figure tutorial wrap reset (callouts/hold/jump/move), `[P2][S3]` partial `HOLD RELEASE`/`SPIN COMPLETE` step advancement, `[P3]` `data-tutorial="true"` callout offsets, `[P3]` `carve_canyon` `2.8m` progress denom, `44px` coarse Skip, `42px` narrow landscape pads, `1500 Hz` FM tick HPF, removed dead `startedPowerslide`, `[P4]` extra tests.
+
+### Verification Metrics
+- `npm run typecheck && npm run lint && npm test`: **58/58 PASS** (10 files).
+- `npm run build && npm run build:audit`: **PASS, `ZERO_LEAKS_OK`**.
+- `playtest run --modes cardio,figure,downhill --seeds 15`: **`94.0/100`** (`cardio 94.3`, `figure 92.5` `nov=21 / ski=27 / pro=29` with **`0.0` wipeouts** & `chaos=3`, `downhill 95.2`, `Hard Gate: PASS`, `0` violations).
+- `figure-matrix --seeds 10` (`360` runs): **`Hard Gate: PASS`, `27/27` strictly monotonic (`0` violations)**.
+- `Audit 029`: **`31/31` valid IHDR PNGs (`+3` tutorial stills), `0` console/WebGL errors, `p50=100ms, p95=116.7ms, fps=10.3`** *(transient SwiftShader `coldLoad=4042.4ms` vs `1899.8ms` earlier run)*.
+- **Audio DSP (BS.1770-4 + 4× FFT True Peak):** `figure-warehouse-96bpm` `−13.72 LUFS / −3.22 dBTP / lowCorr 0.975 / seam 0.0235`, `figure-berlin-112bpm` `−13.86 / −4.26 / 0.980 / 0.00134`, `figure-reactor-126bpm` `−14.36 / −3.82 / 0.981 / 0.00073`, `groove`/`overdrive` unchanged (`−14.10` / `−13.95`).
+
+### Blind Shuffled A/B Verdict (`029` vs `028`) — Unanimous `3–0` WIN
+- **Art, Layout & Tutorial UX (`iter31-a`, `Alpha=029`):** **`029` WINS (`Medium`)** — Hub `7 vs 5`, Landscape `7 vs 6`, Tutorial Banner `6 vs 2`.
+- **Playability & First-Time Onboarding (`iter31-b`, `Beta=029`):** **`029` WINS (`Medium`)** — Tutorials **`7.0 vs 3.0`**, Default Approachability **`7.5 vs 4.5`**.
+- **Audio & Industrial Techno (`iter31-a`, `Alpha=029`):** **`029` WINS (`High`)** — Genre/Tempo **`7.5 vs 4.0`**, Loudness `8.0 vs 8.0`.
+
+### Follow-ups (Wave 7)
+- Boost `Showcase` `flowGain` slightly (`meanFlowPct` `10.8–20.8% → 22–38%`), soften `−9.7..−10.0 dB` bar-downbeat pocket, remove wireframe ghost skater during Figure tutorial, add `10px` spacing under Desktop Figure `SCORE` pill, and capture Downhill tutorial still in next audit.

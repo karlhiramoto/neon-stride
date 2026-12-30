@@ -71,6 +71,7 @@ export class SpeedCardioMode implements MiniGameMode {
   private crashHotspots: CrashHotspot[] = [];
   private callouts: TrickEvent[] = [];
   private shieldsRemaining = 3;
+  private tutorialPractice = false;
   private finished = false;
   private survived = true;
   private bpm = 118;
@@ -89,6 +90,10 @@ export class SpeedCardioMode implements MiniGameMode {
     powerslideCount: 0,
     pushOrSpinCount: 0,
   };
+
+  setTutorialPractice(enabled: boolean): void {
+    this.tutorialPractice = enabled;
+  }
 
   init(seed: number, tuning: TuningConfig): void {
     this.seed = seed >>> 0;
@@ -480,6 +485,10 @@ export class SpeedCardioMode implements MiniGameMode {
         if (latOverlap && vertOverlap && this.skater.invulnTimer <= 0) {
           obs.hit = true;
           obs.passed = true;
+          if (this.tutorialPractice) {
+            this.skater.invulnTimer = this.tuning.cardio.invulnAfterHitSec;
+            continue;
+          }
           shieldHit = true;
           this.shieldsRemaining = Math.max(0, this.shieldsRemaining - 1);
           this.skater.invulnTimer = this.tuning.cardio.invulnAfterHitSec;

@@ -287,12 +287,39 @@ async function main(): Promise<void> {
     });
     await captureShot('stills/landscape-cardio-rotated.png', 'landscape_cardio_rotated', true);
 
+    // 4a. Live Interactive Tutorial stills (Cardio desktop, Figure desktop & portrait)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.resizeNow(1280, 800);
+      ag?.startTutorial('cardio');
+      ag?.setAutopilot(null);
+      ag?.stepFrames(18);
+    });
+    await captureShot('stills/desktop-tutorial-cardio.png', 'desktop_tutorial_cardio', true);
+
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.startTutorial('figure');
+      ag?.setAutopilot(null);
+      ag?.stepFrames(90);
+    });
+    await captureShot('stills/desktop-tutorial-figure.png', 'desktop_tutorial_figure', true);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      const ag = window.__NEON_STRIDE_AGENT__;
+      ag?.resizeNow(390, 844);
+      ag?.stepFrames(12);
+    });
+    await captureShot('stills/portrait-tutorial-figure.png', 'portrait_tutorial_figure', true);
+
     // 4b. Desktop Figure & Freestyle Jam Rhythm-Dance captures (Action, Motion Strip, Spin Burst, Finale, Portrait, Landscape)
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.evaluate(() => {
       const ag = window.__NEON_STRIDE_AGENT__;
       ag?.resizeNow(1280, 800);
-      ag?.startRun('figure', 20261229, 'neon_disco', 'freestyle');
+      ag?.startRun('figure', 20261229, 'midnight_waltz', 'showcase');
       ag?.setAutopilot('skilled_arcade');
       ag?.stepFrames(340);
     });
@@ -366,14 +393,14 @@ async function main(): Promise<void> {
     const overdriveClip = await page.evaluate(() =>
       window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(146, 2, 4, 'default'),
     );
-    const figMidnight = await page.evaluate(() =>
-      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(116, 2, 3, 'midnight_waltz'),
+    const figWarehouse = await page.evaluate(() =>
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(96, 2, 3, 'midnight_waltz'),
     );
-    const figDisco = await page.evaluate(() =>
-      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(126, 2, 3, 'neon_disco'),
+    const figBerlin = await page.evaluate(() =>
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(112, 2, 3, 'neon_disco'),
     );
-    const figGala = await page.evaluate(() =>
-      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(138, 2, 4, 'hyper_gala'),
+    const figReactor = await page.evaluate(() =>
+      window.__NEON_STRIDE_AGENT__?.renderAudioClipB64(126, 2, 4, 'hyper_gala'),
     );
     if (grooveClip) {
       fs.writeFileSync(
@@ -387,22 +414,22 @@ async function main(): Promise<void> {
         Buffer.from(overdriveClip.b64, 'base64'),
       );
     }
-    if (figMidnight) {
+    if (figWarehouse) {
       fs.writeFileSync(
-        path.join(outRoot, 'audio', 'figure-midnight-116bpm.wav'),
-        Buffer.from(figMidnight.b64, 'base64'),
+        path.join(outRoot, 'audio', 'figure-warehouse-96bpm.wav'),
+        Buffer.from(figWarehouse.b64, 'base64'),
       );
     }
-    if (figDisco) {
+    if (figBerlin) {
       fs.writeFileSync(
-        path.join(outRoot, 'audio', 'figure-disco-126bpm.wav'),
-        Buffer.from(figDisco.b64, 'base64'),
+        path.join(outRoot, 'audio', 'figure-berlin-112bpm.wav'),
+        Buffer.from(figBerlin.b64, 'base64'),
       );
     }
-    if (figGala) {
+    if (figReactor) {
       fs.writeFileSync(
-        path.join(outRoot, 'audio', 'figure-gala-138bpm.wav'),
-        Buffer.from(figGala.b64, 'base64'),
+        path.join(outRoot, 'audio', 'figure-reactor-126bpm.wav'),
+        Buffer.from(figReactor.b64, 'base64'),
       );
     }
     const dspScript = path.resolve('scripts/analyze-audio.py');
