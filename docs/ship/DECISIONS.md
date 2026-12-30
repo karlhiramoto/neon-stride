@@ -892,3 +892,35 @@ Iter 27 blind critics flagged:
 ### Follow-ups (Queued for Iter 29–30)
 - **Iter 29 (`Audit 027`):** Soft radial golden Finale glow halo + smoother tapered ribbon (`0.085`/`0.055`, `200` segs); soften `casual_novice` Figure wipeout triggers (`AXEL MISSED` accounts for 79% of novice hotspots) while keeping 9/9 matrix monotonic & `chaos` punished; equalize Hub card heights cleanly; tighten Portrait `126 BPM` pill width / check judgment badge occlusion over hold tails.
 - **Iter 30 (`Audit 028`):** Upgrade `scripts/analyze-audio.py` to true ITU-R BS.1770 K-weighted LUFS + 4× oversampled true peak (replacing unweighted RMS proxy), run Release `dist/` Figure soak, Full 5-Rubric Blind Panel vs FA#5 (`023`), `AUDIT_REPORT.md` & `OWNER_PLAYTEST_NOTE.md`.
+
+---
+
+## ADR-029: Soft Radial Finale Halo, Equal-Height Hub, Gentle Novice Onboarding & Top-Slot Judgment Bar (Iter 29 / Audit 027)
+
+- **Date:** `2026-12-30`
+- **Iteration / Audit:** `Iter 29` / `Audit 027` R2 (Merge #29)
+- **Status:** Accepted
+- **Target Dimension(s):** Visuals/Art (`6.5–7.0`), Lighting/VFX (`6.5–7.0`), Interface/Mobile UX (`7.5`), First Five Minutes (`7.0–7.5`)
+
+### Context & Root Cause
+1. Iter 27/28 critics flagged the opaque pale-yellow Finale disc washing out the rink floor, asymmetric taller Hub center card clipping the skater's cyan base ring, harsh novice `AXEL MISSED` falls (`6.8`/run, `42` in early `sBucket:0`), oversized Portrait `• 126 BPM` pill, and mid-lane judgment pills occluding hold tails.
+2. **Pre-Commit Software Critic (`CHANGES REQUESTED`):** Caught `[P1][S2]` shared `finaleGlowTex` disposed inside `clearGroup()`, `[P2][S2]` `pulse` loop overwriting halo active/inactive opacity, `[P2][S2]` `0.67` vs `rn.note.actIndex === 2`, `[P2][S3]` compact `TAP ANY!` overlap, `[P3]` double-tinted halo, `[P3]` coplanar Y overlap, `[P4]` coarse touch height / duplicate CSS / `RINK_RIBBON_SEGS` constant. All fixed cleanly!
+3. **Blind R1 Split (`1–1`: Art/Graphics `027` High, Playability `026` Low) → Held & Reworked:**
+   - Moving the judgment pill up inside the lane corridor fixed Portrait hold-tail occlusion but collided with Desktop incoming `360°` notes. Moved BOTH judgment pill & `TAP ANY!` into a **dedicated slim top header slot (`headerH = compact ? 22 : 32`) outside the note clip region**, and raised highway backdrop opacity (`0.84→0.94`) to block Finale spark bleed!
+   - Softening Act 1/2 Axel misses from falls into stumbles lowered novice wipeouts `6.8 → 2.0` (`42 → 3` early falls!) but initially removed `TECH` deductions (`SkillSep 21.3→19.4`). Added `missedJumpStumbles * 0.65 * fallPenaltyTech` so novices stay gently onboarded while restoring `SkillSep 21.1` and **`27/27` strictly monotonic 10-seed `figure-matrix`**!
+
+### Verification Metrics
+- `npm run typecheck && npm run lint && npm test`: **52/52 PASS**.
+- `npm run build && npm run build:audit`: **PASS, `ZERO_LEAKS_OK`**.
+- `playtest run --modes cardio,figure,downhill --seeds 15`: **`95.3/100` (`cardio 94.6`, `figure 96.1`, `downhill 95.2`, `Hard Gate: PASS`, `0` viol)**; Figure `casual_novice` **`2.0` wipeouts** (`17.51`), `skilled` `0.5` (`24.62`), `pro` **`0.0`** (`27.79`), `SkillSep 21.1`.
+- `figure-matrix --seeds 10` (`360` runs): **`Hard Gate: PASS`, `27/27` strictly monotonic across all 3 routines × 3 difficulties × 3 personas (`0` inversions!)**. *(Honest note: smaller `6`-seed pack inside `Audit 027` showed 2 minor skilled noise bumps: `24.88→24.92`, `25.07→25.22`.)*
+- `Audit 027` R2: **28/28 IHDR PNGs, `0` console/WebGL errors, `coldLoad=1936.8ms` (`-685.2ms` vs `026`), `p50=100ms, p95=149.9ms, fps=9.3`** (13 SwiftShader samples).
+
+### Blind Shuffled A/B Verdict (`027` R2 vs `026`) — Unanimous `2–0` HIGH-CONFIDENCE WIN
+- **Art, Graphics & Layout (`iter29r2-a`, `Alpha=027`):** **`027` WINS (`High`)** — Rhythm HUD **`7.5 vs 3.5`**, Hub **`7.5 vs 5.5`**, Finale **`5.5 vs 3.5`**, Perf **`6.5 vs 6.0`**.
+- **Playability & Rhythm Balance (`iter29r2-b`, `Beta=027`):** **`027` WINS (`High`)** — Overall **`6.5 vs 5.0`**, Novice **`7 vs 5`**, Highway/Pill **`7 vs 4`**, Hub **`7 vs 6`**.
+
+### Follow-ups (Queued for Iter 30 — Full Audit #6 vs FA#5 `023`)
+- Upgrade `scripts/analyze-audio.py` to true ITU-R BS.1770-4 K-weighted LUFS + 4× oversampled true peak (pure numpy).
+- Soft top-edge gradient fade inside highway note clip (eliminates flat hard clip of incoming notes under the top judgment bar) + optional subtle cleanup of finale sparkle lines.
+- Run clean Release `dist/` Figure soak (`--mode figure --seconds 25`), Full 5-Rubric Blind Shuffled Panel vs FA#5 (`023`), `AUDIT_REPORT.md` & `OWNER_PLAYTEST_NOTE.md`.

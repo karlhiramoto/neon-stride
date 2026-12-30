@@ -108,11 +108,11 @@ export class RhythmTrackRenderer {
       if (r.age >= r.duration) this.ripples.splice(i, 1);
     }
 
-    // Highway background panel (cached per height)
+    // Highway background panel (cached per height; richer opacity blocks background spark bleed)
     if (!this.cachedBg || this.cachedBgHeight !== h) {
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, 'rgba(9, 5, 26, 0.72)');
-      bg.addColorStop(1, 'rgba(15, 9, 38, 0.88)');
+      bg.addColorStop(0, 'rgba(9, 5, 26, 0.84)');
+      bg.addColorStop(1, 'rgba(15, 9, 38, 0.94)');
       this.cachedBg = bg;
       this.cachedBgHeight = h;
     }
@@ -121,7 +121,9 @@ export class RhythmTrackRenderer {
 
     const compact = h < 220;
     const hitY = h - (compact ? 22 : 34);
-    const topY = compact ? 8 : 10;
+    // Dedicated slim top slot holds judgment/spin-burst feedback cleanly outside the note corridor
+    const headerH = compact ? 22 : 32;
+    const topY = headerH + 2;
     const travelPx = Math.max(40, hitY - topY);
     const lookahead = Math.max(0.6, state.lookaheadSec);
     const laneW = w / 4;
@@ -312,29 +314,34 @@ export class RhythmTrackRenderer {
     // End scrolling lane clip before drawing outer border, banner & judgment pill
     ctx.restore();
 
+    // Subtle separator under top judgment/burst slot
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(4, headerH);
+    ctx.lineTo(w - 4, headerH);
+    ctx.stroke();
+
     // Outer glowing highway border (drawn unclipped so top edge is crisp)
     ctx.strokeStyle = 'rgba(0, 229, 255, 0.5)';
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, w - 2, h - 2);
 
-    // Active Spotlight Spin Burst banner (no persistent title banner — maximizes note lookahead!)
+    // Active Spotlight Spin Burst banner (dedicated top slot — zero note occlusion!)
     if (state.activeSpinBurst) {
       const b = state.activeSpinBurst;
       ctx.save();
       ctx.fillStyle = 'rgba(255, 43, 214, 0.92)';
-      ctx.fillRect(6, 4, w - 12, compact ? 18 : 22);
+      ctx.fillRect(4, 3, w - 8, headerH - 5);
       ctx.fillStyle = '#ffffff';
       ctx.font = `900 ${compact ? 10 : 11}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`TAP ANY! ${b.tapsDone}/${b.targetTaps}`, w * 0.5, compact ? 13 : 15);
+      ctx.fillText(`TAP ANY! ${b.tapsDone}/${b.targetTaps}`, w * 0.5, headerH * 0.5);
       ctx.restore();
-    }
-
-    // Crisp dark-backed judgment pill docked cleanly in the upper-middle read zone (never over hit line)
-    if (state.lastJudgment && this.judgmentAge < 0.72) {
+    } else if (state.lastJudgment && this.judgmentAge < 0.72) {
+      // Dedicated top-slot judgment pill: NEVER overlaps incoming 360° notes or active hold tails!
       const fade = Math.max(0, 1 - this.judgmentAge / 0.72);
-      const lift = reducedMotion ? 0 : this.judgmentAge * 14;
       const j = state.lastJudgment;
       const col =
         j.label === 'perfect'
@@ -344,32 +351,28 @@ export class RhythmTrackRenderer {
             : j.label === 'good'
               ? '#b28cff'
               : '#ff5270';
-      const showSub = j.label !== 'miss' && Math.abs(j.timingOffsetMs) >= 18 && !compact;
-      const pw = Math.min(w - 20, showSub ? 116 : 92);
-      const ph = showSub ? 34 : 22;
-      const jy = Math.max(topY + 18, compact ? topY + 26 : hitY - Math.round(travelPx * 0.34)) - lift;
+      const showSub = j.label !== 'miss' && Math.abs(j.timingOffsetMs) >= 18;
+      const text = showSub
+        ? `${j.label.toUpperCase()}  ${j.timingOffsetMs < 0 ? `${j.timingOffsetMs}ms` : `+${j.timingOffsetMs}ms`}`
+        : j.label.toUpperCase();
+      const pw = Math.min(w - 14, showSub ? (compact ? 128 : 148) : 92);
+      const ph = headerH - 6;
+      const jy = headerH * 0.5;
       ctx.save();
       ctx.globalAlpha = fade;
-      ctx.fillStyle = 'rgba(7, 4, 20, 0.88)';
+      ctx.fillStyle = 'rgba(7, 4, 20, 0.9)';
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(w * 0.5 - pw * 0.5, jy - ph * 0.5, pw, ph, 10);
+      ctx.roundRect(w * 0.5 - pw * 0.5, jy - ph * 0.5, pw, ph, 8);
       ctx.fill();
       ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `900 ${compact ? 11 : 13}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.font = `900 ${compact ? 10 : 12}px ui-monospace, SFMono-Regular, monospace`;
       ctx.fillStyle = col;
-      ctx.fillText(j.label.toUpperCase(), w * 0.5, jy + (showSub ? -6 : 0));
-
-      if (showSub) {
-        const sub = j.timingOffsetMs < 0 ? `EARLY ${j.timingOffsetMs}ms` : `LATE +${j.timingOffsetMs}ms`;
-        ctx.font = '700 9px ui-monospace, SFMono-Regular, monospace';
-        ctx.fillStyle = '#d9e6ff';
-        ctx.fillText(sub, w * 0.5, jy + 8);
-      }
+      ctx.fillText(text, w * 0.5, jy + 0.5);
       ctx.restore();
     }
   }

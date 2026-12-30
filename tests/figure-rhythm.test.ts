@@ -170,4 +170,36 @@ describe('FigureFreestyleMode (Rhythm & Dance)', () => {
     expect(after?.missteps ?? 0).toBe(hitCountBefore);
     expect(mode.skater.combo).toBeGreaterThanOrEqual(10);
   });
+
+  it('stumbles on Act 1/2 missed Axels without wiping out, and falls on Act 3 climax missed Axels', () => {
+    const mode = new FigureFreestyleMode();
+    mode.configureRoutine('neon_disco', 'freestyle');
+    mode.init(42, DEFAULT_TUNING);
+
+    const chart = generateFigureChart('neon_disco', 'freestyle', 42, DEFAULT_TUNING);
+    const earlyJump = chart.notes.find((n) => n.kind === 'jump' && n.actIndex < 2);
+    const act3Jump = chart.notes.find((n) => n.kind === 'jump' && n.actIndex === 2);
+    expect(earlyJump).toBeDefined();
+    expect(act3Jump).toBeDefined();
+    if (!earlyJump || !act3Jump) return;
+
+    // Advance past early Axel with no input and reset consecutive misses so only the jump triggers
+    mode.skater.elapsedSec = earlyJump.timeSec + 0.05;
+    mode.step(FIXED_DT, EMPTY_INPUT);
+    const wipesBeforeEarly = mode.skater.wipeoutCount;
+    const modeAny = mode as unknown as { consecutiveMisses: number };
+    modeAny.consecutiveMisses = 0;
+    mode.skater.elapsedSec = earlyJump.timeSec + 0.5;
+    mode.step(FIXED_DT, EMPTY_INPUT);
+    expect(mode.skater.wipeoutCount).toBe(wipesBeforeEarly);
+
+    // Advance into Act 3 climax Axel and let it expire cleanly with consecutiveMisses = 0
+    mode.skater.elapsedSec = act3Jump.timeSec + 0.05;
+    mode.step(FIXED_DT, EMPTY_INPUT);
+    const wipesBeforeAct3 = mode.skater.wipeoutCount;
+    modeAny.consecutiveMisses = 0;
+    mode.skater.elapsedSec = act3Jump.timeSec + 0.5;
+    mode.step(FIXED_DT, EMPTY_INPUT);
+    expect(mode.skater.wipeoutCount).toBe(wipesBeforeAct3 + 1);
+  });
 });

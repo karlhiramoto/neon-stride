@@ -18,7 +18,7 @@
 
 ## Ship Gates Checklist (Must Hold in 2 Consecutive Full Audits & Merges >= 20)
 
-- [x] Total PR-gated ship merges `>= 20` (currently `28 / 20` with Iter 28!)
+- [x] Total PR-gated ship merges `>= 20` (currently `29 / 20` with Iter 29!)
 - [ ] Every dimension `>= 7`, and hero dimensions (`Core Experience`, `Lighting / Polish`, `Audio / Feedback`, `First Five Minutes`) `>= 8` *(wave 6 active: Rhythm-Dance Figure shipped & verified across 3×3 matrix!)*
 - [x] Cold-start run completes all 3 modes on Portrait, Landscape, and Desktop without debug tools or blockers
 - [x] Progression (`localStorage` garage, 4 skates, 8 achievements, Daily streaks), Pause/Settings, Export/Import/Reset, and `#ghost=` 3D replay work end-to-end
@@ -27,26 +27,27 @@
 
 ---
 
-## Scorecard Matrix (`Audit 026` — Unanimous 3–0 High-Confidence Blind Win over `025`!)
+## Scorecard Matrix (`Audit 027` R2 — Unanimous 2–0 High-Confidence Blind Win over `026`!)
 
-| Dimension | Ship Gate | FA#5 (`023`) | Latest (`026`) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
+| Dimension | Ship Gate | FA#5 (`023`) | Latest (`027` R2) | Est. / Verified | Stall Count (of 3) | Evidence Pack | Top Defect / Next Action |
 | --- | ---: | ---: | ---: | --- | ---: | --- | --- |
-| Core Experience (Fun & Feel) | `>= 8` | 7.0 | **7.5–8.0** | Verified + Est | 0 | `artifacts/ship-audits/026/` | **`95.4/100` (`figure 96.3`, 9/9 matrix monotonic)!** Next (Iter 29): soften novice `AXEL MISSED` wipeouts (`6.8→<=2.5`) |
-| Visuals / Art Direction | `>= 7` | 5.5 | **6.5** *(panel)* | Verified + Est | 0 | `artifacts/ship-audits/026/` | **Lane 4 `#b28cff` 4/4 parity!** Next (Iter 29): soft radial finale halo, equal-height Hub cards |
-| Lighting / Polish / VFX | `>= 8` | 6.0 | **6.5** | Verified + Est | 0 | `artifacts/ship-audits/026/` | Unclipped cyan highway border, opaque Career modal! Next: soft radial finale halo + sleeker tapered ribbon |
-| Audio / Feedback | `>= 8` | 6.5 | **7.0** *(panel)* | Verified DSP + Est | 0 | `artifacts/ship-audits/026/audio/` | **Fixed `disco` octave-high bass (`12.5→29.0%` `60–120Hz`) & dual-ch `max(L,R)` seam check!** Next (Iter 30): BS.1770 K-wtd LUFS & 4× TP in `analyze-audio.py` |
-| Interface / Mobile UX & A11y | `>= 7` | 6.5 | **7.0–7.5** | Verified + Est | 0 | `artifacts/ship-audits/026/` | **Opaque Career modal (`7.5 vs 5.0`), clean unclipped highway lookahead!** Next: non-occluding judgment badge / compact Portrait `126 BPM` pill |
-| Modes, Progression & Viral | `>= 7` | 7.0 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/026/` | 3 routines × 3 diffs + persisted `routineBests` + opaque Career modal |
-| Technical / Performance & QA | `>= 7` | 7.5 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/026/` | **`51/51` tests, `ZERO_LEAKS_OK`, honest `max(L,R)` seam QA!** Watch `coldLoad=2622ms` single-run variance (`p50=100ms, p95=133.4ms`) |
-| First Five Minutes | `>= 8` | 6.0–6.5 | **7.0** | Verified + Est | 0 | `artifacts/ship-audits/026/` | Unobstructed Hub hero + matched 4-lane rhythm cues! |
+| Core Experience (Fun & Feel) | `>= 8` | 7.0 | **7.5–8.0** | Verified + Est | 0 | `artifacts/ship-audits/027/` | **`95.3/100` (`figure 96.1`, `SkillSep 21.1`, `novice 2.0` wipes vs `6.8`!, `pro 0.0`!)** |
+| Visuals / Art Direction | `>= 7` | 5.5 | **6.5–7.0** *(panel)* | Verified + Est | 0 | `artifacts/ship-audits/027/` | **Pixel-aligned Hub cards (`7.5 vs 5.5`), full cyan base ring clear!** Next (Iter 30): cut raw stick-line finale skyline bursts? |
+| Lighting / Polish / VFX | `>= 8` | 6.0 | **6.5–7.0** | Verified + Est | 0 | `artifacts/ship-audits/027/` | **Additive soft radial golden Finale halo (`5.5 vs 3.5`), `200`-seg sleek ribbon!** |
+| Audio / Feedback | `>= 8` | 6.5 | **7.0** *(panel)* | Verified DSP + Est | 0 | `artifacts/ship-audits/027/audio/` | Next (Iter 30): upgrade `analyze-audio.py` to true BS.1770 K-weighted LUFS + 4× oversampled true peak! |
+| Interface / Mobile UX & A11y | `>= 7` | 6.5 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/027/` | **Dedicated top-slot judgment pill (`7.5 vs 3.5`, zero hold/note occlusion!), snug Portrait `126 BPM`!** |
+| Modes, Progression & Viral | `>= 7` | 7.0 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/027/` | 3 routines × 3 diffs, `360/360` 10-seed matrix `27/27` strictly monotonic (`0` viol) |
+| Technical / Performance & QA | `>= 7` | 7.5 | **7.5** | Verified + Est | 0 | `artifacts/ship-audits/027/` | **`52/52` tests, `ZERO_LEAKS_OK`, `coldLoad=1936.8ms` (`-685ms` vs `026`)!** Release Figure soak in Iter 30! |
+| First Five Minutes | `>= 8` | 6.0–6.5 | **7.0–7.5** | Verified + Est | 0 | `artifacts/ship-audits/027/` | **Early Act-1 falls `42 → 3` (14× reduction!), unobstructed Hub hero!** |
 
 ---
 
 ## Audit History & Merge Counter
 
-- **Total Ship Merges Completed:** 28 *(with Iter 28)*
+- **Total Ship Merges Completed:** 29 *(with Iter 29)*
 - **Consecutive Full Audits Passing All Gates:** 0 / 2
 - **Audit Log:**
+  - **Iter 29 (`Audit 027` R2 — Soft Radial Finale Halo, Equal-Height Hub, Gentle Novice Onboarding & Top-Slot Judgment Bar):** Replaced opaque yellow finale disc with additive soft radial golden `finaleGlowTex` halo (`color: 0xffffff`, `sharedTextures` guard inside `clearGroup`, `baseOpacity` pulse, `y=0.072/0.098` zero coplanar overlap), sleeker `200`-seg `RINK_RIBBON_SEGS` ribbon (`0.055/0.085`, `y=0.025`), equal-height Hub cards (`3-act dance routines on the beat.`, full cyan base ring visible), snug Portrait `• 126 BPM` pill, gentle Act 1/2 Axel stumble (`rn.note.actIndex === 2` + `consecutiveMisses >= 4` → `casual_novice` wipeouts **`6.8 → 2.0`**, early `sBucket:0` falls **`42 → 3`**, `pro` **`0.0`**!), partial `missedJumpStumbles * 0.65 * fallPenaltyTech` deduction restoring `SkillSep 21.1`, dedicated top-slot judgment pill (`rgba(0.84→0.94)` darker highway blocking spark bleed). R1 split (`1–1`) held & reworked → **`52/52` tests, `ZERO_LEAKS_OK`, `95.3/100` (`figure 96.1`), `360/360` 10-seed matrix `27/27` strictly monotonic, `28/28` IHDR PNGs, `0` errors, `coldLoad=1936.8ms`.** **R2 Unanimous `2–0` High-Confidence Blind Shuffled Win over `026`:** Art/Graphics (`iter29r2-a`, `Alpha=027`): **Win (High)** — Rhythm HUD `7.5 vs 3.5`, Hub `7.5 vs 5.5`, Finale `5.5 vs 3.5`, Perf `6.5 vs 6.0`; Playability/Balance (`iter29r2-b`, `Beta=027`): **Win (High)** — Overall `6.5 vs 5.0`, Novice `7 vs 5`, Highway/Pill `7 vs 4`, Hub `7 vs 6`. *(Honest variance noted: `6`-seed capture pack showed 2 minor skilled diff inversions `24.88→24.92` & `25.07→25.22`, SwiftShader `p95=149.9ms` on 13 samples, `SkillSep 21.3→21.1`.)*
   - **Iter 28 (`Audit 026` — Audio Seam/Mix Fix + Highway/HUD Parity + Opaque Career Modal):** Fixed `analyze-audio.py` L-only seam blind spot → honest dual-channel `max(L,R)` (`seamDelta`/`seamSlopeRatio`) & `min(dip_l,dip_r)` (`tail_win` clamped); fixed `neon_disco` bass octave mud (`60–120 Hz` `12.5%→29.0%`, `120–200 Hz` `22.5%→10.6%`), `hyper_gala` `0.92` gain trim, `overdriveBoost 1.2`, honest `4.0ms` circular crossfade (`tailSteps=4`, **cut `-32%..-50%` seam curvature** on 4/5 tracks, zero forced endpoint clamping); synced Lane 4 `#b28cff` across CSS pads + canvas `'good'` ripple; cut highway top header banner & moved cyan `strokeRect` outside clip; trimmed redundant bottom-left move label to clean `• 126 BPM`; made `#career-dialog` opaque (`0.99`/`0.94`) & hid `hubEl` while open. **`51/51` tests, `ZERO_LEAKS_OK`, 28/28 IHDR PNGs, `0` console errors, `figure-matrix` 216/216 PASS.** **Unanimous `3–0` HIGH-CONFIDENCE Blind Shuffled Win over `025`:** Art/Layout **`High`** (`Alpha=026`: Parity `6.5 vs 4.5`, Border/Modal `7.0 vs 3.5`, Cross-vp `6.5 vs 5.5`), Playability/Rhythm UX **`High`** (`Alpha=026`: Highway `6 vs 4`, HUD `7 vs 5`, Modal `7.5 vs 5`), Audio/Mastering **`High`** (`Beta=026`: Overall `7.0 vs 6.5`, Tonal `6.4 vs 5.5`, Seam/Honesty `6.6 vs 5.4`). *(Honest variance noted: single-run `coldLoad=2622ms` vs `1736.1ms`; `groove` beat-1 kick transient `seamDelta=0.02515` `slope 5.97` smooth continuation; `disco` `head10 -11.08 dB`.)*
   - **Iter 27 (`Audit 025` — Figure & Freestyle Jam Rhythm-Dance Redesign):** Replaced free-roam rink mode with choreographed auto-glide 3-act routines (`midnight_waltz` 116 BPM, `neon_disco` 126 BPM, `hyper_gala` 138 BPM) × 3 difficulties (`showcase`, `freestyle`, `championship`), HiDPI 2D `RhythmTrackRenderer`, multi-touch 4-lane receptors + keyboard + swipes, 8 expressive dance poses, broadcast `CameraRig`, 3 routine synthwave tracks sharing `buildMasterGraph()`, `figure-matrix` sweep (`216–360 runs`, `0` viol, `95.4/100` composite), `ProgressionStore` `routineBests`, `51/51` tests, `ZERO_LEAKS_OK`. R1 split (`3–1`) held & reworked (compact Hub `<select>`s, right-docked Landscape HUD, highway clip + dark judgment pills, slim `setDrawRange` laser ribbon, `isInSpinBurstCooldown`). **R2 Unanimous `4–0` Blind Shuffled Win over `024`:** Art **`High`** (`+2` Arena/Poses), Playability **`High`** (`96.3`, `+4` highway, `+3` depth/mobile), Audio **`High`** (`7.0 vs 6.2`), Graphics/Perf **`Medium`** (`35.0 vs 34.5`, `coldLoad=1736.1ms`).
   - **Iter 01 (`PR #1`):** Repo bootstrap, `docs/ship/`, pure 60 Hz core, `17/17` tests, Software Critic P1–P4 fixed.
