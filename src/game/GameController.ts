@@ -1,14 +1,22 @@
 import * as THREE from 'three';
 import { AudioEngine, renderAuditAudioClip, type MusicThemeId } from './audio/AudioEngine';
+import {
+  ARCADE_SOUNDTRACK_TRACKS,
+  getNextPlaylistTrack,
+  getSoundtrackTrackDef,
+  isValidArcadeTrackSelection,
+} from './audio/SoundtrackCatalog';
 import { DEFAULT_TUNING, decodeVariantParam, mergeTuning, type TuningConfig } from './core/TuningConfig';
 import {
   FIXED_DT,
+  type ArcadeTrackSelection,
   type FigureDifficultyId,
   type FigureRoutineId,
   type GameModeId,
   type InputFrame,
   type MobileControlMode,
   type RunResult,
+  type SoundtrackTrackId,
 } from './core/types';
 import { InputManager } from './input/InputManager';
 import { DownhillBombMode } from './modes/DownhillBombMode';
@@ -19,7 +27,6 @@ import {
   isValidFigureDifficultyId,
   isValidFigureRoutineId,
 } from './modes/FigureChart';
-import { FIGURE_TRACK_MAPS } from './modes/FigureTrackMaps';
 import { FigureFreestyleMode, formatNextRank } from './modes/FigureFreestyleMode';
 import type { MiniGameMode, ModeHudSnapshot } from './modes/MiniGameMode';
 import { SpeedCardioMode } from './modes/SpeedCardioMode';
@@ -170,8 +177,12 @@ export class GameController {
   private tutorialProgressFillEl: HTMLElement | null;
   private selectedFigureRoutine: FigureRoutineId = 'midnight_waltz';
   private selectedFigureDifficulty: FigureDifficultyId = 'showcase';
+  private selectedCardioTrack: ArcadeTrackSelection = 'playlist';
+  private selectedDownhillTrack: ArcadeTrackSelection = 'playlist';
   private activeFigureRoutine: FigureRoutineId | null = null;
   private activeFigureDifficulty: FigureDifficultyId | null = null;
+  private activeArcadeTrack: SoundtrackTrackId | null = null;
+  private arcadePlaylistIndex = 0;
   private readonly pauseDialog: HTMLDialogElement | null;
   private readonly resultsDialog: HTMLDialogElement | null;
   private readonly garageDialog: HTMLDialogElement | null;
@@ -527,7 +538,48 @@ export class GameController {
       if (!isValidFigureRoutineId(routineSel.value)) return;
       this.selectedFigureRoutine = routineSel.value;
       this.store.updateSettings({ figureRoutine: routineSel.value });
-      void this.audio.preloadFigureTrack(routineSel.value, this.getFigureTrackUrl(routineSel.value));
+      void this.audio.preloadTrack(routineSel.value, this.getTrackUrl(routineSel.value));
+    });
+    const cardioTrackSel = document.getElementById('sel-cardio-track') as HTMLSelectElement | null;
+    cardioTrackSel?.addEventListener('change', () => {
+      if (!isValidArcadeTrackSelection(cardioTrackSel.value)) return;
+      this.selectedCardioTrack = cardioTrackSel.value;
+      this.store.updateSettings({ cardioTrack: cardioTrackSel.value });
+      const preloadId =
+        cardioTrackSel.value === 'playlist'
+          ? (ARCADE_SOUNDTRACK_TRACKS[this.arcadePlaylistIndex]?.id ?? 'jungle_dnb')
+          : cardioTrackSel.value;
+      void this.audio.preloadTrack(preloadId, this.getTrackUrl(preloadId));
+    });
+    const downhillTrackSel = document.getElementById('sel-downhill-track') as HTMLSelectElement | null;
+    downhillTrackSel?.addEventListener('change', () => {
+      if (!isValidArcadeTrackSelection(downhillTrackSel.value)) return;
+      this.selectedDownhillTrack = downhillTrackSel.value;
+      this.store.updateSettings({ downhillTrack: downhillTrackSel.value });
+      const preloadId =
+        downhillTrackSel.value === 'playlist'
+          ? (ARCADE_SOUNDTRACK_TRACKS[this.arcadePlaylistIndex]?.id ?? 'jungle_dnb')
+          : downhillTrackSel.value;
+      void this.audio.preloadTrack(preloadId, this.getTrackUrl(preloadId));
+    });
+    const pauseTrackSel = document.getElementById('opt-arcade-track') as HTMLSelectElement | null;
+    pauseTrackSel?.addEventListener('change', () => {
+      if (!isValidArcadeTrackSelection(pauseTrackSel.value)) return;
+      if (this.mode.id !== 'cardio' && this.mode.id !== 'downhill') return;
+      const nextSel = pauseTrackSel.value;
+      if (this.mode.id === 'cardio') {
+        this.selectedCardioTrack = nextSel;
+        this.store.updateSettings({ cardioTrack: nextSel });
+      } else {
+        this.selectedDownhillTrack = nextSel;
+        this.store.updateSettings({ downhillTrack: nextSel });
+      }
+      this.syncArcadeTrackSelectors();
+      const nextTrackId = this.resolveArcadeTrackForSelection(nextSel);
+      this.startArcadeSoundtrack(nextTrackId, {
+        loop: nextSel !== 'playlist' || this.tutorial.isActive(),
+        startPaused: this.screen === 'paused',
+      });
     });
     const diffSel = document.getElementById('sel-figure-diff') as HTMLSelectElement | null;
     diffSel?.addEventListener('change', () => {
@@ -809,11 +861,51 @@ export class GameController {
     return next?.id ?? 'midnight_waltz';
   }
 
-  private getFigureTrackUrl(routineId: FigureRoutineId): string {
-    const map = FIGURE_TRACK_MAPS[routineId] ?? FIGURE_TRACK_MAPS.midnight_waltz;
+  private getTrackUrl(trackId: SoundtrackTrackId): string {
+    const def = getSoundtrackTrackDef(trackId);
     const base = import.meta.env.BASE_URL || '/';
     const norm = base.endsWith('/') ? base : `${base}/`;
-    return `${norm}audio/${map.audioFile}`;
+    return `${norm}audio/${def.audioFile}`;
+  }
+
+  private resolveArcadeTrackForSelection(selection: ArcadeTrackSelection): SoundtrackTrackId {
+    if (selection !== 'playlist') return selection;
+    const picked = ARCADE_SOUNDTRACK_TRACKS[this.arcadePlaylistIndex]?.id ?? 'jungle_dnb';
+    this.arcadePlaylistIndex = (this.arcadePlaylistIndex + 1) % ARCADE_SOUNDTRACK_TRACKS.length;
+    return picked;
+  }
+
+  private startArcadeSoundtrack(
+    trackId: SoundtrackTrackId,
+    opts: { loop: boolean; startPaused?: boolean },
+  ): void {
+    const trackDef = getSoundtrackTrackDef(trackId);
+    this.activeArcadeTrack = trackId;
+    if (this.mode instanceof SpeedCardioMode || this.mode instanceof DownhillBombMode) {
+      this.mode.setSoundtrack(trackDef);
+    }
+    this.audio.setMusicTheme('default');
+    this.audio.startTrack(trackId, this.getTrackUrl(trackId), {
+      offsetSec: 0,
+      loop: opts.loop,
+      loopEndSec: trackDef.audibleDurationSec,
+      stopAtSec: opts.loop ? undefined : trackDef.audibleDurationSec,
+      fadeOutStartSec: opts.loop ? undefined : Math.max(0, trackDef.audibleDurationSec - 1.0),
+      fadeOutDurSec: opts.loop ? 0 : 1.0,
+      startPaused: opts.startPaused,
+    });
+  }
+
+  private syncArcadeTrackSelectors(): void {
+    const cardioSel = document.getElementById('sel-cardio-track') as HTMLSelectElement | null;
+    if (cardioSel) cardioSel.value = this.selectedCardioTrack;
+    const downhillSel = document.getElementById('sel-downhill-track') as HTMLSelectElement | null;
+    if (downhillSel) downhillSel.value = this.selectedDownhillTrack;
+    const pauseSel = document.getElementById('opt-arcade-track') as HTMLSelectElement | null;
+    if (pauseSel) {
+      pauseSel.value =
+        this.mode.id === 'downhill' ? this.selectedDownhillTrack : this.selectedCardioTrack;
+    }
   }
 
   private goToHub(): void {
@@ -821,11 +913,12 @@ export class GameController {
     this.tutorial.skip();
     this.scene.particles.clear();
     this.input.clearHeld();
-    this.audio.stopFigureTrack();
+    this.audio.stopTrack();
     this.audio.setMusicTheme('default');
     this.rhythmRenderer?.reset();
     this.activeFigureRoutine = null;
     this.activeFigureDifficulty = null;
+    this.activeArcadeTrack = null;
     if (this.mode.id !== 'cardio') {
       this.mode = new SpeedCardioMode();
       this.mode.init(this.activeSeed, this.tuning);
@@ -911,8 +1004,9 @@ export class GameController {
       this.mode = fig;
       const trackId: FigureRoutineId = shouldRunTutorial ? 'midnight_waltz' : routine;
       const routineDef = getFigureRoutineDef(trackId);
+      this.activeArcadeTrack = null;
       this.audio.setMusicTheme(trackId);
-      this.audio.startFigureTrack(trackId, this.getFigureTrackUrl(trackId), {
+      this.audio.startTrack(trackId, this.getTrackUrl(trackId), {
         offsetSec: 0,
         loop: shouldRunTutorial,
         loopEndSec: shouldRunTutorial ? 24 : undefined,
@@ -924,12 +1018,15 @@ export class GameController {
     } else {
       this.activeFigureRoutine = null;
       this.activeFigureDifficulty = null;
-      this.audio.stopFigureTrack();
       this.mode = modeId === 'downhill' ? new DownhillBombMode() : new SpeedCardioMode();
       if (this.mode instanceof SpeedCardioMode) {
         this.mode.setTutorialPractice(shouldRunTutorial);
       }
-      this.audio.setMusicTheme('default');
+      const selection = modeId === 'downhill' ? this.selectedDownhillTrack : this.selectedCardioTrack;
+      const trackId = this.resolveArcadeTrackForSelection(selection);
+      this.startArcadeSoundtrack(trackId, {
+        loop: selection !== 'playlist' || shouldRunTutorial,
+      });
     }
     this.mode.init(this.activeSeed, this.tuning);
     this.tutorialPrevLat = this.mode.skater.lateral;
@@ -980,13 +1077,14 @@ export class GameController {
     this.screen = paused ? 'paused' : 'playing';
     this.input.clearHeld();
     if (paused) {
-      this.audio.pauseFigureTrack();
+      this.audio.pauseTrack();
+      this.syncArcadeTrackSelectors();
       if (this.pauseDialog) {
         this.pauseDialog.removeAttribute('data-closing');
         if (!this.pauseDialog.open) this.pauseDialog.showModal();
       }
     } else {
-      this.audio.resumeFigureTrack();
+      this.audio.resumeTrack();
       if (this.pauseDialog?.open) {
         void closeDialogAnimated(this.pauseDialog);
       }
@@ -1003,6 +1101,11 @@ export class GameController {
     if (this.rhythmHudEl) {
       this.rhythmHudEl.hidden = !showRhythm;
     }
+    const pauseTrackRow = document.getElementById('pause-track-row');
+    if (pauseTrackRow) {
+      pauseTrackRow.hidden = this.mode.id === 'figure';
+    }
+    this.syncArcadeTrackSelectors();
     if (this.tutorialBannerEl) {
       const tutOn = this.screen === 'playing' && this.tutorial.isActive();
       this.tutorialBannerEl.hidden = !tutOn;
@@ -1079,8 +1182,12 @@ export class GameController {
       return;
     }
 
-    if (this.mode instanceof FigureFreestyleMode) {
-      this.mode.syncAudioTime(this.audio.getFigureTrackTimeSec());
+    if (
+      this.mode instanceof FigureFreestyleMode ||
+      this.mode instanceof SpeedCardioMode ||
+      this.mode instanceof DownhillBombMode
+    ) {
+      this.mode.syncAudioTime(this.audio.getTrackTimeSec());
     }
     const inputFrame = this.sampleInput();
     const out = this.mode.step(dt, inputFrame);
@@ -1089,15 +1196,33 @@ export class GameController {
     const isTutActive = this.tutorial.isActive();
 
     // Audio-end safety guard: if the real MP3 ends naturally before durationSec,
-    // finish the routine immediately so players never skate in silence.
+    // finish Figure routines immediately so players never skate in silence;
+    // in Cardio/Downhill playlist mode, advance cleanly to the next track.
     if (
       this.mode instanceof FigureFreestyleMode &&
       !isTutActive &&
       !out.finished &&
-      this.audio.hasFigureTrackEnded()
+      this.audio.hasTrackEnded()
     ) {
       this.mode.finishNow();
       out.finished = true;
+    } else if (
+      (this.mode instanceof SpeedCardioMode || this.mode instanceof DownhillBombMode) &&
+      !isTutActive &&
+      !out.finished &&
+      this.audio.hasTrackEnded()
+    ) {
+      const sel = this.mode.id === 'downhill' ? this.selectedDownhillTrack : this.selectedCardioTrack;
+      if (sel === 'playlist') {
+        const nextId = getNextPlaylistTrack(this.activeArcadeTrack);
+        const nextIdx = ARCADE_SOUNDTRACK_TRACKS.findIndex((t) => t.id === nextId);
+        if (nextIdx >= 0) {
+          this.arcadePlaylistIndex = (nextIdx + 1) % ARCADE_SOUNDTRACK_TRACKS.length;
+        }
+        const nextDef = getSoundtrackTrackDef(nextId);
+        this.startArcadeSoundtrack(nextId, { loop: false });
+        this.toasts?.show(`♪ ${nextDef.shortLabel} — ${nextDef.artist}`, 2200);
+      }
     }
 
     if (isTutActive) {
@@ -1242,7 +1367,8 @@ export class GameController {
       const resStatus = document.getElementById('results-status');
       if (resStatus) resStatus.textContent = '';
       this.screen = 'results';
-      this.audio.stopFigureTrack();
+      this.activeArcadeTrack = null;
+      this.audio.stopTrack();
       this.scene.particles.clear();
       this.input.clearHeld();
       this.renderResults();
@@ -1307,7 +1433,14 @@ export class GameController {
     if (isValidFigureDifficultyId(data.settings.figureDifficulty)) {
       this.selectedFigureDifficulty = data.settings.figureDifficulty;
     }
+    if (isValidArcadeTrackSelection(data.settings.cardioTrack)) {
+      this.selectedCardioTrack = data.settings.cardioTrack;
+    }
+    if (isValidArcadeTrackSelection(data.settings.downhillTrack)) {
+      this.selectedDownhillTrack = data.settings.downhillTrack;
+    }
     this.syncFigureSelectors();
+    this.syncArcadeTrackSelectors();
     this.syncMotionButton();
     this.syncOverlays();
   }

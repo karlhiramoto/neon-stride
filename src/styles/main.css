@@ -1209,6 +1209,11 @@ dialog.modal-dialog.career-dialog[open]:where(:not([data-closing]))::backdrop {
   gap: 0.35rem;
   margin-bottom: 0.35rem;
 }
+.hub-track-select {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin-bottom: 0.35rem;
+}
 .hub-mini-select {
   min-inline-size: 0;
   min-block-size: 26px;

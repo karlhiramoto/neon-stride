@@ -23,6 +23,7 @@ import {
   type SkidMarkSample,
   type TrickEvent,
 } from '../core/types';
+import { sampleBeatPhaseAt } from './FigureTrackMaps';
 import type {
   MiniGameMode,
   ModeHudSnapshot,
@@ -76,6 +77,8 @@ export class SpeedCardioMode implements MiniGameMode {
   private survived = true;
   private bpm = 118;
   private beatAccumSec = 0;
+  private soundtrack: { bpm: number; beatTimesSec: readonly number[] } | null = null;
+  private audioTimeSec: number | null = null;
   private waveIndex = 0;
   private cardioBpm = 116;
   private cardioBpmSum = 0;
@@ -93,6 +96,14 @@ export class SpeedCardioMode implements MiniGameMode {
 
   setTutorialPractice(enabled: boolean): void {
     this.tutorialPractice = enabled;
+  }
+
+  setSoundtrack(track: { bpm: number; beatTimesSec: readonly number[] } | null): void {
+    this.soundtrack = track;
+  }
+
+  syncAudioTime(timeSec: number | null): void {
+    this.audioTimeSec = timeSec !== null && Number.isFinite(timeSec) ? Math.max(0, timeSec) : null;
   }
 
   init(seed: number, tuning: TuningConfig): void {
@@ -120,6 +131,7 @@ export class SpeedCardioMode implements MiniGameMode {
     this.survived = true;
     this.bpm = WAVE_SPECS[0].bpm;
     this.beatAccumSec = 0;
+    this.audioTimeSec = null;
     this.waveIndex = 0;
     this.cardioBpm = 116;
     this.cardioBpmSum = 0;
@@ -307,10 +319,28 @@ export class SpeedCardioMode implements MiniGameMode {
     }
   }
 
-  private beatDeltaSec(): number {
+  private sampleBeat(): { beatPhase: number; beatDeltaSec: number } {
+    if (this.soundtrack && this.audioTimeSec !== null) {
+      const bs = sampleBeatPhaseAt(
+        this.soundtrack.beatTimesSec,
+        this.audioTimeSec,
+        60 / this.soundtrack.bpm,
+      );
+      return {
+        beatPhase: bs.beatPhase,
+        beatDeltaSec: Math.min(bs.beatPhase, 1 - bs.beatPhase) * bs.beatDurSec,
+      };
+    }
     const period = 60 / this.bpm;
     const mod = ((this.beatAccumSec % period) + period) % period;
-    return Math.min(mod, period - mod);
+    return {
+      beatPhase: mod / period,
+      beatDeltaSec: Math.min(mod, period - mod),
+    };
+  }
+
+  private beatDeltaSec(): number {
+    return this.sampleBeat().beatDeltaSec;
   }
 
   step(dt: number, input: InputFrame): ModeStepEvents {
@@ -701,8 +731,7 @@ export class SpeedCardioMode implements MiniGameMode {
   }
 
   getRenderSnapshot(): ModeRenderSnapshot {
-    const period = 60 / this.bpm;
-    const beatPhase = (((this.beatAccumSec % period) + period) % period) / period;
+    const { beatPhase } = this.sampleBeat();
     const visible: ModeObstacleRender[] = [];
     for (const obs of this.obstacles) {
       const ds = obs.s - this.skater.s;
