@@ -13,6 +13,7 @@ import {
 import { InputManager } from './input/InputManager';
 import { DownhillBombMode } from './modes/DownhillBombMode';
 import {
+  FIGURE_ROUTINES,
   getDailyFigureRoutine,
   getFigureRoutineDef,
   isValidFigureDifficultyId,
@@ -616,6 +617,19 @@ export class GameController {
       if (this.resultsDialog?.open) void closeDialogAnimated(this.resultsDialog);
       this.startRun(this.mode.id, this.activeSeed);
     });
+    document.getElementById('btn-next-routine')?.addEventListener('click', () => {
+      this.audio.unlock();
+      const nextId = this.getNextFigureRoutine(this.activeFigureRoutine ?? this.selectedFigureRoutine);
+      this.selectedFigureRoutine = nextId;
+      this.store.updateSettings({ figureRoutine: nextId });
+      this.syncFigureSelectors();
+      if (this.resultsDialog?.open) void closeDialogAnimated(this.resultsDialog);
+      this.startRun('figure', this.activeSeed, {
+        routineId: nextId,
+        difficulty: this.selectedFigureDifficulty,
+        skipTutorial: true,
+      });
+    });
     document.getElementById('btn-back-hub')?.addEventListener('click', () => {
       if (this.resultsDialog?.open) void closeDialogAnimated(this.resultsDialog);
       this.goToHub();
@@ -782,6 +796,12 @@ export class GameController {
     });
   }
 
+  private getNextFigureRoutine(current: FigureRoutineId): FigureRoutineId {
+    const idx = FIGURE_ROUTINES.findIndex((r) => r.id === current);
+    const next = FIGURE_ROUTINES[(idx + 1) % FIGURE_ROUTINES.length];
+    return next?.id ?? 'midnight_waltz';
+  }
+
   private getFigureTrackUrl(routineId: FigureRoutineId): string {
     const map = FIGURE_TRACK_MAPS[routineId] ?? FIGURE_TRACK_MAPS.midnight_waltz;
     const base = import.meta.env.BASE_URL || '/';
@@ -889,8 +909,8 @@ export class GameController {
         offsetSec: 0,
         loop: shouldRunTutorial,
         loopEndSec: shouldRunTutorial ? 24 : undefined,
-        fadeOutStartSec: shouldRunTutorial ? undefined : Math.max(0, routineDef.durationSec - 2.5),
-        fadeOutDurSec: shouldRunTutorial ? 0 : 2.5,
+        fadeOutStartSec: shouldRunTutorial ? undefined : Math.max(0, routineDef.durationSec - 1.0),
+        fadeOutDurSec: shouldRunTutorial ? 0 : 1.0,
         getOffsetSec: () => (this.mode instanceof FigureFreestyleMode ? this.mode.skater.elapsedSec : 0),
       });
       this.rhythmRenderer?.reset();
@@ -1060,6 +1080,18 @@ export class GameController {
     const hud = this.mode.getHudState();
     const sk = this.mode.skater;
     const isTutActive = this.tutorial.isActive();
+
+    // Audio-end safety guard: if the real MP3 ends naturally before durationSec,
+    // finish the routine immediately so players never skate in silence.
+    if (
+      this.mode instanceof FigureFreestyleMode &&
+      !isTutActive &&
+      !out.finished &&
+      this.audio.hasFigureTrackEnded()
+    ) {
+      this.mode.finishNow();
+      out.finished = true;
+    }
 
     if (isTutActive) {
       // No-fail safety during guided practice drills (zero shield-outs, zero wipeout stun locks)
@@ -1477,6 +1509,16 @@ export class GameController {
         set('judge-grade', res.judgeScores.grade);
       } else {
         judgePanel.hidden = true;
+      }
+    }
+    const nextBtn = document.getElementById('btn-next-routine');
+    if (nextBtn) {
+      if (res.mode === 'figure') {
+        const nextId = this.getNextFigureRoutine(res.figureRoutineId ?? this.selectedFigureRoutine);
+        nextBtn.hidden = false;
+        nextBtn.textContent = `Next: ${getFigureRoutineDef(nextId).shortLabel} →`;
+      } else {
+        nextBtn.hidden = true;
       }
     }
   }

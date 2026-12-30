@@ -187,6 +187,14 @@ export class FigureFreestyleMode implements MiniGameMode {
   }
 
   /**
+   * Ends the routine cleanly (used if the real MP3 track finishes just ahead of durationSec
+   * so players never skate in silence).
+   */
+  finishNow(): void {
+    this.finished = true;
+  }
+
+  /**
    * Phase-locks song elapsed time smoothly to Web Audio's real MP3 playback clock
    * so notes, measure lines, and dance moves never drift from the music.
    */
@@ -231,14 +239,20 @@ export class FigureFreestyleMode implements MiniGameMode {
     const hw = tuning.figure.rinkHalfWidth;
     const hl = tuning.figure.rinkHalfLength;
     this.pathPoints = [];
-    const pathSamples = 128;
+    const pathSamples = Math.min(320, Math.max(128, Math.round(this.chart.durationSec * 1.5)));
     for (let i = 0; i <= pathSamples; i += 1) {
-      const p = sampleChoreoPath(this.routineId, i / pathSamples, hw, hl);
+      const p = sampleChoreoPath(this.routineId, i / pathSamples, hw, hl, this.chart.durationSec);
       this.pathPoints.push({ x: p.x, z: p.z });
     }
 
     this.runtimeNotes = this.chart.notes.map((note) => {
-      const p = sampleChoreoPath(this.routineId, clamp(note.timeSec / this.chart.durationSec, 0, 1), hw, hl);
+      const p = sampleChoreoPath(
+        this.routineId,
+        clamp(note.timeSec / this.chart.durationSec, 0, 1),
+        hw,
+        hl,
+        this.chart.durationSec,
+      );
       return {
         note,
         state: 'pending',
@@ -254,7 +268,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     this.holdsTotal = this.runtimeNotes.filter((r) => r.note.kind === 'hold').length;
     this.spinBurstsTotal = this.runtimeNotes.filter((r) => r.note.kind === 'spin_burst').length;
 
-    const start = sampleChoreoPath(this.routineId, 0, hw, hl);
+    const start = sampleChoreoPath(this.routineId, 0, hw, hl, this.chart.durationSec);
     this.skater = createInitialSkaterState('rink', tuning.physics.baseSpeed);
     this.skater.x = start.x;
     this.skater.z = start.z;
@@ -790,7 +804,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     const progress = clamp(s.elapsedSec / Math.max(1, this.chart.durationSec), 0, 1);
     const hw = this.tuning.figure.rinkHalfWidth;
     const hl = this.tuning.figure.rinkHalfLength;
-    const path = sampleChoreoPath(this.routineId, progress, hw, hl);
+    const path = sampleChoreoPath(this.routineId, progress, hw, hl, this.chart.durationSec);
     const prevX = s.x;
     const prevZ = s.z;
     const prevHeading = s.heading;
