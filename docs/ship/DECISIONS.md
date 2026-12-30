@@ -924,3 +924,39 @@ Iter 27 blind critics flagged:
 - Upgrade `scripts/analyze-audio.py` to true ITU-R BS.1770-4 K-weighted LUFS + 4× oversampled true peak (pure numpy).
 - Soft top-edge gradient fade inside highway note clip (eliminates flat hard clip of incoming notes under the top judgment bar) + optional subtle cleanup of finale sparkle lines.
 - Run clean Release `dist/` Figure soak (`--mode figure --seconds 25`), Full 5-Rubric Blind Shuffled Panel vs FA#5 (`023`), `AUDIT_REPORT.md` & `OWNER_PLAYTEST_NOTE.md`.
+
+---
+
+## ADR-030: Full Audit #6, Exact BS.1770-4 / 4× True-Peak Analyzer & Top-Edge Highway Fade (Iter 30 / Audit 028)
+
+- **Date:** `2026-12-30`
+- **Iteration / Audit:** `Iter 30` / **Full Audit #6 (`Audit 028` vs FA#5 `023`)**, Merge #30
+- **Status:** Accepted
+- **Target Dimension(s):** Audio Telemetry (`8 vs 5`), Interface/Mobile UX (`7.0`), Software/Release QA (`7.0 PASS WITH NITS`)
+
+### Context & Root Cause
+Iter 28–29 critics noted two final audit-quality gaps before Full Audit #6:
+1. `scripts/analyze-audio.py` reported unweighted `RMS − 0.691` as `integratedLufsEst` (off by `−2.1..−2.8 LU` vs BS.1770) and sample peak as `truePeakDb` (missing inter-sample peaks like `figure-gala-138bpm.wav` `−4.08 dBFS → −3.90 dBTP`).
+2. Notes entering the dedicated top-slot judgment bar cut flat against the separator seam in `RhythmTrackRenderer.ts`.
+
+### Decision & Software Critic Fix
+1. **`scripts/analyze-audio.py`:** Upgraded to `numpy` ITU-R BS.1770-4 K-weighted gated integrated loudness (400ms / 75% overlap, `−70 LKFS` abs + `−10 LU` rel) and 4× FFT zero-padded oversampled true peak (`truePeakDb`), keeping `rmsDb` and `samplePeakDb` separately. Fixed all Software Critic findings: `[P1][S2]` even-`n` Nyquist-bin halving in `oversampled_true_peak`, `[P2][S3]` `abs_mask & (l_blocks > rel_thresh)` per Eq. 4, `[P3][S4]` exact Table 2 Stage 2 numerator `b_h = (1.0, -2.0, 1.0)`, `max(-70.0, ...)` short-clip silence floor, `sr <= 3364` sample-rate guard.
+2. **`src/ui/RhythmTrackRenderer.ts`:** Added a soft `16/22px` top-edge gradient fade inside the clipped lane region immediately below the top judgment/burst slot.
+
+### Verification Metrics
+- `npm run typecheck && npm run lint && npm test`: **52/52 PASS**.
+- `npm run build && npm run build:audit`: **PASS, `ZERO_LEAKS_OK`**.
+- `playtest run --modes cardio,figure,downhill --seeds 15`: **`95.3/100`** (`Hard Gate: PASS`, `0` violations); `figure-matrix --seeds 10` (`360` runs): `27/27` strictly monotonic (`0` violations).
+- **Release `dist/` Smoke Soak (`028/soak.json`):** `mode: "figure"`, `gitSha: "55f0c11"`, `durationSec: 26`, **`survived: true`, `debugHooksExposed: false`, `contextLost: false`, `consoleErrorCount: 0`**, `heap 11.25→13.72 MB` (`slope 3.1 MB/min` — honestly flagged for ≥10-min multi-mode soak).
+- **`Audit 028` Capture:** **`28/28` valid IHDR PNGs (`16` stills + `12` motion), `0` console/WebGL errors, `p50=100ms, p95=116.7ms, fps=9.7, coldLoad=2164.8ms`** *(SwiftShader CPU rasterizer caveat)*.
+- **Audio DSP (verified vs `ffmpeg ebur128` within `±0.05 LU`):** `−14.12` to `−13.78 LUFS` (`0.34 LU` spread!), `−4.11` to `−3.32 dBTP`, `0` clips, `0` silence, `lowBandStereoCorrelation 0.985–0.989`.
+
+### Full Audit #6 — 5-Rubric Blind Shuffled Panel (`028` vs FA#5 `023`) — Unanimous `5–0` WIN
+- **Art & Stage (`iter30-a`, `Alpha=028`):** **`028` WINS (`High`)** — Palette `6 vs 5`, Hero Poses `6 vs 4`, Arena `5 vs 4`, Hub/Modal `6 vs 6`.
+- **Graphics, Animation & Perf (`iter30-b`, `Beta=028`):** **`028` WINS (`High`)** — Lighting/VFX `5 vs 4`, Anim/Poses `5 vs 4`, Framing/HUD/Modal `6 vs 5`, Perf `5 vs 6` *(honest SwiftShader/soak caveat)*.
+- **Playability & Rhythm UX (`iter30-a`, `Alpha=028`):** **`028` WINS (`High`)** — Overall **`6.6 vs 5.0`** (`Core 6.5 vs 5.0`, `Sight-Read 7.0 vs 4.5`, `Balance/SkillSep 7.0 vs 5.5`, `First-5-Min 6.0 vs 5.0`).
+- **Audio & Mastering (`iter30-b`, `Beta=028`):** **`028` WINS (`High`)** — Variety **`6 vs 4`**, Loudness/Telemetry **`8 vs 5`**, Tonal `5 vs 6`, Seam/Stereo `6 vs 6`.
+- **Software & Release QA:** **`PASS WITH NITS` (`7/10`)**.
+
+### Follow-ups (Wave 7 — `docs/ship/BACKLOG.md`)
+- Saved `artifacts/ship-audits/028/{AUDIT_REPORT,OWNER_PLAYTEST_NOTE}.md`; reordered `BACKLOG.md` for Wave 7 (Landscape `♪`/`‖` clearance & split pads, ms audio/input calibration, ≥10-min multi-mode soak & real-GPU pass, longer 4–8 bar evolving phrases, `overdrive` centroid lift, Finale skyline firework cleanup, per-routine Career PBs, owner HTTPS playtest).

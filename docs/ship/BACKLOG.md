@@ -4,13 +4,21 @@
 
 ---
 
-## P0 — Wave 6: Rhythm & Dance Figure Ship Loop (Post-FA#5 → FA#6)
+## P0 — Wave 7: Post-FA#6 Polish & RC Readiness
 
-- [x] **Iter 27 (`Audit 025`):** Full **Rhythm & Dance Figure Redesign** (3 routines × 3 diffs, auto-glide 3-act path, `RhythmTrackRenderer`, 8 dance poses, 3 synthwave routine tracks, `figure-matrix` sweep `9/9` monotonic `0` viol, `51/51` tests, `ZERO_LEAKS_OK`). R1 split held & reworked → **R2 Unanimous `4–0` Blind Shuffled Win over `024`**!
-- [x] **Iter 28 (`Audit 026`) — Audio Seam/Mix Fix + Highway/HUD Parity:** Fixed `analyze-audio.py` `max(L,R)` seam check, `neon_disco` bass mud (`60–120 Hz` `12.5→29.0%`, `120–200 Hz` `22.5→10.6%`), `hyper_gala` `0.92` gain trim, `4.0ms` circular crossfade (`-32%..-50%` seam curvature on 4/5 tracks), Lane 4 `#b28cff` parity, unclipped cyan highway border (cut header banner), clean `• 126 BPM` pill, opaque Career modal + hidden Hub. **Unanimous `3–0` High-Confidence Blind Shuffled Win over `025`!**
-- [x] **Iter 29 (`Audit 027` R2) — Finale Craft, Ribbon Caps, Novice Fall Tuning & Equal-Height Hub:** Additive soft radial golden `finaleGlowTex` halo (`sharedTextures` guard, `baseOpacity` pulse, `y=0.072/0.098`), sleeker `200`-seg ribbon (`0.055/0.085`), equal-height Hub cards (full cyan base ring clear), gentle Act 1/2 Axel stumble (`actIndex === 2`, `consecutiveMisses >= 4`, `novice` wipes `6.8→2.0`, early falls `42→3`, `pro 0.0`) with `missedJumpStumbles` deduction (`SkillSep 21.1`, `360/360` 10-seed matrix `27/27` monotonic), dedicated top-slot judgment bar (zero note/hold occlusion across Desktop/Portrait/Landscape), snug Portrait `• 126 BPM` pill. R1 split reworked → **R2 Unanimous `2–0` High-Confidence Blind Shuffled Win over `026`!**
-- [ ] **Iter 30 (`Audit 028` — Full Audit #6 vs FA#5 `023`):** Upgrade `scripts/analyze-audio.py` to true ITU-R BS.1770 K-weighted LUFS + 4× oversampled true peak (pure numpy), subtle top-edge note fade under top slot, final polish + Release `dist/` Figure soak + full 5-rubric blind shuffled panel vs FA#5 (`023`) + `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md`.
-- [ ] **Owner Real-Device HTTPS Playtest & GPU Perf Gate (`p95 <= 16.6 ms`):** Test `v1.0.0` on physical iOS/Android + desktop GPU (Tilt-to-Carve permission, haptics, subjective fun/feel sign-off).
+- [ ] **Landscape `844×390` Rhythm HUD Clearance & Split Thumb Pads:** Move `♪`/`❚❚` clear of the right-docked highway top bar and consider 2-left / 2-right landscape thumb zones.
+- [ ] **Audio/Input Calibration & Scroll Speed:** Persisted ms timing-offset slider (`−150..+150 ms`) and highway scroll speed in Pause Settings for Bluetooth headphones & varied browser audio latency.
+- [ ] **≥10-Min Multi-Mode Release Soak & Real-GPU Perf Gate (`p95 <= 16.6 ms`):** Confirm `figure` heap plateaus cleanly across restarts/mode switches (investigate `3.1 MB/min` `26s` smoke slope) and capture real desktop/mobile GPU timings.
+- [ ] **Visual Craft & Meta-Progression Polish:** Cut/replace raw yellow skyline stick-line fireworks in Finale, optionally move inline Hub `<select>`s into a pre-run picker drawer, surface per-routine/difficulty PBs in Career, replace cryptic `84P` label & align `Triple Axel` `720°` copy, simplify overlapping floor rings during highway play.
+- [ ] **Audio Evolution & Mastering:** Longer 4–8 bar evolving synthwave phrases, lift `overdrive-146bpm-l4.wav` centroid (`497.7 → ~580 Hz`), smooth `figure-disco-126bpm.wav` `head10` dip, consistent sub-bass across routine tracks, and listen-check `groove-118bpm-l2.wav` loop wrap.
+- [ ] **Owner Real-Device HTTPS Playtest & Final RC Sign-off:** Test `v1.0.0` on physical iOS/Android + desktop GPU (`OWNER_PLAYTEST_NOTE.md` in `artifacts/ship-audits/028/`).
+
+## Completed (Wave 6: Merges 26–30 — Rhythm & Dance Figure Redesign + FA#6)
+
+- [x] **Iter 30 (`Audit 028` — Full Audit #6 vs FA#5 `023`):** Exact ITU-R BS.1770-4 K-weighted LUFS + 4× FFT oversampled true peak in `scripts/analyze-audio.py` (`±0.05 LU` vs `ffmpeg ebur128`!), soft top-edge highway gradient fade, `26s` Release `dist/` Figure soak PASS (`survived: true, debugHooksExposed: false, 0` errors). **Unanimous `5–0` Blind Shuffled Sweep vs FA#5 (`023`)!** Saved `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md`.
+- [x] **Iter 29 (`PR #32`, `Audit 027` R2):** Additive soft radial golden `finaleGlowTex` halo, `200`-seg sleek ribbon, equal-height Hub cards, gentle Act 1/2 Axel stumble (`novice 6.8→2.0` wipes, `SkillSep 21.1`, `360/360` 10-seed matrix `27/27` monotonic), dedicated top-slot judgment bar. **R2 Unanimous `2–0` High-Confidence Blind Win!**
+- [x] **Iter 28 (`PR #31`, `Audit 026`):** Honest dual-channel `max(L,R)` seam checks, `neon_disco` bass octave fix (`60–120 Hz` `12.5→29.0%`), `4.0ms` circular crossfade, Lane 4 `#b28cff` parity, unclipped cyan highway border, opaque Career modal + hidden Hub. **Unanimous `3–0` High-Confidence Blind Win!**
+- [x] **Iter 27 (`PR #30`, `Audit 025`):** Full **Rhythm & Dance Figure Redesign** (3 routines × 3 diffs, auto-glide 3-act path, `RhythmTrackRenderer`, 8 dance poses, 3 synthwave routine tracks, `figure-matrix` sweep `9/9` monotonic `0` viol, `51/51` tests, `ZERO_LEAKS_OK`). **R2 Unanimous `4–0` Blind Shuffled Win over `024`**!
 
 ## Completed (Wave 5: Merges 21–25)
 

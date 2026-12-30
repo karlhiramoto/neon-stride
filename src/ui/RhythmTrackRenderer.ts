@@ -311,6 +311,14 @@ export class RhythmTrackRenderer {
       ctx.restore();
     }
 
+    // Soft top-edge gradient vignette so incoming notes enter smoothly beneath header slot
+    const fadeH = compact ? 16 : 22;
+    const topFade = ctx.createLinearGradient(0, topY, 0, topY + fadeH);
+    topFade.addColorStop(0, 'rgba(9, 5, 26, 0.88)');
+    topFade.addColorStop(1, 'rgba(9, 5, 26, 0.0)');
+    ctx.fillStyle = topFade;
+    ctx.fillRect(0, topY, w, fadeH);
+
     // End scrolling lane clip before drawing outer border, banner & judgment pill
     ctx.restore();
 
