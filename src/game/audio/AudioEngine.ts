@@ -336,6 +336,8 @@ export class AudioEngine {
   private musicTheme: MusicThemeId = 'default';
 
   // Real-music MP3 buffer player shared by Figure, Speed Cardio Rush & Downhill Bomb
+  private readonly trackRawBytes = new Map<SoundtrackTrackId, ArrayBuffer>();
+  private readonly trackFetching = new Map<SoundtrackTrackId, Promise<ArrayBuffer | null>>();
   private readonly trackBuffers = new Map<SoundtrackTrackId, AudioBuffer>();
   private readonly trackLoading = new Map<SoundtrackTrackId, Promise<AudioBuffer | null>>();
   private trackSrc: AudioBufferSourceNode | null = null;
@@ -345,6 +347,7 @@ export class AudioEngine {
   private trackStartCtxTime = 0;
   private trackStartOffsetSec = 0;
   private trackPausedOffsetSec = 0;
+  private trackPending = false;
   private trackPaused = false;
   private trackEnded = false;
   private trackLoop = false;
@@ -549,22 +552,50 @@ export class AudioEngine {
     this.trackEnded = false;
   }
 
-  private loadTrackBuffer(id: SoundtrackTrackId, url: string): Promise<AudioBuffer | null> {
-    const cached = this.trackBuffers.get(id);
+  private fetchTrackBytes(id: SoundtrackTrackId, url: string): Promise<ArrayBuffer | null> {
+    const cached = this.trackRawBytes.get(id);
     if (cached) return Promise.resolve(cached);
-    const inflight = this.trackLoading.get(id);
+    const inflight = this.trackFetching.get(id);
     if (inflight) return inflight;
-    if (!this.ctx || typeof fetch === 'undefined') return Promise.resolve(null);
+    if (typeof fetch === 'undefined') return Promise.resolve(null);
 
-    const ctxRef = this.ctx;
     const p = fetch(url)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
         return res.arrayBuffer();
       })
-      .then((ab) => ctxRef.decodeAudioData(ab))
+      .then((ab) => {
+        this.trackRawBytes.set(id, ab);
+        this.trackFetching.delete(id);
+        return ab;
+      })
+      .catch(() => {
+        this.trackFetching.delete(id);
+        return null;
+      });
+    this.trackFetching.set(id, p);
+    return p;
+  }
+
+  private loadTrackBuffer(id: SoundtrackTrackId, url: string): Promise<AudioBuffer | null> {
+    const cached = this.trackBuffers.get(id);
+    if (cached) return Promise.resolve(cached);
+    const inflight = this.trackLoading.get(id);
+    if (inflight) return inflight;
+    if (!this.ctx) return Promise.resolve(null);
+
+    const ctxRef = this.ctx;
+    const p = this.fetchTrackBytes(id, url)
+      .then((ab) => {
+        if (!ab) return null;
+        // Slice so cached raw bytes are never detached by decodeAudioData
+        return ctxRef.decodeAudioData(ab.slice(0));
+      })
       .then((buf) => {
-        this.trackBuffers.set(id, buf);
+        if (buf) {
+          this.trackBuffers.set(id, buf);
+          this.trackRawBytes.delete(id);
+        }
         this.trackLoading.delete(id);
         return buf;
       })
@@ -577,8 +608,12 @@ export class AudioEngine {
   }
 
   async preloadTrack(id: SoundtrackTrackId, url: string): Promise<boolean> {
-    const buf = await this.loadTrackBuffer(id, url);
-    return buf !== null;
+    if (this.ctx) {
+      const buf = await this.loadTrackBuffer(id, url);
+      return buf !== null;
+    }
+    const ab = await this.fetchTrackBytes(id, url);
+    return ab !== null;
   }
 
   startTrack(
@@ -603,6 +638,7 @@ export class AudioEngine {
     this.trackStopAtSec = opts?.stopAtSec ?? 0;
     this.trackFadeOutStartSec = opts?.fadeOutStartSec ?? 0;
     this.trackFadeOutDurSec = opts?.fadeOutDurSec ?? 0;
+    this.trackPending = false;
     this.trackPaused = Boolean(opts?.startPaused);
     this.trackEnded = false;
     this.trackPausedOffsetSec = opts?.offsetSec ?? 0;
@@ -623,10 +659,12 @@ export class AudioEngine {
       return;
     }
 
+    this.trackPending = true;
     this.teardownTrackSource(0.03);
     void this.loadTrackBuffer(id, url).then((buf) => {
-      if (!buf || token !== this.trackToken || this.trackPaused) return;
-      if (this.activeTrackId !== id) return;
+      if (token !== this.trackToken) return;
+      this.trackPending = false;
+      if (!buf || this.trackPaused || this.activeTrackId !== id) return;
       const liveOffset = opts?.getOffsetSec ? opts.getOffsetSec() : (opts?.offsetSec ?? 0);
       this.spawnTrackSource(buf, liveOffset);
     });
@@ -636,6 +674,7 @@ export class AudioEngine {
     if (!this.activeTrackId || this.trackPaused) return;
     const t = this.getTrackTimeSec();
     if (t !== null) this.trackPausedOffsetSec = t;
+    this.trackPending = false;
     this.trackPaused = true;
     this.teardownTrackSource(0.04);
   }
@@ -646,13 +685,17 @@ export class AudioEngine {
     this.trackEnded = false;
     const buf = this.trackBuffers.get(this.activeTrackId);
     if (buf) {
+      this.trackPending = false;
       this.spawnTrackSource(buf, this.trackPausedOffsetSec);
     } else {
       const id = this.activeTrackId;
       const url = this.activeTrackUrl;
       const token = ++this.trackToken;
+      this.trackPending = true;
       void this.loadTrackBuffer(id, url).then((loaded) => {
-        if (!loaded || token !== this.trackToken || this.trackPaused) return;
+        if (token !== this.trackToken) return;
+        this.trackPending = false;
+        if (!loaded || this.trackPaused) return;
         this.spawnTrackSource(loaded, this.trackPausedOffsetSec);
       });
     }
@@ -662,6 +705,7 @@ export class AudioEngine {
     this.trackToken += 1;
     this.activeTrackId = null;
     this.activeTrackUrl = null;
+    this.trackPending = false;
     this.trackPaused = false;
     this.trackEnded = false;
     this.trackPausedOffsetSec = 0;
@@ -675,6 +719,10 @@ export class AudioEngine {
 
   getActiveTrackId(): SoundtrackTrackId | null {
     return this.activeTrackId;
+  }
+
+  isTrackPending(): boolean {
+    return this.trackPending;
   }
 
   isTrackPlaying(): boolean {
@@ -745,9 +793,9 @@ export class AudioEngine {
     }
     this.graph.musicBus.gain.setTargetAtTime(0.92, now, 0.03);
 
-    // When a real FMA MP3 is playing (or just finished naturally before transition),
-    // skip the procedural synth sequencer so no stray note fires on song end.
-    if (this.isTrackPlaying() || this.trackEnded) {
+    // When a real FMA MP3 is playing, loading, or just finished naturally before transition,
+    // skip the procedural synth sequencer so default synth never bleeds in before the MP3 loads.
+    if (this.isTrackPlaying() || this.trackPending || this.trackEnded) {
       this.nextStepTime = now + 0.04;
       return;
     }
@@ -916,6 +964,8 @@ export class AudioEngine {
 
   dispose(): void {
     this.stopTrack();
+    this.trackRawBytes.clear();
+    this.trackFetching.clear();
     this.trackBuffers.clear();
     this.trackLoading.clear();
     try {
