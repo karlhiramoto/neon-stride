@@ -11,6 +11,8 @@ import { PALETTE_MAP, SkaterMesh } from './SkaterMesh';
 
 export type BloomQuality = 'auto' | 'high' | 'low' | 'off';
 
+const RINK_RIBBON_SEGS = 200;
+
 const SKY_VERTEX = `
 varying vec3 vWorldPos;
 void main() {
@@ -142,6 +144,8 @@ export class SynthwaveScene {
   private readonly aoTex: THREE.CanvasTexture;
   private readonly aoMat: THREE.MeshBasicMaterial;
   private readonly aoGeom = new THREE.CircleGeometry(1, 20);
+  private readonly finaleGlowTex: THREE.CanvasTexture;
+  private readonly sharedTextures: ReadonlySet<THREE.Texture>;
   private readonly rampTex: THREE.CanvasTexture;
   private readonly lowBarTex: THREE.CanvasTexture;
   private readonly beatGateTex: THREE.CanvasTexture;
@@ -423,6 +427,23 @@ export class SynthwaveScene {
     });
     this.aoGeom.rotateX(-Math.PI / 2);
 
+    // Soft radial alpha-feathered golden glow halo for Figure Finale stage
+    const fgCanvas = document.createElement('canvas');
+    fgCanvas.width = 128;
+    fgCanvas.height = 128;
+    const fgCtx = fgCanvas.getContext('2d');
+    if (fgCtx) {
+      const grad = fgCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+      grad.addColorStop(0, 'rgba(255, 224, 110, 0.55)');
+      grad.addColorStop(0.32, 'rgba(255, 184, 40, 0.28)');
+      grad.addColorStop(0.68, 'rgba(255, 140, 20, 0.08)');
+      grad.addColorStop(1, 'rgba(255, 140, 0, 0.0)');
+      fgCtx.fillStyle = grad;
+      fgCtx.fillRect(0, 0, 128, 128);
+    }
+    this.finaleGlowTex = new THREE.CanvasTexture(fgCanvas);
+    this.finaleGlowTex.colorSpace = THREE.SRGBColorSpace;
+
     // Procedural glowing launch chevron texture for jump ramps
     const rCanvas = document.createElement('canvas');
     rCanvas.width = 128;
@@ -506,6 +527,15 @@ export class SynthwaveScene {
       this.skidPool.push(m);
       this.skidGroup.add(m);
     }
+
+    this.sharedTextures = new Set<THREE.Texture>([
+      this.skidTex,
+      this.aoTex,
+      this.finaleGlowTex,
+      this.rampTex,
+      this.lowBarTex,
+      this.beatGateTex,
+    ]);
 
     this.setupComposer();
   }
@@ -630,7 +660,10 @@ export class SynthwaveScene {
         }
       });
     }
-    for (const t of texs) t.dispose();
+    for (const t of texs) {
+      if (this.sharedTextures.has(t)) continue;
+      t.dispose();
+    }
     for (const m of mats) m.dispose();
     for (const g of geoms) g.dispose();
   }
@@ -854,7 +887,10 @@ export class SynthwaveScene {
       this.rinkGroup.remove(child);
     }
     for (const g of geoms) g.dispose();
-    for (const t of texs) t.dispose();
+    for (const t of texs) {
+      if (this.sharedTextures.has(t)) continue;
+      t.dispose();
+    }
     for (const m of mats) m.dispose();
 
     // Satin-matte dark indigo cyber-rink surface (clean readability, zero corner glare)
@@ -1045,19 +1081,19 @@ export class SynthwaveScene {
       if (stage && stage.pathPoints.length >= 4) {
         const allPts = stage.pathPoints.map((p) => new THREE.Vector3(p.x, 0.065, p.z));
         const curve = new THREE.CatmullRomCurve3(allPts, false);
-        const aheadGeom = new THREE.TubeGeometry(curve, 160, 0.065, 6, false);
+        const aheadGeom = new THREE.TubeGeometry(curve, RINK_RIBBON_SEGS, 0.055, 6, false);
         this.rinkRibbonGroup.add(
           new THREE.Mesh(
             aheadGeom,
             new THREE.MeshBasicMaterial({
               color: new THREE.Color(stage.accentSecondary),
               transparent: true,
-              opacity: 0.36,
+              opacity: 0.32,
               depthWrite: false,
             }),
           ),
         );
-        const travGeom = new THREE.TubeGeometry(curve, 160, 0.11, 6, false);
+        const travGeom = new THREE.TubeGeometry(curve, RINK_RIBBON_SEGS, 0.085, 6, false);
         this.rinkTravTotalIndices = travGeom.index ? travGeom.index.count : 0;
         travGeom.setDrawRange(0, 0);
         const travMesh = new THREE.Mesh(
@@ -1065,18 +1101,18 @@ export class SynthwaveScene {
           new THREE.MeshBasicMaterial({
             color: new THREE.Color(stage.accentPrimary),
             transparent: true,
-            opacity: 0.78,
+            opacity: 0.72,
             depthWrite: false,
           }),
         );
-        travMesh.position.y = 0.01;
+        travMesh.position.y = 0.025;
         this.rinkTravTube = travMesh;
         this.rinkRibbonGroup.add(travMesh);
       }
     }
     if (stage && this.rinkTravTube && this.rinkTravTotalIndices > 0) {
       const radialTris = 6 * 6;
-      const segsDone = Math.floor(stage.pathProgress * 160);
+      const segsDone = Math.floor(stage.pathProgress * RINK_RIBBON_SEGS);
       this.rinkTravTube.geometry.setDrawRange(0, Math.min(this.rinkTravTotalIndices, segsDone * radialTris));
     }
 
@@ -1187,30 +1223,48 @@ export class SynthwaveScene {
             this.rinkDynamicGroup.add(holoRing);
           }
         } else if (el.kind === 'finale') {
-          const disc = new THREE.Mesh(
-            new THREE.RingGeometry(0.4, el.radius, 48),
+          const halo = new THREE.Mesh(
+            new THREE.CircleGeometry(el.radius * 1.25, 56),
             new THREE.MeshBasicMaterial({
-              color: 0xffd84d,
+              map: this.finaleGlowTex,
+              color: 0xffffff,
               transparent: true,
-              opacity: el.active ? 0.46 : 0.18,
+              opacity: el.active ? 0.62 : 0.24,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
               side: THREE.DoubleSide,
             }),
           );
-          disc.rotation.x = -Math.PI / 2;
-          disc.position.set(0, 0.11, 0);
-          this.rinkDynamicGroup.add(disc);
+          halo.rotation.x = -Math.PI / 2;
+          halo.position.set(0, 0.072, 0);
+          halo.userData['baseOpacity'] = el.active ? 0.62 : 0.24;
+          halo.userData['pulse'] = el.active;
+          this.rinkDynamicGroup.add(halo);
+          const rim = new THREE.Mesh(
+            new THREE.RingGeometry(el.radius * 0.92, el.radius * 0.98, 56),
+            new THREE.MeshBasicMaterial({
+              color: 0xffd84d,
+              transparent: true,
+              opacity: el.active ? 0.62 : 0.2,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+            }),
+          );
+          rim.rotation.x = -Math.PI / 2;
+          rim.position.set(0, 0.098, 0);
+          this.rinkDynamicGroup.add(rim);
           if (el.active) {
             const sunburst = new THREE.Mesh(
-              new THREE.TorusGeometry(el.radius * 0.72, 0.09, 8, 48),
+              new THREE.TorusGeometry(el.radius * 0.7, 0.055, 8, 56),
               new THREE.MeshBasicMaterial({
-                color: 0xffd84d,
+                color: 0xffe07a,
                 transparent: true,
-                opacity: 0.85,
+                opacity: 0.74,
                 depthWrite: false,
               }),
             );
             sunburst.rotation.x = Math.PI / 2;
-            sunburst.position.set(0, 0.62, 0);
+            sunburst.position.set(0, 0.6, 0);
             this.rinkDynamicGroup.add(sunburst);
           }
         }
@@ -1239,10 +1293,11 @@ export class SynthwaveScene {
 
     const beatLift = reducedMotion ? 0 : Math.max(0, 1 - snapshot.beatPhase * 4) * 0.08;
     const hitLift = stage ? stage.hitPulseStrength * 0.12 : 0;
-    const pulse = Math.min(0.45, 0.2 + 0.05 * Math.sin(elapsedSec * 4.2) + beatLift + hitLift);
+    const pulseWave = 0.05 * Math.sin(elapsedSec * 4.2) + beatLift + hitLift;
     for (const child of this.rinkDynamicGroup.children) {
       if (child.userData['pulse'] && child instanceof THREE.Mesh && child.material instanceof THREE.MeshBasicMaterial) {
-        child.material.opacity = pulse;
+        const base = typeof child.userData['baseOpacity'] === 'number' ? child.userData['baseOpacity'] : 0.2;
+        child.material.opacity = Math.min(0.85, base + pulseWave);
       }
     }
   }
@@ -1725,6 +1780,7 @@ export class SynthwaveScene {
     this.aoGeom.dispose();
     this.aoMat.dispose();
     this.aoTex.dispose();
+    this.finaleGlowTex.dispose();
     this.rampTex.dispose();
     this.lowBarTex.dispose();
     this.beatGateTex.dispose();

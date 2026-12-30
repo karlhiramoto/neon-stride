@@ -138,6 +138,7 @@ export class FigureFreestyleMode implements MiniGameMode {
   private greatCount = 0;
   private goodCount = 0;
   private missCount = 0;
+  private missedJumpStumbles = 0;
   private missteps = 0;
   private consecutiveMisses = 0;
   private holdsTotal = 0;
@@ -252,6 +253,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     this.greatCount = 0;
     this.goodCount = 0;
     this.missCount = 0;
+    this.missedJumpStumbles = 0;
     this.missteps = 0;
     this.consecutiveMisses = 0;
     this.holdsCompleted = 0;
@@ -416,7 +418,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     this.setDanceMove('stumble', 0.42, 'STUMBLE', rn.note.lane === 0 ? -1 : 1);
     this.recordJudgment('miss', 0, rn.note.lane, 0xff3b5c);
 
-    const isFall = isFallTrigger || this.consecutiveMisses >= 3;
+    const isFall = isFallTrigger || this.consecutiveMisses >= 4;
     if (isFall) {
       this.consecutiveMisses = 0;
       this.skater.wipeoutCount += 1;
@@ -429,6 +431,9 @@ export class FigureFreestyleMode implements MiniGameMode {
         speed: this.skater.speed,
         curvature: 0,
       });
+    } else if (rn.note.kind === 'jump') {
+      // Gentle Act 1/2 stumble: no wipeout slam on the ice, still deducts partial technical score
+      this.missedJumpStumbles += 1;
     }
     const ev: TrickEvent = {
       type: 'rhythm_miss',
@@ -729,7 +734,8 @@ export class FigureFreestyleMode implements MiniGameMode {
             }
           }
         } else if (t > rn.note.timeSec + windows.good) {
-          const isJumpFall = rn.note.kind === 'jump';
+          // Only climax Act 3 missed Axels (or 4 consecutive misses) trigger a full fall
+          const isJumpFall = rn.note.kind === 'jump' && rn.note.actIndex === 2;
           const lbl =
             rn.note.kind === 'jump'
               ? 'AXEL MISSED'
@@ -898,7 +904,10 @@ export class FigureFreestyleMode implements MiniGameMode {
       1,
     );
     const perfectRatio = clamp(this.perfectCount / (judged + this.missteps * 0.35), 0, 1);
-    const deductions = round1(s.wipeoutCount * this.tuning.figure.fallPenaltyTech);
+    const deductions = round1(
+      s.wipeoutCount * this.tuning.figure.fallPenaltyTech +
+        this.missedJumpStumbles * this.tuning.figure.fallPenaltyTech * 0.65,
+    );
     const spinRatio = this.spinBurstsTotal > 0 ? clamp(this.spinBurstsCompleted / this.spinBurstsTotal, 0, 1) : 1;
     const holdRatio = this.holdsTotal > 0 ? clamp(this.holdsCompleted / this.holdsTotal, 0, 1) : 1;
     const comboRatio = clamp(s.maxCombo / Math.max(1, totalNotes * 0.65), 0, 1);

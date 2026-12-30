@@ -347,6 +347,7 @@ button:disabled {
   .carousel:not(.carousel-single) .carousel-track {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    align-items: stretch;
     overflow: visible;
     scroll-snap-type: none;
   }
@@ -1151,23 +1152,30 @@ dialog.modal-dialog.career-dialog[open]:where(:not([data-closing]))::backdrop {
   margin-bottom: 0.15rem;
 }
 
-/* Hub Routine & Difficulty Compact Selectors (keeps all 3 Hub cards compact & hero unobstructed) */
+/* Hub Routine & Difficulty Compact Selectors (keeps all 3 Hub cards equal-height & hero unobstructed) */
 .carousel-track {
-  align-items: end;
+  align-items: stretch;
+}
+.hub-mode-card {
+  display: flex;
+  flex-direction: column;
+}
+.hub-mode-card .btn-cta {
+  margin-top: auto;
 }
 .hub-figure-selects {
   display: grid;
   grid-template-columns: 1.3fr 1fr;
   gap: 0.35rem;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.35rem;
 }
 .hub-mini-select {
   min-inline-size: 0;
-  min-block-size: 30px;
-  padding: 0.2rem 0.42rem;
-  border-radius: 9px;
+  min-block-size: 26px;
+  padding: 0.14rem 0.42rem;
+  border-radius: 8px;
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
   color: var(--text-main);
   background: rgb(16 11 40 / 0.92);
@@ -1179,15 +1187,15 @@ dialog.modal-dialog.career-dialog[open]:where(:not([data-closing]))::backdrop {
 }
 @media (pointer: coarse) {
   .hub-mini-select {
-    min-block-size: 38px;
+    min-block-size: 40px;
     font-size: 0.72rem;
   }
 }
 .hub-mode-figure p {
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.32rem;
 }
 .hub-mode-figure .hub-controls-hint {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.42rem;
 }
 body[data-mode='figure'] .hud-speed-row .hud-unit,
 body[data-mode='figure'] #hud-speed,
@@ -1301,7 +1309,11 @@ body[data-mode='figure'] .hud-bpm {
     bottom: auto;
     pointer-events: none;
   }
-  body[data-mode='figure'] .hud-gauge-box,
+  body[data-mode='figure'] .hud-gauge-box {
+    min-width: 0;
+    flex: 0 0 auto;
+    padding: 0.26rem 0.65rem;
+  }
   body[data-mode='figure'] .hud-flow-box {
     min-width: 0;
     flex: 1 1 0;

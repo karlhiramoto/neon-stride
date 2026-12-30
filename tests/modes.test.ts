@@ -198,9 +198,9 @@ describe('FigureFreestyleMode', () => {
     const runJumpPhase = (hitJumps: boolean): FigureFreestyleMode => {
       const mode = new FigureFreestyleMode();
       mode.configureRoutine('neon_disco', 'freestyle');
-      mode.init(42, mergeTuning(DEFAULT_TUNING, { figure: { durationSec: 20 } }));
+      mode.init(42, mergeTuning(DEFAULT_TUNING, { figure: { durationSec: 72 } }));
       const hitIds = new Set<number>();
-      for (let i = 0; i < 60 * 21; i += 1) {
+      for (let i = 0; i < 60 * 73; i += 1) {
         const obs = mode.getObservation();
         const pressed: [boolean, boolean, boolean, boolean] = [false, false, false, false];
         const held: [boolean, boolean, boolean, boolean] = [false, false, false, false];
