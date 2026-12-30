@@ -16,6 +16,10 @@ function copyAnonymized(srcDir: string, dstDir: string): void {
     const dst = path.join(dstDir, e.name);
     if (e.isDirectory()) {
       copyAnonymized(src, dst);
+    } else if (e.name === 'manifest.json' || e.name === 'soak.json') {
+      const parsed = JSON.parse(fs.readFileSync(src, 'utf8')) as Record<string, unknown>;
+      delete parsed['gitSha'];
+      fs.writeFileSync(dst, JSON.stringify(parsed, null, 2));
     } else {
       fs.copyFileSync(src, dst);
     }

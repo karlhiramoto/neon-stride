@@ -1150,3 +1150,204 @@ dialog.modal-dialog.career-dialog[open]:where(:not([data-closing]))::backdrop {
   display: block;
   margin-bottom: 0.15rem;
 }
+
+/* Hub Routine & Difficulty Compact Selectors (keeps all 3 Hub cards compact & hero unobstructed) */
+.carousel-track {
+  align-items: end;
+}
+.hub-figure-selects {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 0.35rem;
+  margin-bottom: 0.45rem;
+}
+.hub-mini-select {
+  min-inline-size: 0;
+  min-block-size: 30px;
+  padding: 0.2rem 0.42rem;
+  border-radius: 9px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-main);
+  background: rgb(16 11 40 / 0.92);
+  border: 1px solid rgb(0 229 255 / 0.45);
+}
+.hub-mini-select:focus-visible {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .hub-mini-select {
+    min-block-size: 38px;
+    font-size: 0.72rem;
+  }
+}
+.hub-mode-figure p {
+  margin-bottom: 0.45rem;
+}
+.hub-mode-figure .hub-controls-hint {
+  margin-bottom: 0.5rem;
+}
+body[data-mode='figure'] .hud-speed-row .hud-unit,
+body[data-mode='figure'] #hud-speed {
+  display: none;
+}
+body[data-mode='figure'] .hud-bpm {
+  margin-left: 0;
+}
+
+/* Figure & Freestyle Jam Rhythm-Dance Highway HUD */
+.rhythm-hud {
+  position: fixed;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  pointer-events: none;
+  /* Desktop default: sleek vertical rail docked on right clear of HUD pills */
+  top: max(4.6rem, calc(env(safe-area-inset-top, 0px) + 4.1rem));
+  right: max(0.85rem, env(safe-area-inset-right, 0px));
+  bottom: max(5.6rem, calc(env(safe-area-inset-bottom, 0px) + 5rem));
+  width: min(280px, 27vw);
+}
+.rhythm-hud[hidden] {
+  display: none !important;
+}
+.rhythm-canvas {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 110px;
+  border-radius: 14px;
+  display: block;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.48);
+  pointer-events: none;
+}
+.rhythm-pads {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.32rem;
+  touch-action: none;
+  pointer-events: auto;
+}
+.rhythm-pad {
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 0.32rem 0.15rem;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  background: rgb(11 7 28 / 0.86);
+  border: 1.5px solid rgb(255 255 255 / 0.25);
+  touch-action: none;
+  user-select: none;
+  transition: transform 80ms ease-out, background-color 80ms ease-out;
+}
+.rhythm-pad-0 { border-color: rgb(0 229 255 / 0.65); color: #7ff4ff; }
+.rhythm-pad-1 { border-color: rgb(255 184 0 / 0.68); color: #ffe08a; }
+.rhythm-pad-2 { border-color: rgb(255 43 214 / 0.68); color: #ff99ee; }
+.rhythm-pad-3 { border-color: rgb(57 255 136 / 0.68); color: #9effc3; }
+.rhythm-pad[data-pressed='true'] {
+  transform: scale(0.94);
+  background: rgb(255 255 255 / 0.24);
+  color: #ffffff;
+}
+.rhythm-glyph {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.rhythm-key {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .rhythm-key {
+    display: none;
+  }
+}
+
+/* Portrait Mobile (390x844): bottom-anchored highway + full-width thumb receptors */
+@media (max-width: 720px) and (orientation: portrait) {
+  .rhythm-hud {
+    top: auto;
+    left: max(0.65rem, env(safe-area-inset-left, 0px));
+    right: max(0.65rem, env(safe-area-inset-right, 0px));
+    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    width: auto;
+    height: min(39dvh, 320px);
+  }
+  .rhythm-pad {
+    min-block-size: 56px;
+  }
+  body[data-mode='figure'] .hud-bottom {
+    position: fixed;
+    top: calc(max(0.6rem, env(safe-area-inset-top, 0px)) + 4.35rem);
+    left: max(0.75rem, env(safe-area-inset-left, 0px));
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
+    bottom: auto;
+    pointer-events: none;
+  }
+  body[data-mode='figure'] .hud-gauge-box,
+  body[data-mode='figure'] .hud-flow-box {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 0.26rem 0.52rem;
+  }
+  body[data-mode='figure'] .hud-callout {
+    top: calc(max(0.6rem, env(safe-area-inset-top, 0px)) + 8.3rem);
+  }
+}
+
+/* Compact Landscape Mobile (844x390): right-docked highway so skater stays 100% unobstructed */
+@media (max-height: 520px) and (orientation: landscape) {
+  .rhythm-hud {
+    top: max(4.25rem, calc(env(safe-area-inset-top, 0px) + 3.85rem));
+    left: auto;
+    right: max(0.65rem, env(safe-area-inset-right, 0px));
+    bottom: max(0.55rem, env(safe-area-inset-bottom, 0px));
+    width: min(228px, 31vw);
+    height: auto;
+    gap: 0.3rem;
+  }
+  .rhythm-pads {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+  .rhythm-pad {
+    pointer-events: auto;
+    min-inline-size: 46px;
+    min-block-size: 48px;
+    padding: 0.2rem 0.15rem;
+  }
+  .rhythm-key {
+    display: none;
+  }
+  body[data-mode='figure'] .hud-bottom {
+    position: fixed;
+    left: max(0.75rem, env(safe-area-inset-left, 0px));
+    bottom: max(0.55rem, env(safe-area-inset-bottom, 0px));
+    right: auto;
+    width: auto;
+    max-width: calc(100vw - min(228px, 31vw) - 2.1rem);
+    justify-content: flex-start;
+    gap: 0.45rem;
+  }
+  body[data-mode='figure'] .hud-gauge-box {
+    min-width: 8.0rem;
+  }
+  body[data-mode='figure'] .hud-flow-box {
+    min-width: 7.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rhythm-pad {
+    transition-duration: 0.01ms;
+  }
+}

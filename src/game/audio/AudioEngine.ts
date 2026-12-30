@@ -1,4 +1,6 @@
-import type { SkateStyleId } from '../core/types';
+import type { FigureRoutineId, SkateStyleId } from '../core/types';
+
+export type MusicThemeId = 'default' | FigureRoutineId;
 
 export interface AuditWavResult {
   wavBytes: Uint8Array;
@@ -46,6 +48,83 @@ const PAD_CHORDS: Array<{ startStep: number; freqs: number[] }> = [
   { startStep: 24, freqs: [261.63, 329.63, 392.0] }, // C
   { startStep: 28, freqs: [196.0, 246.94, 293.66] }, // G
 ];
+
+interface ThemeSequenceData {
+  bass: readonly number[];
+  arp: readonly number[];
+  pads: ReadonlyArray<{ startStep: number; freqs: number[] }>;
+}
+
+const THEME_SEQUENCES: Record<MusicThemeId, ThemeSequenceData> = {
+  default: {
+    bass: BASS_SEQ,
+    arp: ARP_SEQ,
+    pads: PAD_CHORDS,
+  },
+  // Midnight Ice (116 BPM): Lush synthwave waltz ballad (Am -> F -> C -> G)
+  midnight_waltz: {
+    bass: [
+      55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, // A1
+      43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, // F1
+      65.41, 65.41, 65.41, 65.41, 65.41, 65.41, 65.41, 65.41, // C2
+      49.0, 49.0, 49.0, 49.0, 49.0, 49.0, 49.0, 49.0, // G1
+    ],
+    arp: [
+      220.0, 329.63, 440.0, 392.0, 329.63, 261.63, 329.63, 440.0,
+      174.61, 261.63, 349.23, 329.63, 261.63, 220.0, 261.63, 349.23,
+      261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 392.0, 523.25,
+      196.0, 246.94, 293.66, 392.0, 493.88, 392.0, 293.66, 246.94,
+    ],
+    pads: [
+      { startStep: 0, freqs: [220.0, 261.63, 329.63] },
+      { startStep: 8, freqs: [174.61, 220.0, 261.63] },
+      { startStep: 16, freqs: [261.63, 329.63, 392.0] },
+      { startStep: 24, freqs: [196.0, 246.94, 293.66] },
+    ],
+  },
+  // Neon Disco Jam (126 BPM): Roller-disco groove (Fm -> Db -> Eb -> C)
+  neon_disco: {
+    bass: [
+      43.65, 87.31, 43.65, 87.31, 43.65, 87.31, 43.65, 87.31, // F1 octave disco bounce
+      34.65, 69.3, 34.65, 69.3, 34.65, 69.3, 34.65, 69.3, // Db1 octave
+      38.89, 77.78, 38.89, 77.78, 38.89, 77.78, 38.89, 77.78, // Eb1 octave
+      65.41, 65.41, 65.41, 65.41, 49.0, 65.41, 49.0, 65.41, // C2 syncopated turnaround
+    ],
+    arp: [
+      174.61, 207.65, 261.63, 349.23, 261.63, 349.23, 415.3, 349.23,
+      138.59, 174.61, 207.65, 277.18, 207.65, 277.18, 349.23, 277.18,
+      155.56, 196.0, 233.08, 311.13, 233.08, 311.13, 392.0, 311.13,
+      196.0, 261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 261.63,
+    ],
+    pads: [
+      { startStep: 0, freqs: [174.61, 207.65, 261.63] },
+      { startStep: 8, freqs: [138.59, 174.61, 207.65] },
+      { startStep: 16, freqs: [155.56, 196.0, 233.08] },
+      { startStep: 24, freqs: [196.0, 261.63, 329.63] },
+    ],
+  },
+  // Hyper Gala (138 BPM): Driving Olympic-gala anthem (Dm -> Bb -> C -> A)
+  hyper_gala: {
+    bass: [
+      36.71, 36.71, 73.42, 36.71, 36.71, 73.42, 36.71, 73.42, // D1 driving gallop
+      58.27, 58.27, 58.27, 58.27, 58.27, 58.27, 58.27, 58.27, // Bb1
+      65.41, 65.41, 65.41, 65.41, 65.41, 65.41, 65.41, 65.41, // C2
+      55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, // A1 dominant lift
+    ],
+    arp: [
+      293.66, 349.23, 440.0, 587.33, 440.0, 349.23, 440.0, 523.25,
+      233.08, 293.66, 349.23, 466.16, 349.23, 293.66, 349.23, 466.16,
+      261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 392.0, 523.25,
+      220.0, 277.18, 329.63, 440.0, 554.37, 440.0, 329.63, 277.18,
+    ],
+    pads: [
+      { startStep: 0, freqs: [293.66, 349.23, 440.0] },
+      { startStep: 8, freqs: [233.08, 293.66, 349.23] },
+      { startStep: 16, freqs: [261.63, 329.63, 392.0] },
+      { startStep: 24, freqs: [220.0, 277.18, 329.63] },
+    ],
+  },
+};
 
 function createNoiseBuffer(ctx: BaseAudioContext, durationSec: number): AudioBuffer {
   const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
@@ -216,6 +295,7 @@ export class AudioEngine {
   private stepIndex = 0;
   private bpm = 118;
   private skateStyle: SkateStyleId = 'urban_inline';
+  private musicTheme: MusicThemeId = 'default';
 
   unlock(): void {
     if (typeof window === 'undefined') return;
@@ -306,6 +386,12 @@ export class AudioEngine {
     this.skateStyle = style;
   }
 
+  setMusicTheme(theme: MusicThemeId): void {
+    if (this.musicTheme === theme) return;
+    this.musicTheme = theme;
+    this.resetSequencer();
+  }
+
   update(params: {
     dt: number;
     playing: boolean;
@@ -375,6 +461,7 @@ export class AudioEngine {
         this.stepIndex,
         sixteenthSec,
         layer,
+        this.musicTheme,
       );
       this.nextStepTime += sixteenthSec;
       this.stepIndex = (this.stepIndex + 1) % 32;
@@ -382,7 +469,21 @@ export class AudioEngine {
   }
 
   playSfx(
-    kind: 'push' | 'perfect_push' | 'jump' | 'snap_boost' | 'near_miss' | 'shield_hit' | 'flow_enter' | 'finish',
+    kind:
+      | 'push'
+      | 'perfect_push'
+      | 'jump'
+      | 'snap_boost'
+      | 'near_miss'
+      | 'shield_hit'
+      | 'flow_enter'
+      | 'finish'
+      | 'rhythm_perfect'
+      | 'rhythm_great'
+      | 'rhythm_good'
+      | 'rhythm_miss'
+      | 'rhythm_spin'
+      | 'rhythm_finale',
   ): void {
     if (!this.ctx || !this.graph || this.muted || !this.unlocked) return;
     const t = this.ctx.currentTime;
@@ -439,16 +540,60 @@ export class AudioEngine {
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
       osc.start(t);
       osc.stop(t + 0.31);
-    } else if (kind === 'flow_enter' || kind === 'finish') {
+    } else if (kind === 'rhythm_perfect') {
       osc.type = 'triangle';
-      const notes = kind === 'flow_enter' ? [440, 554.37, 659.25, 880] : [523.25, 659.25, 783.99, 1046.5];
+      osc.frequency.setValueAtTime(659.25, t);
+      osc.frequency.exponentialRampToValueAtTime(987.77, t + 0.08);
       g.gain.setValueAtTime(0.18, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    } else if (kind === 'rhythm_great') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, t);
+      osc.frequency.exponentialRampToValueAtTime(659.25, t + 0.07);
+      g.gain.setValueAtTime(0.13, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      osc.start(t);
+      osc.stop(t + 0.12);
+    } else if (kind === 'rhythm_good') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(392.0, t);
+      g.gain.setValueAtTime(0.09, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    } else if (kind === 'rhythm_miss') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, t);
+      osc.frequency.exponentialRampToValueAtTime(92, t + 0.13);
+      g.gain.setValueAtTime(0.1, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      osc.start(t);
+      osc.stop(t + 0.16);
+    } else if (kind === 'rhythm_spin') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587.33, t);
+      osc.frequency.exponentialRampToValueAtTime(1174.66, t + 0.18);
+      g.gain.setValueAtTime(0.17, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.start(t);
+      osc.stop(t + 0.23);
+    } else if (kind === 'rhythm_finale' || kind === 'flow_enter' || kind === 'finish') {
+      osc.type = 'triangle';
+      const notes =
+        kind === 'rhythm_finale'
+          ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+          : kind === 'flow_enter'
+            ? [440, 554.37, 659.25, 880]
+            : [523.25, 659.25, 783.99, 1046.5];
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (kind === 'rhythm_finale' ? 0.68 : 0.55));
       notes.forEach((f, i) => {
         osc.frequency.setValueAtTime(f, t + i * 0.085);
       });
       osc.start(t);
-      osc.stop(t + 0.56);
+      osc.stop(t + (kind === 'rhythm_finale' ? 0.7 : 0.56));
     }
     osc.onended = () => {
       osc.disconnect();
@@ -565,19 +710,21 @@ function scheduleSynthStep(
   step: number,
   sixteenthSec: number,
   layer: 1 | 2 | 3 | 4,
+  theme: MusicThemeId = 'default',
 ): void {
   const s32 = step % 32;
+  const seq = THEME_SEQUENCES[theme] ?? THEME_SEQUENCES.default;
 
   // Continuous warm stereo synthwave pad (fills loop seams smoothly, ducked by kick)
-  const chord = PAD_CHORDS.find((c) => c.startStep === s32);
+  const chord = seq.pads.find((c) => c.startStep === s32);
   if (chord) {
-    const stepsLen = s32 === 24 || s32 === 28 ? 4 : 8;
+    const stepsLen = theme === 'default' && (s32 === 24 || s32 === 28) ? 4 : 8;
     schedulePadChord(ctx, graph.padBus, t, stepsLen * sixteenthSec, chord.freqs);
   }
 
   // Layer 1: Centered mono pulsing analog saw bass (<150 Hz strictly mono!)
   const overdriveBoost = layer >= 4 ? 1.18 : 1.0;
-  const bassFreq = BASS_SEQ[s32] ?? 55;
+  const bassFreq = seq.bass[s32] ?? 55;
   const bassOsc = ctx.createOscillator();
   const bassFilter = ctx.createBiquadFilter();
   const bassGain = ctx.createGain();
@@ -709,7 +856,7 @@ function scheduleSynthStep(
 
   // Layer 4: Hotter Flow Overdrive diatonic lead arpeggio (+1.5..2.0 LU above groove!)
   if (layer >= 4) {
-    const arpFreq = ARP_SEQ[s32] ?? 220;
+    const arpFreq = seq.arp[s32] ?? 220;
     const lead = ctx.createOscillator();
     const lf = ctx.createBiquadFilter();
     const lg = ctx.createGain();
@@ -788,6 +935,7 @@ export async function renderAuditAudioClip(opts: {
   bars: number;
   layer: 1 | 2 | 3 | 4;
   sampleRate?: number;
+  theme?: MusicThemeId;
 }): Promise<AuditWavResult> {
   const bpm = Number.isFinite(opts.bpm) ? Math.max(40, Math.min(300, opts.bpm)) : 118;
   const sampleRate = Number.isFinite(opts.sampleRate) ? Math.max(8000, Math.min(96000, Math.round(opts.sampleRate ?? 48000))) : 48000;
@@ -805,7 +953,7 @@ export async function renderAuditAudioClip(opts: {
 
   for (let step = 0; step < totalSteps; step += 1) {
     const t = step * sixteenthSec;
-    scheduleSynthStep(off, graph, noiseBuffer, t, step, sixteenthSec, opts.layer);
+    scheduleSynthStep(off, graph, noiseBuffer, t, step, sixteenthSec, opts.layer, opts.theme ?? 'default');
   }
 
   let rendered: AudioBuffer;

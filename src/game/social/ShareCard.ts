@@ -23,9 +23,12 @@ export function formatScorecardText(
   const lines: string[] = [header, modeLabel];
 
   if (result.mode === 'figure' && result.judgeScores) {
+    const routineTag = result.figureRoutineId ? ` · ${result.figureRoutineId.replace(/_/g, ' ').toUpperCase()}` : '';
+    const diffTag = result.figureDifficulty ? ` (${result.figureDifficulty.toUpperCase()})` : '';
+    const accTag = result.rhythmStats ? ` · ${Math.round(result.rhythmStats.accuracyPct)}% Acc` : '';
     lines.push(
-      `🏆 ${result.judgeScores.total.toFixed(1)} / 30 (${result.judgeScores.grade})`,
-      `📊 Tech ${result.judgeScores.technical.toFixed(1)} · Flow ${result.judgeScores.flow.toFixed(1)} · Style ${result.judgeScores.style.toFixed(1)}`,
+      `🏆 ${result.judgeScores.total.toFixed(1)} / 30 (${result.judgeScores.grade})${routineTag}${diffTag}`,
+      `📊 Tech ${result.judgeScores.technical.toFixed(1)} · Flow ${result.judgeScores.flow.toFixed(1)} · Style ${result.judgeScores.style.toFixed(1)}${accTag}`,
     );
   } else if (result.mode === 'downhill') {
     const tag = result.completed ? `${((result.downhillTimeMs ?? 0) / 1000).toFixed(2)}s` : `DNF (${((result.downhillTimeMs ?? 0) / 1000).toFixed(2)}s)`;

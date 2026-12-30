@@ -1,5 +1,7 @@
 import type {
   AchievementId,
+  FigureDifficultyId,
+  FigureRoutineId,
   GameModeId,
   MobileControlMode,
   PaletteId,
@@ -25,7 +27,12 @@ export interface SaveDataV1 {
   };
   personalBests: {
     cardio: { bestScore: number; bestCombo: number; bestZonePct: number; zeroCrash: boolean };
-    figure: { bestTotal: number; bestGrade: string; bestSpinRev: number };
+    figure: {
+      bestTotal: number;
+      bestGrade: string;
+      bestSpinRev: number;
+      routineBests?: Partial<Record<FigureRoutineId, { bestTotal: number; bestAccuracyPct: number; bestGrade: string }>>;
+    };
     downhill: { bestTimeMs: number | null; bestScore: number; bestSnapBoosts: number; zeroCrash: boolean };
   };
   pbGhosts: Partial<Record<GameModeId, string>>;
@@ -62,6 +69,8 @@ export interface SaveDataV1 {
     haptics: boolean;
     bloomQuality: 'auto' | 'high' | 'low' | 'off';
     reducedMotion: boolean;
+    figureRoutine?: FigureRoutineId;
+    figureDifficulty?: FigureDifficultyId;
   };
 }
 
@@ -118,6 +127,8 @@ const VALID_ACHIEVEMENTS = new Set<string>(ACHIEVEMENT_CATALOG.map((i) => i.id))
 const VALID_CONTROLS = new Set<string>(['gesture', 'tilt', 'pads']);
 const VALID_BLOOM = new Set<string>(['auto', 'high', 'low', 'off']);
 const VALID_GRADES = new Set<string>(['S+', 'S', 'A', 'B', 'C']);
+const VALID_ROUTINES = new Set<string>(['midnight_waltz', 'neon_disco', 'hyper_gala']);
+const VALID_DIFFS = new Set<string>(['showcase', 'freestyle', 'championship']);
 
 export function getUtcDateKey(date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -217,6 +228,8 @@ export function createDefaultSave(): SaveDataV1 {
       haptics: true,
       bloomQuality: 'auto',
       reducedMotion: false,
+      figureRoutine: 'neon_disco',
+      figureDifficulty: 'freestyle',
     },
   };
 }
@@ -317,6 +330,24 @@ function sanitizeSave(raw: unknown, nowUtc = getUtcDateKey()): SaveDataV1 | null
         bestTotal: clamp(finNum(pbF['bestTotal'], 0), 0, 30),
         bestGrade: typeof pbF['bestGrade'] === 'string' && VALID_GRADES.has(pbF['bestGrade']) ? pbF['bestGrade'] : 'C',
         bestSpinRev: Math.floor(finNum(pbF['bestSpinRev'], 0)),
+        ...(() => {
+          const rawRb = isPlainObject(pbF['routineBests']) ? pbF['routineBests'] : null;
+          if (!rawRb) return {};
+          const routineBests: NonNullable<SaveDataV1['personalBests']['figure']['routineBests']> = {};
+          for (const rid of ['midnight_waltz', 'neon_disco', 'hyper_gala'] as const) {
+            const entry = rawRb[rid];
+            if (!isPlainObject(entry)) continue;
+            routineBests[rid] = {
+              bestTotal: clamp(finNum(entry['bestTotal'], 0), 0, 30),
+              bestAccuracyPct: clamp(finNum(entry['bestAccuracyPct'], 0), 0, 100),
+              bestGrade:
+                typeof entry['bestGrade'] === 'string' && VALID_GRADES.has(entry['bestGrade'])
+                  ? entry['bestGrade']
+                  : 'C',
+            };
+          }
+          return { routineBests };
+        })(),
       },
       downhill: {
         bestTimeMs:
@@ -366,6 +397,14 @@ function sanitizeSave(raw: unknown, nowUtc = getUtcDateKey()): SaveDataV1 | null
           ? (set['bloomQuality'] as SaveDataV1['settings']['bloomQuality'])
           : 'auto',
       reducedMotion: Boolean(set['reducedMotion']),
+      figureRoutine:
+        typeof set['figureRoutine'] === 'string' && VALID_ROUTINES.has(set['figureRoutine'])
+          ? (set['figureRoutine'] as FigureRoutineId)
+          : 'neon_disco',
+      figureDifficulty:
+        typeof set['figureDifficulty'] === 'string' && VALID_DIFFS.has(set['figureDifficulty'])
+          ? (set['figureDifficulty'] as FigureDifficultyId)
+          : 'freestyle',
     },
   };
 }
@@ -521,6 +560,20 @@ export class ProgressionStore {
         if (opts.ghostHash) this.data.pbGhosts.figure = opts.ghostHash;
       }
       if (result.maxSingleSpinDeg > pb.bestSpinRev) pb.bestSpinRev = result.maxSingleSpinDeg;
+      if (result.figureRoutineId) {
+        pb.routineBests = pb.routineBests ?? {};
+        const prev = pb.routineBests[result.figureRoutineId];
+        const acc = result.rhythmStats?.accuracyPct ?? 0;
+        if (!prev || result.judgeScores.total > prev.bestTotal) {
+          pb.routineBests[result.figureRoutineId] = {
+            bestTotal: result.judgeScores.total,
+            bestAccuracyPct: Math.max(prev?.bestAccuracyPct ?? 0, acc),
+            bestGrade: result.judgeScores.grade,
+          };
+        } else if (acc > prev.bestAccuracyPct) {
+          prev.bestAccuracyPct = acc;
+        }
+      }
     } else if (result.mode === 'downhill') {
       const pb = this.data.personalBests.downhill;
       const tm = result.downhillTimeMs ?? null;

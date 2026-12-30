@@ -452,57 +452,149 @@ export class SkaterMesh {
     let lArmZ = -0.18;
     let rArmZ = 0.18;
 
-    switch (skater.pose) {
-      case 'powerslide':
-        bodyYaw = -skater.powerslideDir * 1.18;
-        torsoPitch = 0.34;
-        bodyY = -0.18;
-        lLegX = 0.45;
-        rLegX = -0.35;
-        lArmX = -0.25;
-        rArmX = 0.25;
-        lArmZ = -0.75;
-        rArmZ = 0.75;
-        break;
-      case 'duck':
-        torsoPitch = 0.92;
-        bodyY = -0.44;
-        lLegX = 0.35;
-        rLegX = -0.35;
-        lArmX = 0.9;
-        rArmX = 0.9;
-        break;
-      case 'jump':
-        torsoPitch = 0.1;
-        lLegX = -0.65;
-        rLegX = -0.45;
-        lArmZ = -0.85;
-        rArmZ = 0.85;
-        break;
-      case 'spin':
-        bodyYaw = skater.airSpinRad;
-        torsoPitch = 0.04;
-        lLegX = -0.25;
-        rLegX = -0.85;
-        lArmZ = -0.12;
-        rArmZ = 0.12;
-        break;
-      case 'wipeout':
-        bodyRoll = Math.sin(skater.elapsedSec * 16) * 1.1;
-        torsoPitch = -0.5;
-        bodyY = -0.28;
-        lArmZ = -1.2;
-        rArmZ = 1.2;
-        break;
-      case 'carve':
-        torsoPitch = 0.3;
-        bodyY = -0.05;
-        lArmZ = -0.4;
-        rArmZ = 0.4;
-        break;
-      case 'stride':
-      default:
-        break;
+    if (skater.mode === 'rink' && skater.danceMove) {
+      switch (skater.danceMove) {
+        case 'edge_left':
+        case 'edge_right': {
+          const dir = skater.danceMove === 'edge_left' ? -1 : 1;
+          bodyRoll = dir * 0.44;
+          bodyYaw = -dir * 0.28;
+          torsoPitch = 0.24;
+          bodyY = -0.06;
+          lLegX = dir < 0 ? 0.25 : -0.58;
+          rLegX = dir < 0 ? -0.58 : 0.25;
+          lArmX = -0.25;
+          rArmX = -0.15;
+          lArmZ = -1.18;
+          rArmZ = 1.18;
+          break;
+        }
+        case 'spiral':
+          // Iconic arabesque spiral: near-horizontal torso, lifted trailing leg, outstretched wings
+          torsoPitch = 1.08;
+          bodyY = 0.02;
+          lLegX = 0.08;
+          rLegX = 1.25;
+          lArmX = 0.35;
+          rArmX = 0.35;
+          lArmZ = -1.32;
+          rArmZ = 1.32;
+          break;
+        case 'hydroblade':
+          // Dramatic low ice-skimming hydroblade carve
+          bodyYaw = -0.82;
+          torsoPitch = 0.72;
+          bodyRoll = 0.48;
+          bodyY = -0.44;
+          lLegX = 0.75;
+          rLegX = -0.82;
+          lArmX = 0.85;
+          rArmX = -0.4;
+          lArmZ = -0.95;
+          rArmZ = 1.05;
+          break;
+        case 'axel_jump':
+          bodyYaw = skater.airSpinRad;
+          torsoPitch = 0.06;
+          lLegX = -0.18;
+          rLegX = -0.92;
+          lArmX = -0.2;
+          rArmX = -0.2;
+          lArmZ = -0.1;
+          rArmZ = 0.1;
+          break;
+        case 'spotlight_spin': {
+          bodyYaw = skater.elapsedSec * (5.5 + skater.spinRpm * 0.06);
+          const overhead = skater.spinRpm >= 220;
+          torsoPitch = overhead ? 0.04 : 0.18;
+          lLegX = -0.05;
+          rLegX = overhead ? -0.95 : -0.58;
+          lArmX = overhead ? -2.75 : -0.35;
+          rArmX = overhead ? -2.75 : -0.35;
+          lArmZ = overhead ? -0.18 : -0.78;
+          rArmZ = overhead ? 0.18 : 0.78;
+          break;
+        }
+        case 'finale_pose':
+          // Heroic Golden Finale salute lunge at center ice
+          bodyYaw = 0.35;
+          torsoPitch = -0.16;
+          bodyRoll = 0.08;
+          bodyY = -0.2;
+          lLegX = -0.48;
+          rLegX = 0.65;
+          lArmX = -2.8;
+          rArmX = 0.35;
+          lArmZ = -0.28;
+          rArmZ = 1.25;
+          break;
+        case 'stumble':
+          bodyRoll = Math.sin(skater.elapsedSec * 24) * 0.55;
+          torsoPitch = 0.32;
+          bodyY = -0.14;
+          lArmZ = -1.15;
+          rArmZ = 1.15;
+          break;
+        case 'glide':
+        default:
+          torsoPitch = 0.16;
+          lArmZ = -0.52;
+          rArmZ = 0.52;
+          break;
+      }
+    } else {
+      switch (skater.pose) {
+        case 'powerslide':
+          bodyYaw = -skater.powerslideDir * 1.18;
+          torsoPitch = 0.34;
+          bodyY = -0.18;
+          lLegX = 0.45;
+          rLegX = -0.35;
+          lArmX = -0.25;
+          rArmX = 0.25;
+          lArmZ = -0.75;
+          rArmZ = 0.75;
+          break;
+        case 'duck':
+          torsoPitch = 0.92;
+          bodyY = -0.44;
+          lLegX = 0.35;
+          rLegX = -0.35;
+          lArmX = 0.9;
+          rArmX = 0.9;
+          break;
+        case 'jump':
+          torsoPitch = 0.1;
+          lLegX = -0.65;
+          rLegX = -0.45;
+          lArmZ = -0.85;
+          rArmZ = 0.85;
+          break;
+        case 'spin':
+          bodyYaw = skater.airSpinRad;
+          torsoPitch = 0.04;
+          lLegX = -0.25;
+          rLegX = -0.85;
+          lArmZ = -0.12;
+          rArmZ = 0.12;
+          break;
+        case 'wipeout':
+          bodyRoll = Math.sin(skater.elapsedSec * 16) * 1.1;
+          torsoPitch = -0.5;
+          bodyY = -0.28;
+          lArmZ = -1.2;
+          rArmZ = 1.2;
+          break;
+        case 'carve':
+          torsoPitch = 0.3;
+          bodyY = -0.05;
+          lArmZ = -0.4;
+          rArmZ = 0.4;
+          break;
+        case 'stride':
+        default:
+          break;
+      }
     }
 
     this.body.position.y = bodyY;
@@ -525,7 +617,30 @@ export class SkaterMesh {
           : 0.9 + beatPulse * 0.24 + (skater.flowActive ? 0.16 : 0);
       this.chargeRing.scale.set(scale, 1, scale);
       const netSpinDegAbs = Math.abs((skater.airSpinRad * 180) / Math.PI);
-      if (!skater.grounded && (netSpinDegAbs >= 55 || skater.totalAirSpinDeg >= 55)) {
+      if (skater.mode === 'rink' && skater.danceMove) {
+        if (skater.danceMove === 'stumble') {
+          ringMat.color.setHex(0xff3b5c);
+          ringMat.opacity = 0.82;
+        } else if (skater.danceMove === 'finale_pose') {
+          ringMat.color.setHex(0xffd84d);
+          ringMat.opacity = 0.92;
+        } else if (skater.danceMove === 'spotlight_spin') {
+          ringMat.color.setHex(0xff2bd6);
+          ringMat.opacity = 0.84;
+        } else if (skater.danceMove === 'spiral' || skater.danceMove === 'hydroblade') {
+          ringMat.color.setHex(0xffb800);
+          ringMat.opacity = 0.78;
+        } else if (skater.danceMove === 'axel_jump') {
+          ringMat.color.setHex(0x39ff88);
+          ringMat.opacity = 0.86;
+        } else if (skater.flowActive) {
+          ringMat.color.setHex(0x39ff88);
+          ringMat.opacity = 0.62;
+        } else {
+          ringMat.color.setHex(this.primaryMat.color.getHex());
+          ringMat.opacity = 0.28 + beatPulse * 0.42;
+        }
+      } else if (!skater.grounded && (netSpinDegAbs >= 55 || skater.totalAirSpinDeg >= 55)) {
         const mod180 = ((netSpinDegAbs % 180) + 180) % 180;
         const alignErr = Math.min(mod180, 180 - mod180);
         ringMat.color.setHex(alignErr <= 38 ? 0x39ff88 : 0xff3b5c);

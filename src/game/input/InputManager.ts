@@ -36,12 +36,18 @@ export class InputManager {
   private padsContainer: HTMLElement | null = null;
   private readonly activePadPointers = new Map<number, { pad: string; el: HTMLElement }>();
   private readonly padHeld = new Set<string>();
+  private rhythmPadsContainer: HTMLElement | null = null;
+  private readonly activeRhythmPointers = new Map<number, { lane: 0 | 1 | 2 | 3; el: HTMLElement }>();
+  private readonly rhythmPadHeld: [number, number, number, number] = [0, 0, 0, 0];
+  private readonly rhythmPending: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+  private rhythmSpinToggle: 0 | 3 = 0;
   private callbacks: InputCallbacks;
   private pendingJump = false;
   private pendingPush = false;
   private gestureSteer = 0;
   private gestureDownHeld = false;
   private gestureSpinDir: -1 | 0 | 1 = 0;
+  private gestureSwipeFired = { left: false, right: false };
   private hapticsEnabled = true;
   private anchorEl: HTMLElement | null = null;
 
@@ -120,6 +126,67 @@ export class InputManager {
     container.addEventListener('lostpointercapture', this.handlePadUp);
   }
 
+  attachRhythmPads(container: HTMLElement): void {
+    this.detachRhythmPads();
+    this.rhythmPadsContainer = container;
+    container.addEventListener('pointerdown', this.handleRhythmPadDown);
+    container.addEventListener('pointerup', this.handleRhythmPadUp);
+    container.addEventListener('pointercancel', this.handleRhythmPadUp);
+    container.addEventListener('lostpointercapture', this.handleRhythmPadUp);
+  }
+
+  private detachRhythmPads(): void {
+    if (!this.rhythmPadsContainer) return;
+    this.rhythmPadsContainer.removeEventListener('pointerdown', this.handleRhythmPadDown);
+    this.rhythmPadsContainer.removeEventListener('pointerup', this.handleRhythmPadUp);
+    this.rhythmPadsContainer.removeEventListener('pointercancel', this.handleRhythmPadUp);
+    this.rhythmPadsContainer.removeEventListener('lostpointercapture', this.handleRhythmPadUp);
+    this.rhythmPadsContainer.querySelectorAll<HTMLElement>('[data-pressed]').forEach((el) => {
+      delete el.dataset['pressed'];
+    });
+    this.rhythmPadsContainer = null;
+    this.activeRhythmPointers.clear();
+    this.rhythmPadHeld.fill(0);
+    this.rhythmPending.fill(false);
+    this.rhythmSpinToggle = 0;
+  }
+
+  private readonly handleRhythmPadDown = (e: PointerEvent): void => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-rhythm-lane]');
+    const rawLane = target?.dataset['rhythmLane'];
+    if (rawLane === undefined || !target) return;
+    const parsed = Number(rawLane);
+    if (parsed !== 0 && parsed !== 1 && parsed !== 2 && parsed !== 3) return;
+    const lane = parsed as 0 | 1 | 2 | 3;
+    e.preventDefault();
+    e.stopPropagation();
+    this.callbacks.onFirstGesture?.();
+    if (this.activeRhythmPointers.has(e.pointerId)) {
+      this.handleRhythmPadUp(e);
+    }
+    try {
+      target.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore synthetic events
+    }
+    this.activeRhythmPointers.set(e.pointerId, { lane, el: target });
+    this.rhythmPadHeld[lane] += 1;
+    this.rhythmPending[lane] = true;
+    target.dataset['pressed'] = 'true';
+    this.vibrate(10);
+  };
+
+  private readonly handleRhythmPadUp = (e: PointerEvent): void => {
+    const entry = this.activeRhythmPointers.get(e.pointerId);
+    if (!entry) return;
+    this.activeRhythmPointers.delete(e.pointerId);
+    this.rhythmPadHeld[entry.lane] = Math.max(0, this.rhythmPadHeld[entry.lane] - 1);
+    if (this.rhythmPadHeld[entry.lane] === 0) {
+      delete entry.el.dataset['pressed'];
+    }
+  };
+
   private detachPads(): void {
     if (!this.padsContainer) return;
     this.padsContainer.removeEventListener('pointerdown', this.handlePadDown);
@@ -176,6 +243,7 @@ export class InputManager {
 
   detach(): void {
     this.detachPads();
+    this.detachRhythmPads();
     this.tilt.disable();
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
@@ -208,16 +276,32 @@ export class InputManager {
       }
       delete entry.el.dataset['pressed'];
     }
+    for (const [id, entry] of this.activeRhythmPointers) {
+      try {
+        entry.el.releasePointerCapture?.(id);
+      } catch {
+        // Ignore if capture already released
+      }
+      delete entry.el.dataset['pressed'];
+    }
     this.keys.clear();
     this.primaryPointer = null;
     this.activePadPointers.clear();
+    this.activeRhythmPointers.clear();
     this.padHeld.clear();
+    this.rhythmPadHeld.fill(0);
+    this.rhythmPending.fill(false);
+    this.rhythmSpinToggle = 0;
     this.padsContainer?.querySelectorAll<HTMLElement>('[data-pressed]').forEach((el) => {
+      delete el.dataset['pressed'];
+    });
+    this.rhythmPadsContainer?.querySelectorAll<HTMLElement>('[data-pressed]').forEach((el) => {
       delete el.dataset['pressed'];
     });
     this.gestureSteer = 0;
     this.gestureDownHeld = false;
     this.gestureSpinDir = 0;
+    this.gestureSwipeFired = { left: false, right: false };
     this.pendingJump = false;
     this.pendingPush = false;
     this.hideAnchor();
@@ -251,6 +335,35 @@ export class InputManager {
     else if (kSpinR && !kSpinL) spinDir = 1;
     else if (this.gestureSpinDir !== 0) spinDir = this.gestureSpinDir;
 
+    const rHold0 =
+      this.rhythmPadHeld[0] > 0 ||
+      this.keys.has('ArrowLeft') ||
+      this.keys.has('KeyA') ||
+      this.keys.has('KeyJ') ||
+      this.padHeld.has('left');
+    const rHold1 =
+      this.rhythmPadHeld[1] > 0 ||
+      this.keys.has('ArrowDown') ||
+      this.keys.has('KeyS') ||
+      this.keys.has('KeyK') ||
+      this.keys.has('KeyC') ||
+      this.gestureDownHeld ||
+      this.padHeld.has('slide') ||
+      this.padHeld.has('duck');
+    const rHold2 =
+      this.rhythmPadHeld[2] > 0 ||
+      this.keys.has('ArrowUp') ||
+      this.keys.has('KeyW') ||
+      this.keys.has('Space') ||
+      this.keys.has('KeyI') ||
+      this.padHeld.has('jump');
+    const rHold3 =
+      this.rhythmPadHeld[3] > 0 ||
+      this.keys.has('ArrowRight') ||
+      this.keys.has('KeyD') ||
+      this.keys.has('KeyL') ||
+      this.padHeld.has('right');
+
     const frame: InputFrame = {
       steer: Math.max(-1, Math.min(1, steer)),
       pushTap: this.pendingPush,
@@ -259,10 +372,23 @@ export class InputManager {
       powerslideHeld: kSlide || this.gestureDownHeld,
       duckHeld: kDuck,
       spinDir,
+      rhythm: {
+        pressed: [
+          this.rhythmPending[0],
+          this.rhythmPending[1],
+          this.rhythmPending[2],
+          this.rhythmPending[3],
+        ],
+        held: [rHold0, rHold1, rHold2, rHold3],
+      },
     };
 
     this.pendingJump = false;
     this.pendingPush = false;
+    this.rhythmPending[0] = false;
+    this.rhythmPending[1] = false;
+    this.rhythmPending[2] = false;
+    this.rhythmPending[3] = false;
     return frame;
   }
 
@@ -302,9 +428,27 @@ export class InputManager {
     if (!e.repeat) {
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
         this.pendingJump = true;
+        this.rhythmPending[2] = true;
+      }
+      if (e.code === 'KeyI') {
+        this.rhythmPending[2] = true;
+      }
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'KeyJ') {
+        this.rhythmPending[0] = true;
+      }
+      if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'KeyK' || e.code === 'KeyC') {
+        this.rhythmPending[1] = true;
+      }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'KeyL') {
+        this.rhythmPending[3] = true;
+      }
+      if (e.code === 'KeyQ' || e.code === 'KeyE') {
+        this.rhythmPending[e.code === 'KeyQ' ? 0 : 3] = true;
       }
       if (e.code === 'KeyF' || e.code === 'Enter') {
         this.pendingPush = true;
+        this.rhythmPending[this.rhythmSpinToggle] = true;
+        this.rhythmSpinToggle = this.rhythmSpinToggle === 0 ? 3 : 0;
       }
       if (e.code === 'KeyR') {
         this.callbacks.onRestart?.();
@@ -381,16 +525,27 @@ export class InputManager {
         this.gestureSteer = Math.sign(norm) * Math.pow(Math.abs(norm), 0.85);
       }
       this.gestureSpinDir = Math.abs(dx) > 36 ? (dx > 0 ? 1 : -1) : 0;
+      if (dx < -34 && !this.gestureSwipeFired.left) {
+        this.gestureSwipeFired.left = true;
+        this.rhythmPending[0] = true;
+        this.vibrate(8);
+      } else if (dx > 34 && !this.gestureSwipeFired.right) {
+        this.gestureSwipeFired.right = true;
+        this.rhythmPending[3] = true;
+        this.vibrate(8);
+      }
     }
 
     // Rolling vertical flick allows jumping even mid-carve (> 260ms)
     if (!tr.swipedUp && ((velY < -0.58 && stepDy < -14) || (vertDominant && dy < -36 && now - tr.startTimeMs < 260))) {
       tr.swipedUp = true;
       this.pendingJump = true;
+      this.rhythmPending[2] = true;
       this.vibrate(14);
     }
 
     if (vertDominant && dy > 32) {
+      if (!tr.swipedDown) this.rhythmPending[1] = true;
       tr.swipedDown = true;
       this.gestureDownHeld = true;
     } else if (tr.swipedDown && dy < 12) {
@@ -409,6 +564,8 @@ export class InputManager {
     const dtMs = performance.now() - tr.startTimeMs;
     if (dtMs < 180 && Math.hypot(dx, dy) < 16 && !tr.swipedUp && !tr.swipedDown) {
       this.pendingPush = true;
+      this.rhythmPending[this.rhythmSpinToggle] = true;
+      this.rhythmSpinToggle = this.rhythmSpinToggle === 0 ? 3 : 0;
       this.vibrate(8);
     }
     this.resetPointerState();
@@ -419,6 +576,7 @@ export class InputManager {
     this.gestureSteer = 0;
     this.gestureDownHeld = false;
     this.gestureSpinDir = 0;
+    this.gestureSwipeFired = { left: false, right: false };
     this.hideAnchor();
   }
 

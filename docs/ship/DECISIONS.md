@@ -811,3 +811,40 @@ Iter 19 eliminated `duck_bar` sunset camouflage, lit the Garage dais, lifted Aud
 
 
 
+
+
+---
+
+## ADR-027: Figure & Freestyle Jam Rhythm & Dance Redesign (Iter 27 / Audit 025)
+
+- **Date:** `2026-12-30`
+- **Iteration / Audit:** `Iter 27` / `Audit 025` (Merge #27)
+- **Status:** Accepted
+- **Target Dimension(s):** Core Experience (`7.5–8.0`), Modes/Progression (`7.5`), Audio (`7.0`), Visuals/Art (`6.0`), First Five Minutes (`7.0`)
+
+### Context & Root Cause
+Redesigned *Figure & Freestyle Jam* from a free-roam static-ribbon rink into a choreographed 3-act Rhythm & Dance skating experience while preserving `SpeedCardioMode`, `DownhillBombMode`, `GhostCodec` (`0..7` wire format), and `SaveDataV1` compatibility.
+
+### Decision & Rework History
+1. Implemented `FigureChart.ts` (3 routines: `midnight_waltz` 116 BPM, `neon_disco` 126 BPM, `hyper_gala` 138 BPM × 3 difficulties: `showcase`, `freestyle`, `championship`), auto-glide 3-act `FigureFreestyleMode.ts`, `RhythmTrackRenderer.ts`, multi-touch 4-lane receptors + keyboard + swipes (`InputManager.ts`), 8 articulated dance poses (`SkaterMesh.ts`), broadcast stage `CameraRig.ts`, 3 synthwave music themes + 6 rhythm SFX (`AudioEngine.ts`), persisted `routineBests`, and `figure-matrix` playtest sweep.
+2. **Playtest Anti-Mash Fix:** Initial `figure-matrix` showed `chaos_fuzzer` (`14.3`) beating `novice` (`12.2`) on `championship` with `0` wipeouts via rapid random taps. Added off-beat `flowMeter` drain (`-0.08`), `techSpamPenalty`, and accuracy denominator weighting → `chaos=3.0` (`0%` flow) strictly below `novice` (`11.2–20.0`), `skilled` (`24.3–25.7`), and `pro` (`27.5–28.0`) across ALL 9 charts!
+3. **Pre-Commit Software Critic (`CHANGES REQUESTED`):** Fixed `[P1][S2]` `isInSpinBurstCooldown` (post-completion burst taps no longer trigger missteps), `[P2]` Landscape transformed containing block & `pointer-events: none` on `.rhythm-hud`, `[P2]` `tabindex="-1"` on `.rhythm-pad`, `[P3]` `activeFigureRoutine`/`Difficulty` retention across restarts, `[P3]` zero-churn `setDrawRange` slim laser ribbon (`0.11/0.065`), `[P3]` portrait `.hud-callout` safe-area offset, `[P3]` hold/step edge cases & `FigureChart` duration/audit cleanup, `[P4]` `rhythmSpinToggle` reset, cached canvas gradient, strict `stage-blind-ab.ts` JSON scrub.
+4. **Blind R1 Split (`3–1`: Art/Playability/Audio `025`, Graphics/Perf `024`) → Held & Reworked:** Compacted Hub Figure selector into 2 sleek inline `<select>`s (restoring full hero skater + ring visibility on Desktop/Portrait), moved Landscape highway right-docked with side-by-side bottom-left pills (zero `FLOW METER` overlap), clipped scrolling highway lanes under solid header, added dark-backed judgment pills clear of hit notes, replaced `7 KM/H` with BPM/Move readout, faded overlapping rink ghosts, and smoothed `stepFrames` trail sampling.
+
+### Verification Metrics
+- `npm run typecheck && npm run lint && npm test`: **51/51 PASS** (9 files).
+- `npm run build && npm run build:audit`: **PASS, `ZERO_LEAKS_OK`** (`__NEON_STRIDE_AGENT__`, `injectSynthetic`, `applyTiltSample`, `auditSynthetic`, `devInputOverride` all absent from `dist/`).
+- `playtest --modes cardio,figure,downhill --seeds 15`: **Overall `95.2/100`** (`cardio 94.3`, `figure 96.1`, `downhill 95.2`, `0` viol). `figure-matrix --seeds 6` inside `Audit 025`: **216/216 runs, `Hard Gate: PASS`, `9/9` monotonic**.
+- `Audit 025` R2: **28/28 IHDR PNGs, `0` console/WebGL errors, `coldLoad=1736.1ms` (`-48.2ms` vs `024`), `p50=99.9ms p95=133.2ms fps=10.6`** (R1 was `p50=83.4ms p95=100.1ms fps=12.7`).
+- **Audio DSP (5 WAVs):** `0` clips, `0` silence, `+0.984..+0.989` `<150 Hz` mono corr, `-3.32..-4.0 dBTP`. Figure seams: `midnight 0.00214`, `disco 0.00217`, `gala 0.00024` (R-ch `0.00705` noted for Iter 28!).
+
+### R2 Blind Shuffled A/B Verdict (`025` vs `024`) — Unanimous `4–0` WIN
+- **Art & Stage (`iter27r2-a`, `Alpha=025`):** **`025` WINS (`High`)** — Color `6 vs 5`, Hero Poses `6 vs 4`, Arena `6 vs 4`, Cardio/Downhill `6 vs 6`.
+- **Rhythm-Dance Playability & UX (`iter27r2-a`, `Alpha=025`):** **`025` WINS (`High`)** — Depth `7 vs 4`, Highway `7 vs 3`, Mobile UX `7 vs 4`, Balance `8 vs 6` (`96.3 vs 95.7`), Cardio/Downhill `9 vs 9`.
+- **Audio & Musical Sync (`iter27-b`, `Beta=025`):** **`025` WINS (`High`)** — Overall `7.0 vs 6.2` (+2.5 Variety, +0.8 Seams, +0.5 Escalation).
+- **Graphics, Animation & Perf (`iter27r2-b`, `Beta=025`):** **`025` WINS (`Medium`)** — Overall `35.0 vs 34.5` (`+1.5` Animation/Poses, `+0.5` Framing/HUD, `-2.7%` cold load, `0` Cardio/Downhill regressions).
+
+### Follow-ups (Queued for Iter 28–30)
+- **Iter 28 (`Audit 026`):** Fix `scripts/analyze-audio.py` `max(L,R)` seam check, `groove` L-ch seam (`0.02515`), `disco` low-mid mud (`+0.32 dB`) & `-6.37 dB` dip, `gala` `-13.7→-14.2 LUFS`; sync Lane 4 color (`#b28cff` on pad & canvas); cut highway top title banner & redundant bottom-left move label; opaque Career modal & hide Hub behind Career.
+- **Iter 29 (`Audit 027`):** Soft radial golden Finale glow halo + smooth tapered ribbon end-cap; soften `casual_novice` Figure wipeout triggers (`6.8→<=2.0`); equalize Hub card heights cleanly.
+- **Iter 30 (`Audit 028`):** Full Audit #6 vs FA#5 (`023`) + Release Figure soak + 5-rubric blind panel + `AUDIT_REPORT.md` + `OWNER_PLAYTEST_NOTE.md`.

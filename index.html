@@ -55,6 +55,29 @@
       </footer>
     </div>
 
+    <!-- Figure & Freestyle Jam Rhythm-Dance Highway (visible only in 'figure' mode during play/pause) -->
+    <section id="rhythm-hud" class="rhythm-hud" aria-label="Rhythm dance track" hidden>
+      <canvas id="rhythm-canvas" class="rhythm-canvas" aria-hidden="true"></canvas>
+      <div id="rhythm-pads" class="rhythm-pads" role="group" aria-label="Dance move receptors">
+        <button type="button" tabindex="-1" class="rhythm-pad rhythm-pad-0" data-rhythm-lane="0" aria-label="Left Edge step">
+          <span class="rhythm-glyph" aria-hidden="true">◀</span>
+          <span class="rhythm-key">A / ←</span>
+        </button>
+        <button type="button" tabindex="-1" class="rhythm-pad rhythm-pad-1" data-rhythm-lane="1" aria-label="Spiral Hold">
+          <span class="rhythm-glyph" aria-hidden="true">▼</span>
+          <span class="rhythm-key">S / ↓</span>
+        </button>
+        <button type="button" tabindex="-1" class="rhythm-pad rhythm-pad-2" data-rhythm-lane="2" aria-label="Axel Jump">
+          <span class="rhythm-glyph" aria-hidden="true">▲</span>
+          <span class="rhythm-key">W / ↑</span>
+        </button>
+        <button type="button" tabindex="-1" class="rhythm-pad rhythm-pad-3" data-rhythm-lane="3" aria-label="Right Edge step">
+          <span class="rhythm-glyph" aria-hidden="true">▶</span>
+          <span class="rhythm-key">D / →</span>
+        </button>
+      </div>
+    </section>
+
     <!-- Optional Arcade Thumb Pads (visible only in 'pads' mode during active play) -->
     <div id="arcade-pads" class="arcade-pads" aria-label="Touch arcade controls" hidden>
       <div class="pad-cluster pad-left">
@@ -109,21 +132,33 @@
             </button>
           </article>
 
-          <article class="hub-mode-card" role="group" aria-roledescription="slide" aria-label="2 of 3" data-marker-name="Figure &amp; Freestyle Jam">
-            <span class="mode-tag">FREESTYLE · 75S · 3 JUDGES</span>
+          <article class="hub-mode-card hub-mode-figure" role="group" aria-roledescription="slide" aria-label="2 of 3" data-marker-name="Figure &amp; Freestyle Jam">
+            <span class="mode-tag">RHYTHM DANCE · 3 ROUTINES · 3 JUDGES</span>
             <h2>Figure &amp; Freestyle Jam</h2>
-            <p>Trace glowing rink ribbons, stomp Axel jump-spins, and nail the golden finale stop.</p>
+            <p>Choreographed 3-act routines: edges, spirals, Axels &amp; spins on the beat.</p>
+            <div class="hub-figure-selects">
+              <label class="visually-hidden" for="sel-figure-routine">Figure routine</label>
+              <select id="sel-figure-routine" class="hub-mini-select" aria-label="Figure routine">
+                <option value="midnight_waltz">Midnight Ice · 116</option>
+                <option value="neon_disco" selected>Neon Disco · 126</option>
+                <option value="hyper_gala">Hyper Gala · 138</option>
+              </select>
+              <label class="visually-hidden" for="sel-figure-diff">Figure difficulty</label>
+              <select id="sel-figure-diff" class="hub-mini-select" aria-label="Figure difficulty">
+                <option value="showcase">Showcase</option>
+                <option value="freestyle" selected>Freestyle</option>
+                <option value="championship">Champ</option>
+              </select>
+            </div>
             <div class="hub-controls-hint hint-touch">
-              <span>Drag: Carve</span>
-              <span>Swipe Up: Axel</span>
-              <span>Hold Down: Slide</span>
-              <span>Q/E: Spin</span>
+              <span>Tap ◀ ▼ ▲ ▶</span>
+              <span>Hold ▼ Spiral</span>
+              <span>Swipe Moves</span>
             </div>
             <div class="hub-controls-hint hint-desktop">
-              <span>A/D Carve</span>
-              <span>Space Jump</span>
-              <span>Q/E Spin</span>
-              <span>Shift Stop</span>
+              <span>A/D Edges</span>
+              <span>S Hold</span>
+              <span>W/Space Axel</span>
             </div>
             <button id="btn-play-figure" type="button" class="btn-primary btn-cta">
               ENTER RINK
@@ -214,7 +249,7 @@
         <div><span class="hud-label">SCORE</span><strong id="res-score">0</strong></div>
         <div><span class="hud-label">MAX COMBO</span><strong id="res-combo">x1</strong></div>
         <div><span id="res-speed-label" class="hud-label">TOP SPEED</span><strong id="res-speed">0</strong></div>
-        <div><span class="hud-label">SNAP BOOSTS</span><strong id="res-snaps">0</strong></div>
+        <div><span id="res-snaps-label" class="hud-label">SNAP BOOSTS</span><strong id="res-snaps">0</strong></div>
       </div>
       <p class="credits-award">Earned <strong id="res-credits">+0 NC</strong></p>
       <div class="dialog-save-row">
