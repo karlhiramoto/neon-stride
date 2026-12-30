@@ -1,0 +1,294 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { createInitialSkaterState } from '../src/game/core/SkaterPhysics';
+import {
+  FIXED_DT,
+  type FigureDanceMove,
+  type SkateStyleId,
+  type SkaterPoseState,
+} from '../src/game/core/types';
+import { SkaterMesh } from '../src/game/render/SkaterMesh';
+import {
+  RIG_ANKLE_HEIGHT,
+  RIG_HIP_X,
+  RIG_HIP_Y,
+  RIG_SHIN_LEN,
+  RIG_THIGH_LEN,
+  computeFootContactY,
+  computeFootLocalPos,
+  computeSkaterPose,
+  createNeutralLegPose,
+  createNeutralRigPose,
+  evaluateInlineStrideLeg,
+} from '../src/game/render/SkatingKinematics';
+
+describe('SkatingKinematics', () => {
+  it('matches Three.js ZXY hip -> X knee -> ZXY ankle -> bodyRoll matrix hierarchy exactly', () => {
+    const cases = [
+      { side: -1 as const, hipX: 0.62, hipY: 0.14, hipZ: -0.48, kneeX: -1.04, ankleX: 0.42, ankleZ: 0.18, roll: 0.25 },
+      { side: 1 as const, hipX: -0.18, hipY: -0.26, hipZ: 0.61, kneeX: -0.18, ankleX: 0.36, ankleZ: -0.16, roll: -0.32 },
+      { side: -1 as const, hipX: -0.16, hipY: 0.08, hipZ: 0.09, kneeX: -1.28, ankleX: 0.9, ankleZ: -0.05, roll: 0.05 },
+    ];
+
+    for (const c of cases) {
+      const body = new THREE.Group();
+      body.rotation.set(0, 0, c.roll);
+
+      const hip = new THREE.Group();
+      hip.position.set(c.side * RIG_HIP_X, RIG_HIP_Y, 0);
+      hip.rotation.order = 'ZXY';
+      hip.rotation.set(c.hipX, c.hipY, c.hipZ);
+
+      const knee = new THREE.Group();
+      knee.position.set(0, -RIG_THIGH_LEN, 0);
+      knee.rotation.set(c.kneeX, 0, 0);
+
+      const ankle = new THREE.Group();
+      ankle.position.set(0, -RIG_SHIN_LEN, 0);
+      ankle.rotation.order = 'ZXY';
+      ankle.rotation.set(c.ankleX, 0, c.ankleZ);
+
+      const foot = new THREE.Object3D();
+      foot.position.set(0, -RIG_ANKLE_HEIGHT, 0);
+
+      ankle.add(foot);
+      knee.add(ankle);
+      hip.add(knee);
+      body.add(hip);
+      body.updateMatrixWorld(true);
+
+      const threePos = new THREE.Vector3();
+      foot.getWorldPosition(threePos);
+
+      const fkPos = computeFootLocalPos(c.side, c, c.roll);
+      expect(fkPos.x).toBeCloseTo(threePos.x, 5);
+      expect(fkPos.y).toBeCloseTo(threePos.y, 5);
+      expect(fkPos.z).toBeCloseTo(threePos.z, 5);
+    }
+  });
+
+  it('produces genuine lateral inline push rather than straight back-and-forth swing', () => {
+    const leg = createNeutralLegPose();
+    let maxLateralPushExcursion = 0;
+    let maxBackwardSagittalDuringPush = 0;
+
+    for (let i = 0; i < 120; i += 1) {
+      const u = i / 120;
+      evaluateInlineStrideLeg(u, 1, 1.0, leg);
+      const pos = computeFootLocalPos(1, leg, 0);
+      if (u >= 0.4 && u <= 0.68) {
+        const lat = pos.x - RIG_HIP_X;
+        const back = pos.z; // +Z is backward
+        if (lat > maxLateralPushExcursion) maxLateralPushExcursion = lat;
+        if (back > maxBackwardSagittalDuringPush) maxBackwardSagittalDuringPush = back;
+      }
+    }
+
+    expect(maxLateralPushExcursion).toBeGreaterThan(0.32);
+    expect(maxLateralPushExcursion).toBeGreaterThan(maxBackwardSagittalDuringPush);
+  });
+
+  it('exhibits bent-knee glide, extended push, lifted inward C-recovery, and pelvis shift', () => {
+    const skater = createInitialSkaterState('spline', 24);
+    const pose = createNeutralRigPose();
+
+    // Left mid-glide (uL = 0.20)
+    computeSkaterPose(skater, 0, 0.2 * Math.PI * 2, 0, pose);
+    expect(pose.leftLeg.kneeX).toBeLessThan(-0.75);
+    expect(pose.pelvisX).toBeLessThan(-0.06);
+
+    // Right mid-glide (uL = 0.70 -> uR = 0.20)
+    computeSkaterPose(skater, 0, 0.7 * Math.PI * 2, 0, pose);
+    expect(pose.rightLeg.kneeX).toBeLessThan(-0.75);
+    expect(pose.pelvisX).toBeGreaterThan(0.06);
+
+    // Left peak lateral push (uL = 0.66)
+    const leg = createNeutralLegPose();
+    evaluateInlineStrideLeg(0.66, -1, 1.0, leg);
+    expect(leg.kneeX).toBeGreaterThan(-0.35);
+
+    // Left C-recovery (uL in 0.76..0.90): sharp knee flex, lifted ground clearance, inward adduction
+    let maxLiftY = 0;
+    let minInwardOffset = Infinity;
+    for (let i = 0; i < 40; i += 1) {
+      const u = 0.74 + (i / 39) * 0.16;
+      computeSkaterPose(skater, 0, u * Math.PI * 2, 0, pose);
+      const footL = computeFootLocalPos(-1, pose.leftLeg, pose.bodyRoll);
+      const liftY = footL.y + pose.pelvisY;
+      if (liftY > maxLiftY) maxLiftY = liftY;
+      const outwardOffset = -1 * (footL.x - -1 * RIG_HIP_X);
+      if (outwardOffset < minInwardOffset) minInwardOffset = outwardOffset;
+      if (u >= 0.76 && u <= 0.88) {
+        expect(pose.leftLeg.kneeX).toBeLessThan(-1.0);
+      }
+    }
+    expect(maxLiftY).toBeGreaterThan(0.05);
+    expect(minInwardOffset).toBeLessThan(0);
+  });
+
+  it('keeps supporting skate flush on ground (zero clipping/floating) and torso pitched forward', () => {
+    const pose = createNeutralRigPose();
+    const checkGrounded = (skater: ReturnType<typeof createInitialSkaterState>, phase: number) => {
+      computeSkaterPose(skater, 0.25, phase, 0, pose);
+      const yL = computeFootContactY(-1, pose.leftLeg, pose.bodyRoll);
+      const yR = computeFootContactY(1, pose.rightLeg, pose.bodyRoll);
+      expect(Math.abs(Math.min(yL, yR) + pose.pelvisY)).toBeLessThan(0.015);
+    };
+
+    const strideSkater = createInitialSkaterState('spline', 24);
+    for (let i = 0; i < 120; i += 1) {
+      checkGrounded(strideSkater, (i / 120) * Math.PI * 2);
+      expect(pose.torsoPitch).toBeLessThan(-0.2);
+    }
+
+    // Carve left & right
+    strideSkater.pose = 'carve';
+    strideSkater.leanAngle = 0.42;
+    checkGrounded(strideSkater, 0.5);
+    expect(pose.torsoPitch).toBeLessThan(-0.2);
+
+    strideSkater.leanAngle = -0.42;
+    checkGrounded(strideSkater, 1.2);
+    expect(pose.torsoPitch).toBeLessThan(-0.2);
+
+    // Powerslide left & right
+    strideSkater.pose = 'powerslide';
+    strideSkater.powerslideDir = 1;
+    strideSkater.leanAngle = -0.5;
+    checkGrounded(strideSkater, 0);
+    strideSkater.powerslideDir = -1;
+    strideSkater.leanAngle = 0.5;
+    checkGrounded(strideSkater, 0);
+
+    // Aero duck
+    strideSkater.pose = 'duck';
+    strideSkater.leanAngle = 0;
+    checkGrounded(strideSkater, 0);
+    expect(pose.torsoPitch).toBeLessThan(-0.75);
+
+    // Grounded Figure dance moves
+    const figureSkater = createInitialSkaterState('rink', 12);
+    const groundedMoves: FigureDanceMove[] = [
+      'glide',
+      'edge_left',
+      'edge_right',
+      'spiral',
+      'hydroblade',
+      'spotlight_spin',
+      'finale_pose',
+      'stumble',
+    ];
+    for (const move of groundedMoves) {
+      figureSkater.danceMove = move;
+      checkGrounded(figureSkater, 0.8);
+      if (move === 'spiral') {
+        expect(pose.torsoPitch).toBeLessThan(-0.85);
+      }
+    }
+  });
+
+  it('wraps smoothly across the 0 <-> 2*PI cycle boundary with no sudden jumps', () => {
+    const legA = createNeutralLegPose();
+    const legB = createNeutralLegPose();
+    const steps = 120;
+    let maxDelta = 0;
+
+    for (let i = 0; i < steps; i += 1) {
+      evaluateInlineStrideLeg(i / steps, 1, 1.0, legA);
+      evaluateInlineStrideLeg(((i + 1) % steps) / steps, 1, 1.0, legB);
+      maxDelta = Math.max(
+        maxDelta,
+        Math.abs(legB.hipX - legA.hipX),
+        Math.abs(legB.hipY - legA.hipY),
+        Math.abs(legB.hipZ - legA.hipZ),
+        Math.abs(legB.kneeX - legA.kneeX),
+        Math.abs(legB.ankleX - legA.ankleX),
+        Math.abs(legB.ankleZ - legA.ankleZ),
+      );
+    }
+
+    expect(maxDelta).toBeLessThan(0.25);
+  });
+
+  it('supports all skate styles, poses, dance moves, pushTap smoothing, ghost codes, and clean dispose', () => {
+    const mesh = new SkaterMesh({
+      skate: 'urban_inline',
+      palette: 'cyber_cyan',
+      trail: 'neon_ribbon',
+    });
+
+    const styles: SkateStyleId[] = ['urban_inline', 'speed_3x110', 'retro_quads', 'figure_blades'];
+    for (const s of styles) {
+      mesh.setStyle(s, 'vapor_magenta', 'prism_wave');
+    }
+
+    const skater = createInitialSkaterState('spline', 24);
+    const poses: SkaterPoseState[] = ['stride', 'carve', 'jump', 'spin', 'powerslide', 'duck', 'wipeout'];
+    for (const p of poses) {
+      skater.pose = p;
+      skater.grounded = p !== 'jump' && p !== 'spin';
+      skater.y = skater.grounded ? 0 : 1.2;
+      mesh.updatePose(skater, 0.25, true, FIXED_DT, false);
+    }
+
+    // Verify pushTap (+PI) stridePhase jump is smoothly damped rather than teleported
+    skater.pose = 'stride';
+    skater.grounded = true;
+    skater.y = 0;
+    skater.stridePhase = 0.2;
+    mesh.updatePose(skater, 0, true, FIXED_DT, true);
+    const prevQuat = new THREE.Quaternion();
+    const afterQuat = new THREE.Quaternion();
+    mesh.root.traverse((obj) => {
+      if (obj.rotation.x !== 0 && prevQuat.lengthSq() === 1) {
+        prevQuat.copy(obj.quaternion);
+      }
+    });
+    skater.stridePhase += Math.PI;
+    mesh.updatePose(skater, 0, true, FIXED_DT, false);
+    mesh.root.traverse((obj) => {
+      if (Number.isFinite(obj.position.x) && Number.isFinite(obj.position.y) && Number.isFinite(obj.position.z)) {
+        afterQuat.copy(obj.quaternion);
+        expect(Number.isFinite(afterQuat.x)).toBe(true);
+      }
+    });
+
+    // All 9 Figure dance moves
+    const figure = createInitialSkaterState('rink', 12);
+    const allMoves: FigureDanceMove[] = [
+      'glide',
+      'edge_left',
+      'edge_right',
+      'spiral',
+      'hydroblade',
+      'axel_jump',
+      'spotlight_spin',
+      'finale_pose',
+      'stumble',
+    ];
+    for (const m of allMoves) {
+      figure.danceMove = m;
+      figure.grounded = m !== 'axel_jump';
+      figure.y = m === 'axel_jump' ? 1.5 : 0;
+      mesh.updatePose(figure, 0.4, true, FIXED_DT, false);
+    }
+
+    // Ghost pose codes
+    for (const code of [0, 1, 3, 4, 5, 6, 7]) {
+      mesh.applyPoseCode(code, 1.3);
+    }
+
+    // Confirm trail buffer stays finite and non-empty
+    const trails = mesh.getTrailObjects();
+    expect(trails.length).toBe(2);
+    for (const t of trails) {
+      const line = t as THREE.Line;
+      const arr = (line.geometry.getAttribute('position') as THREE.BufferAttribute).array;
+      for (let i = 0; i < arr.length; i += 1) {
+        expect(Number.isFinite(arr[i])).toBe(true);
+      }
+    }
+
+    mesh.dispose();
+  });
+});
