@@ -1526,3 +1526,36 @@ body[data-tutorial='true'] .hud-turn-warning {
     transition-duration: 0.01ms;
   }
 }
+
+/* Portrait Mobile Hub: stack mode cards vertically and scroll the hub page instead of a horizontal carousel */
+@media (max-width: 720px) and (orientation: portrait) {
+  .hub-overlay {
+    justify-content: flex-start;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    pointer-events: auto;
+  }
+  .hub-overlay .carousel {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+    /* Leave the synthwave hero visible above the first card; scroll reveals the rest */
+    margin-top: clamp(1rem, 28dvh, 16rem);
+  }
+  .hub-overlay .carousel-track {
+    flex-direction: column;
+    gap: 0.85rem;
+    overflow: visible;
+    scroll-snap-type: none;
+    padding-bottom: 0;
+  }
+  .hub-overlay .hub-mode-card {
+    flex: none;
+    width: 100%;
+    max-width: none;
+  }
+  .hub-overlay .carousel-footer {
+    display: none;
+  }
+}
