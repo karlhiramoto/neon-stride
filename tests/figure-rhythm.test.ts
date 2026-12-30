@@ -10,6 +10,7 @@ import {
   getDailyFigureRoutine,
   sampleChoreoPath,
 } from '../src/game/modes/FigureChart';
+import { FIGURE_TRACK_MAPS, sampleBeatPhaseAt } from '../src/game/modes/FigureTrackMaps';
 import { FigureFreestyleMode } from '../src/game/modes/FigureFreestyleMode';
 import { runHeadlessEpisode } from '../src/game/playtest/HeadlessSimulator';
 
@@ -50,7 +51,54 @@ describe('FigureChart & Choreo Path', () => {
         }
       }
     }
-    expect(['midnight_waltz', 'neon_disco', 'hyper_gala']).toContain(getDailyFigureRoutine(42));
+    expect([
+      'midnight_waltz',
+      'neon_disco',
+      'hyper_gala',
+      'dance_party',
+      'ciclos_infinitos',
+    ]).toContain(getDailyFigureRoutine(42));
+  });
+
+  it('locks every generated note across all 5 FMA tracks to real extracted beats or eighth-note midpoints', () => {
+    expect(FIGURE_ROUTINES.length).toBe(5);
+    for (const r of FIGURE_ROUTINES) {
+      const tm = FIGURE_TRACK_MAPS[r.id];
+      expect(tm).toBeDefined();
+      expect(tm.beatTimesSec.length).toBeGreaterThanOrEqual(100);
+      // Verify strictly monotonic beat timestamps
+      for (let i = 1; i < tm.beatTimesSec.length; i += 1) {
+        const dt = (tm.beatTimesSec[i] ?? 0) - (tm.beatTimesSec[i - 1] ?? 0);
+        expect(dt).toBeGreaterThan(0.28);
+        expect(dt).toBeLessThan(0.9);
+      }
+      // Binary-search phase lookup sanity
+      const sample = sampleBeatPhaseAt(tm.beatTimesSec, tm.beatTimesSec[10] ?? 5, 60 / tm.bpm);
+      expect(sample.beatIndex).toBe(10);
+      expect(sample.beatPhase).toBeCloseTo(0, 3);
+
+      // Build valid anchor list: every beat + eighth-note midpoint between adjacent beats
+      const beatAnchors: number[] = [];
+      for (let i = 0; i < tm.beatTimesSec.length; i += 1) {
+        const cur = tm.beatTimesSec[i] ?? 0;
+        beatAnchors.push(cur);
+        if (i + 1 < tm.beatTimesSec.length) {
+          beatAnchors.push((cur + (tm.beatTimesSec[i + 1] ?? cur)) * 0.5);
+        }
+      }
+      for (const d of FIGURE_DIFFICULTIES) {
+        const chart = generateFigureChart(r.id, d.id, 42, DEFAULT_TUNING);
+        for (const n of chart.notes) {
+          const pool = d.id === 'showcase' ? tm.beatTimesSec : beatAnchors;
+          let minErr = Infinity;
+          for (const a of pool) {
+            const err = Math.abs(n.timeSec - a);
+            if (err < minErr) minErr = err;
+          }
+          expect(minErr, `${r.id}/${d.id} note ${n.id} (${n.kind}) at ${n.timeSec}s`).toBeLessThanOrEqual(0.01);
+        }
+      }
+    }
   });
 
   it('validates monotonic Figure timing windows in TuningConfig', () => {
@@ -204,10 +252,18 @@ describe('FigureFreestyleMode (Rhythm & Dance)', () => {
     expect(mode.skater.wipeoutCount).toBe(wipesBeforeAct3 + 1);
   });
 
-  it('uses 96/112/126 BPM industrial routines, zero wipeouts on Showcase, and valid tutorial chart', () => {
-    expect(FIGURE_ROUTINES.map((r) => r.bpm)).toEqual([96, 112, 126]);
+  it('locks Electric Bloom default (102 BPM), all 5 FMA routines, zero Showcase wipeouts, and syncAudioTime()', () => {
+    expect(FIGURE_ROUTINES.map((r) => r.id)).toEqual([
+      'midnight_waltz',
+      'neon_disco',
+      'hyper_gala',
+      'dance_party',
+      'ciclos_infinitos',
+    ]);
+    expect(FIGURE_ROUTINES[0]?.bpm).toBe(102);
     const tutChart = generateFigureTutorialChart(DEFAULT_TUNING);
-    expect(tutChart.bpm).toBe(96);
+    expect(tutChart.bpm).toBe(102);
+    expect(tutChart.beatTimesSec.length).toBeGreaterThan(20);
     expect(tutChart.notes.some((n) => n.kind === 'step')).toBe(true);
     expect(tutChart.notes.some((n) => n.kind === 'hold')).toBe(true);
     expect(tutChart.notes.some((n) => n.kind === 'jump')).toBe(true);
@@ -217,10 +273,25 @@ describe('FigureFreestyleMode (Rhythm & Dance)', () => {
     expect(showcaseMode.getRoutineId()).toBe('midnight_waltz');
     expect(showcaseMode.getDifficulty()).toBe('showcase');
     showcaseMode.init(42, DEFAULT_TUNING);
-    for (let i = 0; i < 60 * 73; i += 1) {
+
+    // Phase-lock sanity: smooth nudge for small error, snap for large drift, ignore null/NaN
+    showcaseMode.skater.elapsedSec = 5.0;
+    showcaseMode.syncAudioTime(null);
+    expect(showcaseMode.skater.elapsedSec).toBe(5.0);
+    showcaseMode.syncAudioTime(Number.NaN);
+    expect(showcaseMode.skater.elapsedSec).toBe(5.0);
+    showcaseMode.syncAudioTime(5.04);
+    expect(showcaseMode.skater.elapsedSec).toBeCloseTo(5.01, 4);
+    showcaseMode.syncAudioTime(6.0);
+    expect(showcaseMode.skater.elapsedSec).toBeCloseTo(6.0, 4);
+
+    // Full Showcase routine produces zero wipeouts even with zero input
+    showcaseMode.init(42, DEFAULT_TUNING);
+    for (let i = 0; i < 60 * 90; i += 1) {
       showcaseMode.step(FIXED_DT, EMPTY_INPUT);
       if (showcaseMode.isFinished()) break;
     }
     expect(showcaseMode.skater.wipeoutCount).toBe(0);
+    expect(showcaseMode.isFinished()).toBe(true);
   });
 });

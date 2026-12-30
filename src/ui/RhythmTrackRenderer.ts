@@ -158,26 +158,55 @@ export class RhythmTrackRenderer {
       }
     }
 
-    // Beat measure grid lines scrolling toward hitY
+    // Beat & bar measure grid lines locked to the track's real extracted beat timestamps
     const beatDur = Math.max(0.2, state.beatDurationSec);
-    const firstBeat = Math.floor(state.songTimeSec / beatDur);
-    const lastBeat = Math.ceil((state.songTimeSec + lookahead) / beatDur);
-    for (let b = firstBeat; b <= lastBeat; b += 1) {
-      const bt = b * beatDur;
-      const by = timeToY(bt);
-      if (by < topY - 4 || by > hitY + 6) continue;
-      const isBar = b % 4 === 0;
-      ctx.strokeStyle = isBar ? 'rgba(0, 229, 255, 0.34)' : 'rgba(255, 255, 255, 0.09)';
-      ctx.lineWidth = isBar ? 1.5 : 1;
-      ctx.beginPath();
-      ctx.moveTo(0, by);
-      ctx.lineTo(w, by);
-      ctx.stroke();
+    const beatTimes = state.beatTimesSec;
+    if (beatTimes && beatTimes.length >= 2) {
+      const winStart = state.songTimeSec - 0.12;
+      const winEnd = state.songTimeSec + lookahead + 0.12;
+      // Binary search first visible beat index
+      let lo = 0;
+      let hi = beatTimes.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if ((beatTimes[mid] ?? 0) < winStart) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo; i < beatTimes.length; i += 1) {
+        const bt = beatTimes[i] ?? 0;
+        if (bt > winEnd) break;
+        const by = timeToY(bt);
+        if (by < topY - 4 || by > hitY + 6) continue;
+        const isBar = i % 4 === 0;
+        ctx.strokeStyle = isBar ? 'rgba(0, 229, 255, 0.38)' : 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = isBar ? 1.6 : 1;
+        ctx.beginPath();
+        ctx.moveTo(0, by);
+        ctx.lineTo(w, by);
+        ctx.stroke();
+      }
+    } else {
+      const firstBeat = Math.floor(state.songTimeSec / beatDur);
+      const lastBeat = Math.ceil((state.songTimeSec + lookahead) / beatDur);
+      for (let b = firstBeat; b <= lastBeat; b += 1) {
+        const bt = b * beatDur;
+        const by = timeToY(bt);
+        if (by < topY - 4 || by > hitY + 6) continue;
+        const isBar = b % 4 === 0;
+        ctx.strokeStyle = isBar ? 'rgba(0, 229, 255, 0.34)' : 'rgba(255, 255, 255, 0.09)';
+        ctx.lineWidth = isBar ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(0, by);
+        ctx.lineTo(w, by);
+        ctx.stroke();
+      }
     }
 
-    // Hit line & receptor rings
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.lineWidth = 2;
+    // Hit line & beat-pulsed receptor rings
+    const beatPhase = state.beatPhase ?? (((state.songTimeSec % beatDur) + beatDur) % beatDur) / beatDur;
+    const hitPulse = beatPhase < 0.22 ? Math.pow(1 - beatPhase / 0.22, 1.5) : 0;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${(0.68 + hitPulse * 0.26).toFixed(2)})`;
+    ctx.lineWidth = 2 + hitPulse * 0.8;
     ctx.beginPath();
     ctx.moveTo(4, hitY);
     ctx.lineTo(w - 4, hitY);
@@ -190,10 +219,10 @@ export class RhythmTrackRenderer {
       const col = LANE_COLORS[l] ?? '#00e5ff';
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, hitY, glyphRadius + (held ? 2 : 0), 0, Math.PI * 2);
+      ctx.arc(cx, hitY, glyphRadius + (held ? 2 : 0) + hitPulse * 2.2, 0, Math.PI * 2);
       ctx.fillStyle = held ? (LANE_GLOW[l] ?? 'rgba(0,229,255,0.35)') : 'rgba(8, 5, 24, 0.75)';
       ctx.fill();
-      ctx.lineWidth = held ? 2.5 : 1.5;
+      ctx.lineWidth = held ? 2.5 : 1.5 + hitPulse * 0.8;
       ctx.strokeStyle = col;
       ctx.stroke();
       ctx.fillStyle = held ? '#ffffff' : col;

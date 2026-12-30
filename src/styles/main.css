@@ -1110,6 +1110,24 @@ dialog.modal-dialog.garage-dialog[open]:where(:not([data-closing]))::backdrop {
   color: var(--text-muted);
   padding: 0.25rem 0;
 }
+.music-credits-list {
+  margin: 0.35rem 0 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.28rem;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+.music-credits-list a {
+  color: var(--neon-cyan);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.music-credits-list a:focus-visible {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: 2px;
+}
 dialog.modal-dialog.career-dialog {
   width: min(94dvw, 38rem);
   max-width: none;

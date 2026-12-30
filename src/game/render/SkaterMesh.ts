@@ -453,39 +453,41 @@ export class SkaterMesh {
     let rArmZ = 0.18;
 
     if (skater.mode === 'rink' && skater.danceMove) {
+      const beatBounce = Math.sin(beatPhase * Math.PI);
+      const beatSway = Math.sin(beatPhase * Math.PI * 2);
       switch (skater.danceMove) {
         case 'edge_left':
         case 'edge_right': {
           const dir = skater.danceMove === 'edge_left' ? -1 : 1;
-          bodyRoll = dir * 0.44;
-          bodyYaw = -dir * 0.28;
-          torsoPitch = 0.24;
-          bodyY = -0.06;
+          bodyRoll = dir * (0.42 + beatBounce * 0.08);
+          bodyYaw = -dir * 0.28 + beatSway * 0.06;
+          torsoPitch = 0.24 + beatBounce * 0.05;
+          bodyY = -0.06 - beatBounce * 0.06;
           lLegX = dir < 0 ? 0.25 : -0.58;
           rLegX = dir < 0 ? -0.58 : 0.25;
-          lArmX = -0.25;
-          rArmX = -0.15;
-          lArmZ = -1.18;
-          rArmZ = 1.18;
+          lArmX = -0.25 - beatBounce * 0.14;
+          rArmX = -0.15 + beatBounce * 0.14;
+          lArmZ = -1.18 - beatBounce * 0.12;
+          rArmZ = 1.18 + beatBounce * 0.12;
           break;
         }
         case 'spiral':
           // Iconic arabesque spiral: near-horizontal torso, lifted trailing leg, outstretched wings
-          torsoPitch = 1.08;
-          bodyY = 0.02;
+          torsoPitch = 1.08 + beatBounce * 0.04;
+          bodyY = 0.02 - beatBounce * 0.04;
           lLegX = 0.08;
-          rLegX = 1.25;
+          rLegX = 1.25 + beatBounce * 0.08;
           lArmX = 0.35;
           rArmX = 0.35;
-          lArmZ = -1.32;
-          rArmZ = 1.32;
+          lArmZ = -1.32 - beatBounce * 0.1;
+          rArmZ = 1.32 + beatBounce * 0.1;
           break;
         case 'hydroblade':
           // Dramatic low ice-skimming hydroblade carve
-          bodyYaw = -0.82;
-          torsoPitch = 0.72;
-          bodyRoll = 0.48;
-          bodyY = -0.44;
+          bodyYaw = -0.82 + beatSway * 0.05;
+          torsoPitch = 0.72 + beatBounce * 0.04;
+          bodyRoll = 0.48 + beatBounce * 0.05;
+          bodyY = -0.44 - beatBounce * 0.04;
           lLegX = 0.75;
           rLegX = -0.82;
           lArmX = 0.85;
@@ -537,9 +539,15 @@ export class SkaterMesh {
           break;
         case 'glide':
         default:
-          torsoPitch = 0.16;
-          lArmZ = -0.52;
-          rArmZ = 0.52;
+          // Rhythmic knee bounce, shoulder sway & arm groove synced to the real beat!
+          torsoPitch = 0.16 + beatBounce * 0.06;
+          bodyY = -beatBounce * 0.08;
+          bodyRoll = skater.leanAngle + beatSway * 0.09;
+          bodyYaw = beatSway * 0.08;
+          lArmX = -0.18 + beatSway * 0.24;
+          rArmX = -0.18 - beatSway * 0.24;
+          lArmZ = -0.56 - beatBounce * 0.18;
+          rArmZ = 0.56 + beatBounce * 0.18;
           break;
       }
     } else {
