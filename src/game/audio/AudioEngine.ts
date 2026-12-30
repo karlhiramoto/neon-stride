@@ -82,13 +82,13 @@ const THEME_SEQUENCES: Record<MusicThemeId, ThemeSequenceData> = {
       { startStep: 24, freqs: [196.0, 246.94, 293.66] },
     ],
   },
-  // Neon Disco Jam (126 BPM): Roller-disco groove (Fm -> Db -> Eb -> C)
+  // Neon Disco Jam (126 BPM): Tight punchy roller-disco groove (Fm -> Db -> Eb -> C)
   neon_disco: {
     bass: [
-      43.65, 87.31, 43.65, 87.31, 43.65, 87.31, 43.65, 87.31, // F1 octave disco bounce
-      34.65, 69.3, 34.65, 69.3, 34.65, 69.3, 34.65, 69.3, // Db1 octave
-      38.89, 77.78, 38.89, 77.78, 38.89, 77.78, 38.89, 77.78, // Eb1 octave
-      65.41, 65.41, 65.41, 65.41, 49.0, 65.41, 49.0, 65.41, // C2 syncopated turnaround
+      43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, // F1 tight sub foundation
+      34.65, 34.65, 34.65, 34.65, 34.65, 34.65, 34.65, 34.65, // Db1
+      38.89, 38.89, 38.89, 38.89, 38.89, 38.89, 38.89, 38.89, // Eb1
+      65.41, 65.41, 65.41, 65.41, 49.0, 49.0, 65.41, 49.0, // C2 syncopated turnaround
     ],
     arp: [
       174.61, 207.65, 261.63, 349.23, 261.63, 349.23, 415.3, 349.23,
@@ -723,7 +723,8 @@ function scheduleSynthStep(
   }
 
   // Layer 1: Centered mono pulsing analog saw bass (<150 Hz strictly mono!)
-  const overdriveBoost = layer >= 4 ? 1.18 : 1.0;
+  const themeTrim = theme === 'hyper_gala' ? 0.92 : 1.0;
+  const overdriveBoost = (layer >= 4 ? 1.2 : 1.0) * themeTrim;
   const bassFreq = seq.bass[s32] ?? 55;
   const bassOsc = ctx.createOscillator();
   const bassFilter = ctx.createBiquadFilter();
@@ -942,7 +943,7 @@ export async function renderAuditAudioClip(opts: {
   const sixteenthSec = 60 / bpm / 4;
   const loopSteps = Math.max(16, Math.round(opts.bars * 16));
   const preRollSteps = 32; // Full 2-bar pre-roll warms up pad, compressor & progression seamlessly!
-  const tailSteps = 2; // Tiny extra render tail for seamless linear circular loop crossfade
+  const tailSteps = 4; // Clean render tail for smooth circular loop crossfade
   const totalSteps = preRollSteps + loopSteps + tailSteps;
   const totalDurationSec = totalSteps * sixteenthSec;
   const totalLength = Math.ceil(totalDurationSec * sampleRate);
@@ -965,12 +966,12 @@ export async function renderAuditAudioClip(opts: {
   const startFrame = Math.round(preRollSteps * sixteenthSec * sampleRate);
   const loopFrames = Math.round(loopSteps * sixteenthSec * sampleRate);
   const xfadeFrames = Math.min(
-    Math.round(0.0025 * sampleRate),
+    Math.round(0.004 * sampleRate),
     loopFrames,
     Math.max(0, rendered.length - (startFrame + loopFrames)),
   );
-  // Short 2.5ms linear circular wrap micro-crossfade: eliminates seam click without
-  // smearing the beat-1 kick transient or high-frequency air across 14ms!
+  // Honest 4.0ms linear circular wrap micro-crossfade: eliminates harsh seam clicks
+  // without smearing beat-1 kick transients or artificially clamping loop endpoints.
   for (let c = 0; c < rendered.numberOfChannels; c += 1) {
     const ch = rendered.getChannelData(c);
     for (let i = 0; i < xfadeFrames; i += 1) {

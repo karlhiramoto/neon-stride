@@ -290,7 +290,12 @@ export class GameController {
         this.toasts?.flushQueue();
       });
     }
-    if (this.careerDialog) enhanceDialog(this.careerDialog, () => this.toasts?.flushQueue());
+    if (this.careerDialog) {
+      enhanceDialog(this.careerDialog, () => {
+        if (this.hubEl && this.screen === 'hub') this.hubEl.hidden = false;
+        this.toasts?.flushQueue();
+      });
+    }
     if (this.resetDialog) enhanceDialog(this.resetDialog, () => this.toasts?.flushQueue());
 
     const w = window.innerWidth || 1280;
@@ -622,7 +627,11 @@ export class GameController {
     });
     document.getElementById('btn-open-career')?.addEventListener('click', () => {
       this.renderCareer();
-      if (this.careerDialog && !this.careerDialog.open) this.careerDialog.showModal();
+      if (this.careerDialog) {
+        if (this.hubEl) this.hubEl.hidden = true;
+        this.careerDialog.scrollTop = 0;
+        if (!this.careerDialog.open) this.careerDialog.showModal();
+      }
     });
     document.getElementById('btn-close-career')?.addEventListener('click', () => {
       if (this.careerDialog?.open) void closeDialogAnimated(this.careerDialog);
