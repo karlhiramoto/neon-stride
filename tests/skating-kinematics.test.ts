@@ -449,4 +449,106 @@ describe('SkatingKinematics', () => {
     };
     expect(torsoPitchAfter(true)).toBeLessThan(torsoPitchAfter(false) - 0.02);
   });
+
+  it('drives realistic 4-phase inline strides on Figure edge_left and edge_right with seamless alternation', () => {
+    const pose = createNeutralRigPose();
+    const poseB = createNeutralRigPose();
+
+    for (const move of ['edge_left', 'edge_right'] as const) {
+      const isLeft = move === 'edge_left';
+      const pushSide: -1 | 1 = isLeft ? 1 : -1;
+      const skater = createInitialSkaterState('rink', 12);
+      skater.danceMove = move;
+
+      // Mid-glide check: deeply bent gliding knee, pelvis shifted toward gliding skate
+      skater.danceMoveProgress = 0.44;
+      skater.leanAngle = 0;
+      computeSkaterPose(skater, 0, 0, 0, pose);
+      const glideLeg = isLeft ? pose.leftLeg : pose.rightLeg;
+      expect(glideLeg.kneeX).toBeLessThan(-0.75);
+      expect(isLeft ? pose.pelvisX : -pose.pelvisX).toBeLessThan(-0.06);
+
+      // Contralateral arm swing at peak push (no frozen wide T-pose)
+      if (isLeft) {
+        expect(pose.rightArm.shoulderX).toBeGreaterThan(pose.leftArm.shoulderX + 0.3);
+      } else {
+        expect(pose.leftArm.shoulderX).toBeGreaterThan(pose.rightArm.shoulderX + 0.3);
+      }
+      expect(Math.abs(pose.leftArm.shoulderZ)).toBeLessThan(0.75);
+      expect(Math.abs(pose.rightArm.shoulderZ)).toBeLessThan(0.75);
+
+      // Push phase (progress in [0.25, 0.48]): genuine lateral excursion close to rink floor
+      let maxLatPush = 0;
+      let maxBackPush = 0;
+      let maxPushLiftY = 0;
+      for (let i = 0; i <= 24; i += 1) {
+        skater.danceMoveProgress = 0.25 + (i / 24) * 0.23;
+        computeSkaterPose(skater, 0, 0, 0, pose);
+        const pushLeg = isLeft ? pose.rightLeg : pose.leftLeg;
+        const foot = computeFootLocalPos(pushSide, pushLeg, pose.bodyRoll);
+        const lat = pushSide * (foot.x - pushSide * RIG_HIP_X);
+        const liftY = foot.y + pose.pelvisY;
+        if (lat > maxLatPush) maxLatPush = lat;
+        if (foot.z > maxBackPush) maxBackPush = foot.z;
+        if (liftY > maxPushLiftY) maxPushLiftY = liftY;
+      }
+      expect(maxLatPush).toBeGreaterThan(0.32);
+      expect(maxLatPush).toBeGreaterThan(maxBackPush);
+      expect(maxPushLiftY).toBeLessThan(0.08);
+
+      // C-recovery phase (progress in [0.62, 0.88]): lifted clearance, sharp knee bend, inward sweep
+      let maxLiftY = 0;
+      let minKneeX = Infinity;
+      let minOutwardOffset = Infinity;
+      for (let i = 0; i <= 30; i += 1) {
+        skater.danceMoveProgress = 0.62 + (i / 30) * 0.26;
+        computeSkaterPose(skater, 0, 0, 0, pose);
+        const pushLeg = isLeft ? pose.rightLeg : pose.leftLeg;
+        const foot = computeFootLocalPos(pushSide, pushLeg, pose.bodyRoll);
+        const liftY = foot.y + pose.pelvisY;
+        const outward = pushSide * (foot.x - pushSide * RIG_HIP_X);
+        if (liftY > maxLiftY) maxLiftY = liftY;
+        if (pushLeg.kneeX < minKneeX) minKneeX = pushLeg.kneeX;
+        if (outward < minOutwardOffset) minOutwardOffset = outward;
+      }
+      expect(maxLiftY).toBeGreaterThan(0.05);
+      expect(minKneeX).toBeLessThan(-1.0);
+      expect(minOutwardOffset).toBeLessThan(0);
+
+      // Flush ground contact across full progress [0, 1] and leanAngle in [-0.4, 0, 0.4]
+      for (const lean of [-0.4, 0, 0.4]) {
+        skater.leanAngle = lean;
+        for (let i = 0; i < 40; i += 1) {
+          skater.danceMoveProgress = i / 39;
+          computeSkaterPose(skater, 0.25, 0, 0, pose);
+          const yL = computeFootContactY(-1, pose.leftLeg, pose.bodyRoll);
+          const yR = computeFootContactY(1, pose.rightLeg, pose.bodyRoll);
+          expect(Math.abs(Math.min(yL, yR) + pose.pelvisY)).toBeLessThan(0.015);
+        }
+      }
+    }
+
+    // Seamless alternating boundary continuity: edge_left(1) <-> edge_right(0) and edge_right(1) <-> edge_left(0)
+    const pairs: ReadonlyArray<readonly [FigureDanceMove, FigureDanceMove]> = [
+      ['edge_left', 'edge_right'],
+      ['edge_right', 'edge_left'],
+    ];
+    for (const [fromMove, toMove] of pairs) {
+      const sA = createInitialSkaterState('rink', 12);
+      sA.danceMove = fromMove;
+      sA.danceMoveProgress = 1;
+      computeSkaterPose(sA, 0, 0, 0, pose);
+
+      const sB = createInitialSkaterState('rink', 12);
+      sB.danceMove = toMove;
+      sB.danceMoveProgress = 0;
+      computeSkaterPose(sB, 0, 0, 0, poseB);
+
+      for (const sideKey of ['leftLeg', 'rightLeg'] as const) {
+        for (const jointKey of ['hipX', 'hipY', 'hipZ', 'kneeX', 'ankleX', 'ankleZ'] as const) {
+          expect(Math.abs(pose[sideKey][jointKey] - poseB[sideKey][jointKey])).toBeLessThan(0.02);
+        }
+      }
+    }
+  });
 });

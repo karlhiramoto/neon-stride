@@ -302,4 +302,103 @@ describe('FigureFreestyleMode (Rhythm & Dance)', () => {
     expect(showcaseMode.skater.wipeoutCount).toBe(0);
     expect(showcaseMode.isFinished()).toBe(true);
   });
+
+  it('animates alternating edge strides monotonically, weaves inside the ribbon, and re-centers for spotlight/finale', () => {
+    const mode = new FigureFreestyleMode();
+    mode.configureRoutine('midnight_waltz', 'showcase');
+    mode.init(42, DEFAULT_TUNING);
+
+    const hw = DEFAULT_TUNING.figure.rinkHalfWidth;
+    const hl = DEFAULT_TUNING.figure.rinkHalfLength;
+    const chart = generateFigureChart('midnight_waltz', 'showcase', 42, DEFAULT_TUNING);
+    const hitIds = new Set<number>();
+
+    let prevStridePhase = mode.skater.stridePhase;
+    let sawEdgeLeft = false;
+    let sawEdgeRight = false;
+    let sawLeftProgressSweep = false;
+    let sawRightProgressSweep = false;
+    let minLeftDot = Infinity;
+    let maxRightDot = -Infinity;
+    let maxSpotlightAbsDot = 0;
+    let lastFinaleAbsDot = 0;
+    let sawSpotlight = false;
+    let sawFinale = false;
+
+    const totalFrames = Math.ceil((chart.durationSec + 1) / FIXED_DT);
+    for (let i = 0; i < totalFrames; i += 1) {
+      const obs = mode.getObservation();
+      const r = obs.rhythm;
+      if (!r) break;
+      const pressed: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+      const held: [boolean, boolean, boolean, boolean] = [false, false, false, false];
+      for (const c of r.nextCues) {
+        if (c.kind === 'spin_burst') continue;
+        if (c.holding) {
+          held[c.lane] = true;
+          continue;
+        }
+        if (!hitIds.has(c.id) && Math.abs(c.deltaSec) <= 0.015) {
+          pressed[c.lane] = true;
+          if (c.kind === 'hold') held[c.lane] = true;
+          hitIds.add(c.id);
+        }
+      }
+
+      mode.step(FIXED_DT, { ...EMPTY_INPUT, rhythm: { pressed, held } });
+      if (mode.isFinished()) break;
+
+      const s = mode.skater;
+      expect(s.stridePhase).toBeGreaterThanOrEqual(prevStridePhase - 1e-9);
+      prevStridePhase = s.stridePhase;
+
+      expect(Math.abs(s.x)).toBeLessThanOrEqual(hw - 1.5 + 1e-6);
+      expect(Math.abs(s.z)).toBeLessThanOrEqual(hl - 1.5 + 1e-6);
+
+      const path = sampleChoreoPath(
+        'midnight_waltz',
+        Math.min(1, Math.max(0, s.elapsedSec / chart.durationSec)),
+        hw,
+        hl,
+        chart.durationSec,
+      );
+      const rightX = Math.cos(path.heading);
+      const rightZ = Math.sin(path.heading);
+      const latDot = (s.x - path.x) * rightX + (s.z - path.z) * rightZ;
+
+      if (s.danceMove === 'edge_left') {
+        sawEdgeLeft = true;
+        const p = s.danceMoveProgress ?? 0;
+        if (p > 0.1 && p < 0.9) sawLeftProgressSweep = true;
+        if (path.zoneKind === 'flow' && latDot < minLeftDot) minLeftDot = latDot;
+      } else if (s.danceMove === 'edge_right') {
+        sawEdgeRight = true;
+        const p = s.danceMoveProgress ?? 0;
+        if (p > 0.1 && p < 0.9) sawRightProgressSweep = true;
+        if (path.zoneKind === 'flow' && latDot > maxRightDot) maxRightDot = latDot;
+      }
+
+      if (path.zoneKind === 'spotlight') {
+        sawSpotlight = true;
+        // Track re-centered offset after initial 1.2s damping window inside spotlight
+        if (s.elapsedSec > chart.durationSec * 0.50) {
+          maxSpotlightAbsDot = Math.max(maxSpotlightAbsDot, Math.abs(latDot));
+        }
+      } else if (path.zoneKind === 'finale') {
+        sawFinale = true;
+        lastFinaleAbsDot = Math.abs(latDot);
+      }
+    }
+
+    expect(sawEdgeLeft).toBe(true);
+    expect(sawEdgeRight).toBe(true);
+    expect(sawLeftProgressSweep).toBe(true);
+    expect(sawRightProgressSweep).toBe(true);
+    expect(minLeftDot).toBeLessThan(-0.15);
+    expect(maxRightDot).toBeGreaterThan(0.15);
+    expect(sawSpotlight).toBe(true);
+    expect(maxSpotlightAbsDot).toBeLessThan(0.2);
+    expect(sawFinale).toBe(true);
+    expect(lastFinaleAbsDot).toBeLessThan(0.05);
+  });
 });
