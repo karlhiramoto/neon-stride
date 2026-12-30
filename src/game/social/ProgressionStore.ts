@@ -1,5 +1,6 @@
 import type {
   AchievementId,
+  ArcadeTrackSelection,
   FigureDifficultyId,
   FigureRoutineId,
   GameModeId,
@@ -72,6 +73,8 @@ export interface SaveDataV1 {
     reducedMotion: boolean;
     figureRoutine?: FigureRoutineId;
     figureDifficulty?: FigureDifficultyId;
+    cardioTrack?: ArcadeTrackSelection;
+    downhillTrack?: ArcadeTrackSelection;
   };
 }
 
@@ -136,6 +139,15 @@ const VALID_ROUTINES = new Set<string>([
   'ciclos_infinitos',
 ]);
 const VALID_DIFFS = new Set<string>(['showcase', 'freestyle', 'championship']);
+const VALID_ARCADE_TRACKS = new Set<string>([
+  'playlist',
+  'jungle_dnb',
+  'midnight_waltz',
+  'neon_disco',
+  'hyper_gala',
+  'dance_party',
+  'ciclos_infinitos',
+]);
 
 export function getUtcDateKey(date = new Date()): string {
   return date.toISOString().slice(0, 10);
@@ -238,6 +250,8 @@ export function createDefaultSave(): SaveDataV1 {
       reducedMotion: false,
       figureRoutine: 'midnight_waltz',
       figureDifficulty: 'showcase',
+      cardioTrack: 'playlist',
+      downhillTrack: 'playlist',
     },
   };
 }
@@ -426,6 +440,14 @@ function sanitizeSave(raw: unknown, nowUtc = getUtcDateKey()): SaveDataV1 | null
         typeof set['figureDifficulty'] === 'string' && VALID_DIFFS.has(set['figureDifficulty'])
           ? (set['figureDifficulty'] as FigureDifficultyId)
           : 'showcase',
+      cardioTrack:
+        typeof set['cardioTrack'] === 'string' && VALID_ARCADE_TRACKS.has(set['cardioTrack'])
+          ? (set['cardioTrack'] as ArcadeTrackSelection)
+          : 'playlist',
+      downhillTrack:
+        typeof set['downhillTrack'] === 'string' && VALID_ARCADE_TRACKS.has(set['downhillTrack'])
+          ? (set['downhillTrack'] as ArcadeTrackSelection)
+          : 'playlist',
     },
   };
 }

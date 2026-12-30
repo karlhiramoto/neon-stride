@@ -21,6 +21,7 @@ import type {
   SkidMarkSample,
   TrickEvent,
 } from '../core/types';
+import { sampleBeatPhaseAt } from './FigureTrackMaps';
 import type {
   MiniGameMode,
   ModeHudSnapshot,
@@ -60,6 +61,8 @@ export class DownhillBombMode implements MiniGameMode {
   private callouts: TrickEvent[] = [];
   private finished = false;
   private beatAccumSec = 0;
+  private soundtrack: { bpm: number; beatTimesSec: readonly number[] } | null = null;
+  private audioTimeSec: number | null = null;
   private skidAccum = 0;
   private slalomGatesHit = 0;
   private timeBonusSec = 0;
@@ -74,6 +77,14 @@ export class DownhillBombMode implements MiniGameMode {
     powerslideCount: 0,
     pushOrSpinCount: 0,
   };
+
+  setSoundtrack(track: { bpm: number; beatTimesSec: readonly number[] } | null): void {
+    this.soundtrack = track;
+  }
+
+  syncAudioTime(timeSec: number | null): void {
+    this.audioTimeSec = timeSec !== null && Number.isFinite(timeSec) ? Math.max(0, timeSec) : null;
+  }
 
   init(seed: number, tuning: TuningConfig): void {
     this.seed = seed >>> 0;
@@ -97,6 +108,7 @@ export class DownhillBombMode implements MiniGameMode {
     this.callouts = [];
     this.finished = false;
     this.beatAccumSec = 0;
+    this.audioTimeSec = null;
     this.skidAccum = 0;
     this.slalomGatesHit = 0;
     this.timeBonusSec = 0;
@@ -238,10 +250,36 @@ export class DownhillBombMode implements MiniGameMode {
     }
   }
 
-  private getBeatDeltaSec(): number {
+  private getActiveBpm(): number {
+    return this.soundtrack && this.audioTimeSec !== null
+      ? Math.round(this.soundtrack.bpm)
+      : DOWNHILL_BPM;
+  }
+
+  private sampleBeat(): { beatPhase: number; beatDeltaSec: number; bpm: number } {
+    if (this.soundtrack && this.audioTimeSec !== null) {
+      const bs = sampleBeatPhaseAt(
+        this.soundtrack.beatTimesSec,
+        this.audioTimeSec,
+        60 / this.soundtrack.bpm,
+      );
+      return {
+        beatPhase: bs.beatPhase,
+        beatDeltaSec: Math.min(bs.beatPhase, 1 - bs.beatPhase) * bs.beatDurSec,
+        bpm: Math.round(this.soundtrack.bpm),
+      };
+    }
     const beatPeriod = 60 / DOWNHILL_BPM;
-    const pos = this.beatAccumSec % beatPeriod;
-    return Math.min(pos, beatPeriod - pos);
+    const pos = ((this.beatAccumSec % beatPeriod) + beatPeriod) % beatPeriod;
+    return {
+      beatPhase: pos / beatPeriod,
+      beatDeltaSec: Math.min(pos, beatPeriod - pos),
+      bpm: DOWNHILL_BPM,
+    };
+  }
+
+  private getBeatDeltaSec(): number {
+    return this.sampleBeat().beatDeltaSec;
   }
 
   private getTurnWarning(): { dir: -1 | 1; severity: number } | null {
@@ -447,7 +485,7 @@ export class DownhillBombMode implements MiniGameMode {
   }
 
   getObservation(): PlaytestObservation {
-    const beatPeriod = 60 / DOWNHILL_BPM;
+    const beat = this.sampleBeat();
     const peakCurv = this.spline ? this.spline.lookaheadMaxCurvature(this.skater.s, 90) : 0;
     const hazards: HazardLookahead[] = [];
     for (const obs of this.obstacles) {
@@ -485,8 +523,8 @@ export class DownhillBombMode implements MiniGameMode {
       vy: this.skater.vy,
       upcomingCurvature: peakCurv,
       maxAbsCurvatureAhead: Math.abs(peakCurv),
-      beatDeltaSec: this.getBeatDeltaSec() % beatPeriod,
-      bpm: DOWNHILL_BPM,
+      beatDeltaSec: beat.beatDeltaSec,
+      bpm: beat.bpm,
       hazards,
     };
   }
@@ -508,7 +546,7 @@ export class DownhillBombMode implements MiniGameMode {
       ducking: this.skater.ducking,
       grounded: this.skater.grounded,
       airSpinDeg: Math.round(Math.abs((this.skater.airSpinRad * 180) / Math.PI)),
-      bpm: DOWNHILL_BPM,
+      bpm: this.getActiveBpm(),
       waveLabel: `SECTOR ${Math.min(3, this.nextSectorIdx + 1)}/3`,
       turnWarning: this.getTurnWarning(),
       sectorSplitsMs: [...this.sectorSplitsMs],
@@ -520,7 +558,7 @@ export class DownhillBombMode implements MiniGameMode {
   }
 
   getRenderSnapshot(): ModeRenderSnapshot {
-    const beatPeriod = 60 / DOWNHILL_BPM;
+    const { beatPhase } = this.sampleBeat();
     const visible: ModeObstacleRender[] = [];
     for (const obs of this.obstacles) {
       const dist = obs.s - this.skater.s;
@@ -545,7 +583,7 @@ export class DownhillBombMode implements MiniGameMode {
       obstacles: visible,
       rinkElements: [],
       skidMarks: this.skidMarks.map((m) => ({ ...m })),
-      beatPhase: (this.beatAccumSec % beatPeriod) / beatPeriod,
+      beatPhase,
       waveIndex: Math.min(2, this.nextSectorIdx),
     };
   }

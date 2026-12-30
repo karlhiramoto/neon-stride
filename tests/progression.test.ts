@@ -206,4 +206,23 @@ describe('ProgressionStore (localStorage)', () => {
     nullStore.resetAll();
     expect(nullStore.getData().credits).toBe(0);
   });
+
+  it('persists and sanitizes cardioTrack and downhillTrack soundtrack settings', () => {
+    const storage = createMemStorage();
+    const s1 = new ProgressionStore(storage);
+    expect(s1.getData().settings.cardioTrack).toBe('playlist');
+    expect(s1.getData().settings.downhillTrack).toBe('playlist');
+
+    s1.updateSettings({ cardioTrack: 'jungle_dnb', downhillTrack: 'neon_disco' });
+    const s2 = new ProgressionStore(storage);
+    expect(s2.getData().settings.cardioTrack).toBe('jungle_dnb');
+    expect(s2.getData().settings.downhillTrack).toBe('neon_disco');
+
+    const badImport = JSON.parse(s2.exportJson()) as Record<string, unknown>;
+    (badImport['settings'] as Record<string, unknown>)['cardioTrack'] = 'invalid_id';
+    (badImport['settings'] as Record<string, unknown>)['downhillTrack'] = 12345;
+    expect(s2.importJson(JSON.stringify(badImport))).toBe(true);
+    expect(s2.getData().settings.cardioTrack).toBe('playlist');
+    expect(s2.getData().settings.downhillTrack).toBe('playlist');
+  });
 });

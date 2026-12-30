@@ -123,9 +123,21 @@
       <section id="mode-carousel" class="carousel" aria-roledescription="carousel" aria-label="Skating modes">
         <div class="carousel-track" tabindex="0" role="group" aria-label="Mode cards">
           <article class="hub-mode-card" role="group" aria-roledescription="slide" aria-label="1 of 3" data-marker-name="Speed Cardio Rush">
-            <span class="mode-tag">CARDIO · 90S · 118–146 BPM</span>
+            <span class="mode-tag">CARDIO · 90S · 6 TRACKS</span>
             <h2>Speed Cardio Rush</h2>
             <p>Pump on the beat, carve hairpins, dodge laser bars, and snap-boost past 115 km/h.</p>
+            <div class="hub-track-select">
+              <label class="visually-hidden" for="sel-cardio-track">Cardio soundtrack</label>
+              <select id="sel-cardio-track" class="hub-mini-select" aria-label="Cardio soundtrack">
+                <option value="playlist" selected>Playlist · All 6 Tracks</option>
+                <option value="jungle_dnb">Energetic Jungle DnB · 180 · Databend</option>
+                <option value="midnight_waltz">Electric Bloom · 102 · Niva</option>
+                <option value="neon_disco">Midnight Run · 128 · Niva</option>
+                <option value="hyper_gala">Upbeat · 128 · Partee Citee</option>
+                <option value="dance_party">Dance Party · 128 · BoDleasons</option>
+                <option value="ciclos_infinitos">Ciclos Infinitos · 130 · Niva</option>
+              </select>
+            </div>
             <div class="hub-controls-hint hint-touch">
               <span>Drag: Carve</span>
               <span>Swipe Up: Jump</span>
@@ -189,9 +201,21 @@
           </article>
 
           <article class="hub-mode-card" role="group" aria-roledescription="slide" aria-label="3 of 3" data-marker-name="Downhill Powerslide Bomb">
-            <span class="mode-tag">DOWNHILL · 2,600M · TIME TRIAL</span>
+            <span class="mode-tag">DOWNHILL · 2,600M · 6 TRACKS</span>
             <h2>Downhill Bomb</h2>
             <p>Gravity past 95 km/h, switchback powerslides, slalom gates, and jump shortcuts.</p>
+            <div class="hub-track-select">
+              <label class="visually-hidden" for="sel-downhill-track">Downhill soundtrack</label>
+              <select id="sel-downhill-track" class="hub-mini-select" aria-label="Downhill soundtrack">
+                <option value="playlist" selected>Playlist · All 6 Tracks</option>
+                <option value="jungle_dnb">Energetic Jungle DnB · 180 · Databend</option>
+                <option value="midnight_waltz">Electric Bloom · 102 · Niva</option>
+                <option value="neon_disco">Midnight Run · 128 · Niva</option>
+                <option value="hyper_gala">Upbeat · 128 · Partee Citee</option>
+                <option value="dance_party">Dance Party · 128 · BoDleasons</option>
+                <option value="ciclos_infinitos">Ciclos Infinitos · 130 · Niva</option>
+              </select>
+            </div>
             <div class="hub-controls-hint hint-touch">
               <span>Drag: Carve</span>
               <span>Hold Down: Tuck/Slide</span>
@@ -230,6 +254,18 @@
       <div class="dialog-setting-row">
         <label for="opt-volume">Audio Volume</label>
         <input id="opt-volume" type="range" min="0" max="100" value="72" />
+      </div>
+      <div id="pause-track-row" class="dialog-setting-row" hidden>
+        <label for="opt-arcade-track">Soundtrack</label>
+        <select id="opt-arcade-track">
+          <option value="playlist">Playlist · All 6 Tracks</option>
+          <option value="jungle_dnb">Energetic Jungle DnB · 180 · Databend</option>
+          <option value="midnight_waltz">Electric Bloom · 102 · Niva</option>
+          <option value="neon_disco">Midnight Run · 128 · Niva</option>
+          <option value="hyper_gala">Upbeat · 128 · Partee Citee</option>
+          <option value="dance_party">Dance Party · 128 · BoDleasons</option>
+          <option value="ciclos_infinitos">Ciclos Infinitos · 130 · Niva</option>
+        </select>
       </div>
       <div class="dialog-setting-row">
         <label for="opt-control-mode">Mobile Controls</label>
@@ -323,6 +359,7 @@
           <li><a href="https://freemusicarchive.org/music/party-city/upbeat/upbeat-2/" target="_blank" rel="noopener noreferrer">Upbeat</a> by Partee Citee — <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></li>
           <li><a href="https://freemusicarchive.org/music/bodleasons/party-celebration-background-music/dance-energetic-party-medium-version/" target="_blank" rel="noopener noreferrer">Dance Energetic Party (Medium Version)</a> by BoDleasons — <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-ND 4.0</a></li>
           <li><a href="https://freemusicarchive.org/music/niva/single/ciclos-infinitos/" target="_blank" rel="noopener noreferrer">Ciclos Infinitos</a> by Niva — <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-ND 4.0</a></li>
+          <li><a href="https://freemusicarchive.org/music/databend/single/energetic-jungle-breakbeat-drum-bassmp3/" target="_blank" rel="noopener noreferrer">Energetic Jungle Breakbeat Drum &amp; Bass</a> by Databend — <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-ND 4.0</a></li>
         </ul>
       </details>
       <details class="dialog-data-drawer">

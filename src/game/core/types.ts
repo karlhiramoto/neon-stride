@@ -37,6 +37,10 @@ export type FigureRoutineId =
   | 'dance_party'
   | 'ciclos_infinitos';
 
+export type SoundtrackTrackId = FigureRoutineId | 'jungle_dnb';
+
+export type ArcadeTrackSelection = 'playlist' | SoundtrackTrackId;
+
 export type FigureDifficultyId = 'showcase' | 'freestyle' | 'championship';
 
 export type RhythmLane = 0 | 1 | 2 | 3;
