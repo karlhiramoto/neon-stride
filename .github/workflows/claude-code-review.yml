@@ -33,10 +33,19 @@ jobs:
 
       - name: Review pull request
         uses: anthropics/claude-code-action@v1
+        env:
+          # The action exits at Claude's first result. With background agents that is
+          # an interim "waiting for reviewers" message, so the review would be lost.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           plugin_marketplaces: 'https://github.com/anthropics/claude-plugins-official.git'
           plugins: 'code-review@claude-plugins-official'
           prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
-          # The inline-comment server only starts when it is named here.
-          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
+          # --allowedTools: the inline-comment server only starts when it is named here.
+          # --model and --append-system-prompt: on the default model, Claude skimmed
+          # the diff without running the plugin's Opus reviewers.
+          claude_args: |
+            --model opus
+            --allowedTools "mcp__github_inline_comment__create_inline_comment"
+            --append-system-prompt "Carry out every numbered step of the code-review command, in order. Launch each agent it describes with the Agent tool, on the model that step names, and never do an agent's work yourself or merge agents to save time. Wait for every agent to return its result before you move on, post a comment or finish. The only reason to stop early is one that step 1 lists."
