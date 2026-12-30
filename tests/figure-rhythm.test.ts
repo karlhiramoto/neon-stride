@@ -401,4 +401,32 @@ describe('FigureFreestyleMode (Rhythm & Dance)', () => {
     expect(sawFinale).toBe(true);
     expect(lastFinaleAbsDot).toBeLessThan(0.05);
   });
+
+  it('labels tutorial HUD as TUTORIAL · WARMUP and finishes cleanly at 24s without looping', () => {
+    const tutMode = new FigureFreestyleMode();
+    tutMode.configureRoutine('midnight_waltz', 'showcase');
+    tutMode.setTutorialPractice(true);
+    tutMode.init(42, DEFAULT_TUNING);
+
+    const tutHud = tutMode.getHudState();
+    expect(tutHud.waveLabel).toBe('TUTORIAL · WARMUP');
+    expect(tutHud.rhythm?.actLabel).toBe('TUTORIAL · WARMUP');
+
+    const maxFrames = Math.ceil(26 / FIXED_DT);
+    for (let i = 0; i < maxFrames; i += 1) {
+      tutMode.step(FIXED_DT, EMPTY_INPUT);
+      if (tutMode.isFinished()) break;
+    }
+    expect(tutMode.isFinished()).toBe(true);
+    expect(tutMode.skater.elapsedSec).toBeGreaterThanOrEqual(24);
+
+    // Non-tutorial routine starts clearly labeled Act 1
+    const act1Mode = new FigureFreestyleMode();
+    act1Mode.configureRoutine('midnight_waltz', 'showcase');
+    act1Mode.setTutorialPractice(false);
+    act1Mode.init(42, DEFAULT_TUNING);
+    const act1Hud = act1Mode.getHudState();
+    expect(act1Hud.waveLabel).toBe('ACT 1 · OPENING STEPS');
+    expect(act1Hud.rhythm?.actLabel).toBe('ACT 1 · OPENING STEPS');
+  });
 });

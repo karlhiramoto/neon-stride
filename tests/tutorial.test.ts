@@ -40,6 +40,8 @@ describe('TutorialDirector', () => {
     // Step 4: Snap boost -> celebrates -> finishes
     tut.update({ dt: FIXED_DT, skater: sk, events: [{ type: 'snap_boost', label: 'SNAP!', points: 100, timestampSec: 3 }], releasedSnapBoost: true });
     expect(tut.getSnapshot().celebrating).toBe(true);
+    expect(tut.getSnapshot().desktopHint).toBe('Warmup complete — choose your next step!');
+    expect(tut.getSnapshot().touchHint).toBe('Warmup complete — choose your next step!');
     expect(tut.getSnapshot().finished).toBe(false);
 
     for (let i = 0; i < 60; i += 1) {
