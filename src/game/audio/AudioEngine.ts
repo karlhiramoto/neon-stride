@@ -718,8 +718,9 @@ export class AudioEngine {
     }
     this.graph.musicBus.gain.setTargetAtTime(0.92, now, 0.03);
 
-    // When a real FMA MP3 is playing for Figure mode, skip the procedural synth sequencer
-    if (this.isFigureTrackPlaying()) {
+    // When a real FMA MP3 is playing (or just finished naturally before transition),
+    // skip the procedural synth sequencer so no stray note fires on song end.
+    if (this.isFigureTrackPlaying() || this.figureTrackEnded) {
       this.nextStepTime = now + 0.04;
       return;
     }

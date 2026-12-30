@@ -1512,13 +1512,18 @@ export class GameController {
       }
     }
     const nextBtn = document.getElementById('btn-next-routine');
+    const retryBtn = document.getElementById('btn-retry');
     if (nextBtn) {
       if (res.mode === 'figure') {
         const nextId = this.getNextFigureRoutine(res.figureRoutineId ?? this.selectedFigureRoutine);
         nextBtn.hidden = false;
         nextBtn.textContent = `Next: ${getFigureRoutineDef(nextId).shortLabel} →`;
+        retryBtn?.classList.remove('btn-primary');
+        retryBtn?.classList.add('btn-ghost');
       } else {
         nextBtn.hidden = true;
+        retryBtn?.classList.remove('btn-ghost');
+        retryBtn?.classList.add('btn-primary');
       }
     }
   }
