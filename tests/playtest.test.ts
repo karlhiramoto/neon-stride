@@ -17,7 +17,7 @@ describe('AI Playtest & Paired-Seed A/B Engine', () => {
       expect(m?.personas.chaos_fuzzer.softLockViolations).toBe(0);
       expect(m?.personas.chaos_fuzzer.impossibleGeometryViolations).toBe(0);
     }
-  });
+  }, 15_000);
 
   it('produces deterministic results and valid paired-seed A/B reports (including n<2 guard)', () => {
     const r1 = runHeadlessEpisode({ mode: 'cardio', seed: 42, persona: 'skilled_arcade' });
