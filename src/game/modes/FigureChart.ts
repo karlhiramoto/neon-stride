@@ -25,102 +25,112 @@ export interface FigureDifficultyDef {
   id: FigureDifficultyId;
   label: string;
   windowScale: number;
+  lookaheadScale: number;
   density: number; // 1 = showcase, 2 = freestyle, 3 = championship
   spinTapBase: number;
   axelTierBoost: number; // 0 = 360/540, 1 = 360/720, 2 = 540/1080
   holdFreq: number;
+  allowFalls: boolean;
 }
 
 export const FIGURE_ROUTINES: ReadonlyArray<FigureRoutineDef> = [
   {
     id: 'midnight_waltz',
-    label: 'Midnight Ice',
-    shortLabel: 'Midnight',
-    bpm: 116,
+    label: 'Warehouse Pulse',
+    shortLabel: 'Warehouse',
+    bpm: 96,
     durationSec: 72,
     accentPrimary: '#36f5ff',
     accentSecondary: '#b28cff',
     accentPrimaryHex: 0x36f5ff,
     accentSecondaryHex: 0xb28cff,
-    subtitle: 'Sweeping figure-8s & spirals',
+    subtitle: 'Slow industrial techno · wide edges & spirals',
   },
   {
     id: 'neon_disco',
-    label: 'Neon Disco Jam',
-    shortLabel: 'Neon Disco',
-    bpm: 126,
+    label: 'Berlin Strobe',
+    shortLabel: 'Berlin Strobe',
+    bpm: 112,
     durationSec: 72,
     accentPrimary: '#ff2bd6',
     accentSecondary: '#00e5ff',
     accentPrimaryHex: 0xff2bd6,
     accentSecondaryHex: 0x00e5ff,
-    subtitle: 'Crossovers, hydroblades & spins',
+    subtitle: 'Hypnotic club techno · hydroblades & spins',
   },
   {
     id: 'hyper_gala',
-    label: 'Hyper Gala',
-    shortLabel: 'Hyper Gala',
-    bpm: 138,
+    label: 'Reactor Core',
+    shortLabel: 'Reactor Core',
+    bpm: 126,
     durationSec: 74,
     accentPrimary: '#ffb800',
     accentSecondary: '#39ff88',
     accentPrimaryHex: 0xffb800,
     accentSecondaryHex: 0x39ff88,
-    subtitle: 'Rapid footwork & Triple Axels',
+    subtitle: 'Peak industrial rave · fast footwork & Axels',
   },
 ];
 
 export const FIGURE_DIFFICULTIES: ReadonlyArray<FigureDifficultyDef> = [
   {
     id: 'showcase',
-    label: 'Showcase',
-    windowScale: 1.32,
+    label: 'Showcase (Easy)',
+    windowScale: 1.38,
+    lookaheadScale: 1.1,
     density: 1,
     spinTapBase: 3,
     axelTierBoost: 0,
     holdFreq: 0.45,
+    allowFalls: false,
   },
   {
     id: 'freestyle',
     label: 'Freestyle',
     windowScale: 1.0,
+    lookaheadScale: 0.96,
     density: 2,
     spinTapBase: 5,
     axelTierBoost: 1,
     holdFreq: 0.55,
+    allowFalls: true,
   },
   {
     id: 'championship',
     label: 'Championship',
-    windowScale: 0.82,
+    windowScale: 0.8,
+    lookaheadScale: 0.82,
     density: 3,
     spinTapBase: 7,
     axelTierBoost: 2,
     holdFreq: 0.65,
+    allowFalls: true,
   },
 ];
 
 const DEFAULT_ROUTINE: FigureRoutineDef = {
-  id: 'neon_disco',
-  label: 'Neon Disco Jam',
-  shortLabel: 'Neon Disco',
-  bpm: 126,
+  id: 'midnight_waltz',
+  label: 'Warehouse Pulse',
+  shortLabel: 'Warehouse',
+  bpm: 96,
   durationSec: 72,
-  accentPrimary: '#ff2bd6',
-  accentSecondary: '#00e5ff',
-  accentPrimaryHex: 0xff2bd6,
-  accentSecondaryHex: 0x00e5ff,
-  subtitle: 'Crossovers, hydroblades & spins',
+  accentPrimary: '#36f5ff',
+  accentSecondary: '#b28cff',
+  accentPrimaryHex: 0x36f5ff,
+  accentSecondaryHex: 0xb28cff,
+  subtitle: 'Slow industrial techno · wide edges & spirals',
 };
 
 const DEFAULT_DIFFICULTY: FigureDifficultyDef = {
-  id: 'freestyle',
-  label: 'Freestyle',
-  windowScale: 1.0,
-  density: 2,
-  spinTapBase: 5,
-  axelTierBoost: 1,
-  holdFreq: 0.55,
+  id: 'showcase',
+  label: 'Showcase (Easy)',
+  windowScale: 1.38,
+  lookaheadScale: 1.1,
+  density: 1,
+  spinTapBase: 3,
+  axelTierBoost: 0,
+  holdFreq: 0.45,
+  allowFalls: false,
 };
 
 export function getFigureRoutineDef(id: FigureRoutineId): FigureRoutineDef {
@@ -321,8 +331,8 @@ export function generateFigureChart(
   const isDefaultDur = Math.abs(tuning.figure.durationSec - 72) < 0.01;
   const durationSec = isDefaultDur ? routine.durationSec : Math.max(8, tuning.figure.durationSec);
 
-  const leadInSec = Math.min(2.0, durationSec * 0.18);
-  const finaleLeadSec = Math.min(2.4, Math.max(1.4, beatDur * 4));
+  const leadInSec = Math.min(Math.max(2.6, beatDur * 4), durationSec * 0.22);
+  const finaleLeadSec = Math.min(2.8, Math.max(1.6, beatDur * 4));
   const finaleTimeSec = Math.max(leadInSec + beatDur * 3, durationSec - finaleLeadSec);
 
   const rawNotes: RhythmNote[] = [];
@@ -433,7 +443,7 @@ export function generateFigureChart(
       const spinDeg = Math.min(1080, spinBase + (diff.axelTierBoost >= 2 ? 180 : 0));
       const finalSpinDeg = actIndex === 2 && diff.axelTierBoost >= 1 ? Math.max(720, spinDeg) : spinDeg;
       if (!inBurstBuffer(barStart)) pushNote(stepBase, 'step', barStart, actIndex);
-      if (!inBurstBuffer(barStart + beatDur)) pushNote(stepAlt, 'step', barStart + beatDur, actIndex);
+      if (diff.density >= 2 && !inBurstBuffer(barStart + beatDur)) pushNote(stepAlt, 'step', barStart + beatDur, actIndex);
       pushNote(2, 'jump', barStart + beatDur * 2, actIndex, { spinDeg: finalSpinDeg });
       if (diff.density >= 2 && !inBurstBuffer(barStart + beatDur * 3)) {
         pushNote(stepBase, 'step', barStart + beatDur * 3, actIndex);
@@ -450,11 +460,9 @@ export function generateFigureChart(
       if (t >= finaleTimeSec - beatDur * 0.8) break;
 
       if (diff.density === 1) {
-        // Showcase: half-note sway with occasional beat-4 accent
+        // Showcase (Easy): calm 2-beat half-note sway with generous breathing room
         if (b === 0 || b === 2) {
           pushNote(b === 0 ? stepBase : stepAlt, 'step', t, actIndex);
-        } else if (b === 3 && actIndex === 2) {
-          pushNote(1, 'hold', t, actIndex, { durationSec: beatDur * 0.75, styleTag: 'spiral' });
         }
       } else if (diff.density === 2) {
         // Freestyle: crisp quarter-note groove with rhythmic eighth-note flourish in Act 3
@@ -530,6 +538,43 @@ export function generateFigureChart(
     durationSec,
     beatDurationSec: beatDur,
     notes,
+  };
+}
+
+/**
+ * Generates a calm, looping 96 BPM interactive practice chart for Figure's live tutorial drill:
+ * spaced Left/Right edges -> Spiral hold -> 360° Axel jump -> mini 3-tap Spotlight Spin Burst.
+ */
+export function generateFigureTutorialChart(tuning: TuningConfig): GeneratedFigureChart {
+  const bpm = 96;
+  const beatDur = 60 / bpm; // 0.625s per beat
+  const durationSec = 24;
+  const notes: RhythmNote[] = [
+    { id: 1, lane: 0, kind: 'step', timeSec: beatDur * 4, durationSec: 0, actIndex: 0 },
+    { id: 2, lane: 3, kind: 'step', timeSec: beatDur * 6, durationSec: 0, actIndex: 0 },
+    { id: 3, lane: 0, kind: 'step', timeSec: beatDur * 8, durationSec: 0, actIndex: 0 },
+    { id: 4, lane: 3, kind: 'step', timeSec: beatDur * 10, durationSec: 0, actIndex: 0 },
+    { id: 5, lane: 1, kind: 'hold', timeSec: beatDur * 12, durationSec: beatDur * 2.0, actIndex: 0, styleTag: 'spiral' },
+    { id: 6, lane: 2, kind: 'jump', timeSec: beatDur * 17, durationSec: 0, actIndex: 0, spinDeg: 360 },
+    { id: 7, lane: 0, kind: 'step', timeSec: beatDur * 20, durationSec: 0, actIndex: 1 },
+    { id: 8, lane: 3, kind: 'step', timeSec: beatDur * 22, durationSec: 0, actIndex: 1 },
+    { id: 9, lane: 1, kind: 'hold', timeSec: beatDur * 24, durationSec: beatDur * 2.0, actIndex: 1, styleTag: 'spiral' },
+    { id: 10, lane: 2, kind: 'jump', timeSec: beatDur * 29, durationSec: 0, actIndex: 1, spinDeg: 360 },
+    { id: 11, lane: 0, kind: 'spin_burst', timeSec: beatDur * 32, durationSec: beatDur * 4.5, actIndex: 2, targetTaps: 3 },
+  ];
+  // Scale politely if caller passes a custom short duration via tuning
+  void tuning;
+  return {
+    routineId: 'midnight_waltz',
+    difficulty: 'showcase',
+    bpm,
+    durationSec,
+    beatDurationSec: beatDur,
+    notes: notes.map((n) => ({
+      ...n,
+      timeSec: Math.round(n.timeSec * 1000) / 1000,
+      durationSec: Math.round(n.durationSec * 1000) / 1000,
+    })),
   };
 }
 

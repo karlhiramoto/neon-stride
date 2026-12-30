@@ -22,6 +22,7 @@ import type {
 import {
   auditFigureChart,
   generateFigureChart,
+  generateFigureTutorialChart,
   getFigureDifficultyDef,
   getFigureRoutineDef,
   sampleChoreoPath,
@@ -105,8 +106,9 @@ export class FigureFreestyleMode implements MiniGameMode {
   readonly spline = null;
 
   private seed = 1;
-  private routineId: FigureRoutineId = 'neon_disco';
-  private difficulty: FigureDifficultyId = 'freestyle';
+  private routineId: FigureRoutineId = 'midnight_waltz';
+  private difficulty: FigureDifficultyId = 'showcase';
+  private tutorialPractice = false;
   private chart!: GeneratedFigureChart;
   private runtimeNotes: RuntimeNote[] = [];
   private pathPoints: Array<{ x: number; z: number }> = [];
@@ -167,6 +169,14 @@ export class FigureFreestyleMode implements MiniGameMode {
     this.difficulty = difficulty;
   }
 
+  setTutorialPractice(enabled: boolean): void {
+    this.tutorialPractice = enabled;
+  }
+
+  isTutorialPractice(): boolean {
+    return this.tutorialPractice;
+  }
+
   getRoutineId(): FigureRoutineId {
     return this.routineId;
   }
@@ -175,8 +185,13 @@ export class FigureFreestyleMode implements MiniGameMode {
     return this.difficulty;
   }
 
+  private getLookaheadSec(): number {
+    const scale = this.tutorialPractice ? 1.18 : getFigureDifficultyDef(this.difficulty).lookaheadScale;
+    return this.tuning.figure.noteLookaheadSec * scale;
+  }
+
   private getTimingWindows(): { perfect: number; great: number; good: number } {
-    const scale = getFigureDifficultyDef(this.difficulty).windowScale;
+    const scale = this.tutorialPractice ? 1.65 : getFigureDifficultyDef(this.difficulty).windowScale;
     return {
       perfect: this.tuning.figure.perfectWindowSec * scale,
       great: this.tuning.figure.greatWindowSec * scale,
@@ -187,7 +202,9 @@ export class FigureFreestyleMode implements MiniGameMode {
   init(seed: number, tuning: TuningConfig): void {
     this.seed = seed >>> 0;
     this.tuning = tuning;
-    this.chart = generateFigureChart(this.routineId, this.difficulty, this.seed, tuning);
+    this.chart = this.tutorialPractice
+      ? generateFigureTutorialChart(tuning)
+      : generateFigureChart(this.routineId, this.difficulty, this.seed, tuning);
 
     const hw = tuning.figure.rinkHalfWidth;
     const hl = tuning.figure.rinkHalfLength;
@@ -418,7 +435,9 @@ export class FigureFreestyleMode implements MiniGameMode {
     this.setDanceMove('stumble', 0.42, 'STUMBLE', rn.note.lane === 0 ? -1 : 1);
     this.recordJudgment('miss', 0, rn.note.lane, 0xff3b5c);
 
-    const isFall = isFallTrigger || this.consecutiveMisses >= 4;
+    const diff = getFigureDifficultyDef(this.difficulty);
+    const allowFalls = !this.tutorialPractice && diff.allowFalls;
+    const isFall = allowFalls && (isFallTrigger || this.consecutiveMisses >= 4);
     if (isFall) {
       this.consecutiveMisses = 0;
       this.skater.wipeoutCount += 1;
@@ -431,8 +450,8 @@ export class FigureFreestyleMode implements MiniGameMode {
         speed: this.skater.speed,
         curvature: 0,
       });
-    } else if (rn.note.kind === 'jump') {
-      // Gentle Act 1/2 stumble: no wipeout slam on the ice, still deducts partial technical score
+    } else if (!this.tutorialPractice && rn.note.kind === 'jump') {
+      // Gentle stumble (no wipeout slam on the ice; still deducts partial technical score outside tutorial)
       this.missedJumpStumbles += 1;
     }
     const ev: TrickEvent = {
@@ -858,7 +877,34 @@ export class FigureFreestyleMode implements MiniGameMode {
     this.callouts = this.callouts.filter((c) => s.elapsedSec - c.timestampSec < 1.6);
 
     if (s.elapsedSec >= this.chart.durationSec) {
-      this.finished = true;
+      if (this.tutorialPractice) {
+        // Seamlessly loop the practice drill until player finishes all steps or skips
+        s.elapsedSec = 0;
+        for (const rn of this.runtimeNotes) {
+          rn.state = 'pending';
+          rn.holdProgress = 0;
+          rn.holdElapsedSec = 0;
+          rn.holdMissGraceSec = 0;
+          rn.tapsDone = 0;
+        }
+        this.consecutiveMisses = 0;
+        this.finaleAnnounced = false;
+        this.finaleTriggered = false;
+        this.callouts = [];
+        s.powersliding = false;
+        s.slideCharge = 0;
+        s.ducking = false;
+        s.spinRpm = 0;
+        s.y = 0;
+        s.grounded = true;
+        this.airJumpTimer = 0;
+        this.stumbleTimer = 0;
+        this.activeMove = 'glide';
+        this.activeMoveTimer = 0;
+        this.activeMoveLabel = 'GLIDE';
+      } else {
+        this.finished = true;
+      }
     }
 
     return {
@@ -967,7 +1013,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     for (const rn of this.runtimeNotes) {
       if (rn.state === 'hit' || rn.state === 'missed') continue;
       const delta = rn.note.timeSec - t;
-      if (delta > this.tuning.figure.noteLookaheadSec + 0.35) break;
+      if (delta > this.getLookaheadSec() + 0.35) break;
       if (delta < -windows.good - rn.note.durationSec - 0.1) continue;
       nextCues.push({
         id: rn.note.id,
@@ -1034,7 +1080,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     const remaining = Math.max(0, this.chart.durationSec - t);
     const progress01 = clamp(t / Math.max(1, this.chart.durationSec), 0, 1);
     const actIndex: 0 | 1 | 2 = progress01 < 0.35 ? 0 : progress01 < 0.7 ? 1 : 2;
-    const lookahead = this.tuning.figure.noteLookaheadSec;
+    const lookahead = this.getLookaheadSec();
     const routine = getFigureRoutineDef(this.routineId);
     const activeBurst = this.getActiveSpinBurst();
 

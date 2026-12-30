@@ -38,6 +38,17 @@
       <div id="hud-turn-warning" class="hud-turn-warning" hidden></div>
       <div id="hud-callout" class="hud-callout" aria-live="polite" hidden></div>
 
+      <aside id="tutorial-banner" class="tutorial-banner" aria-label="Interactive tutorial" hidden>
+        <div class="tutorial-meta">
+          <span id="tutorial-step-badge" class="tutorial-step-badge">PRACTICE · STEP 1 / 4</span>
+          <button id="btn-tutorial-skip" type="button" class="btn-ghost btn-compact tutorial-skip-btn">Skip Tutorial</button>
+        </div>
+        <p id="tutorial-title" class="tutorial-title" role="status" aria-live="polite"></p>
+        <p id="tutorial-hint-desktop" class="tutorial-hint hint-desktop"></p>
+        <p id="tutorial-hint-touch" class="tutorial-hint hint-touch"></p>
+        <div class="tutorial-progress-track" aria-hidden="true"><div id="tutorial-progress-fill" class="tutorial-progress-fill"></div></div>
+      </aside>
+
       <footer class="hud-bottom">
         <div class="hud-pill hud-gauge-box">
           <div class="hud-speed-row">
@@ -69,7 +80,7 @@
         </button>
         <button type="button" tabindex="-1" class="rhythm-pad rhythm-pad-2" data-rhythm-lane="2" aria-label="Axel Jump">
           <span class="rhythm-glyph" aria-hidden="true">▲</span>
-          <span class="rhythm-key">W / ↑</span>
+          <span class="rhythm-key">W/↑/Spc</span>
         </button>
         <button type="button" tabindex="-1" class="rhythm-pad rhythm-pad-3" data-rhythm-lane="3" aria-label="Right Edge step">
           <span class="rhythm-glyph" aria-hidden="true">▶</span>
@@ -127,9 +138,14 @@
               <span>Shift Slide</span>
               <span>C Duck</span>
             </div>
-            <button id="btn-play-cardio" type="button" class="btn-primary btn-cta">
-              SKATE NOW
-            </button>
+            <div class="hub-cta-row">
+              <button id="btn-play-cardio" type="button" class="btn-primary btn-cta">
+                SKATE NOW
+              </button>
+              <button id="btn-tutorial-cardio" type="button" class="btn-ghost btn-tut" aria-label="Play Speed Cardio tutorial">
+                ? Tutorial
+              </button>
+            </div>
           </article>
 
           <article class="hub-mode-card hub-mode-figure" role="group" aria-roledescription="slide" aria-label="2 of 3" data-marker-name="Figure &amp; Freestyle Jam">
@@ -139,14 +155,14 @@
             <div class="hub-figure-selects">
               <label class="visually-hidden" for="sel-figure-routine">Figure routine</label>
               <select id="sel-figure-routine" class="hub-mini-select" aria-label="Figure routine">
-                <option value="midnight_waltz">Midnight Ice · 116</option>
-                <option value="neon_disco" selected>Neon Disco · 126</option>
-                <option value="hyper_gala">Hyper Gala · 138</option>
+                <option value="midnight_waltz" selected>Warehouse Pulse · 96</option>
+                <option value="neon_disco">Berlin Strobe · 112</option>
+                <option value="hyper_gala">Reactor Core · 126</option>
               </select>
               <label class="visually-hidden" for="sel-figure-diff">Figure difficulty</label>
               <select id="sel-figure-diff" class="hub-mini-select" aria-label="Figure difficulty">
-                <option value="showcase">Showcase</option>
-                <option value="freestyle" selected>Freestyle</option>
+                <option value="showcase" selected>Showcase (Easy)</option>
+                <option value="freestyle">Freestyle</option>
                 <option value="championship">Champ</option>
               </select>
             </div>
@@ -160,9 +176,14 @@
               <span>S Hold</span>
               <span>W/Space Axel</span>
             </div>
-            <button id="btn-play-figure" type="button" class="btn-primary btn-cta">
-              ENTER RINK
-            </button>
+            <div class="hub-cta-row">
+              <button id="btn-play-figure" type="button" class="btn-primary btn-cta">
+                ENTER RINK
+              </button>
+              <button id="btn-tutorial-figure" type="button" class="btn-ghost btn-tut" aria-label="Play Figure tutorial">
+                ? Tutorial
+              </button>
+            </div>
           </article>
 
           <article class="hub-mode-card" role="group" aria-roledescription="slide" aria-label="3 of 3" data-marker-name="Downhill Powerslide Bomb">
@@ -181,9 +202,14 @@
               <span>Space Jump</span>
               <span>F Push</span>
             </div>
-            <button id="btn-play-downhill" type="button" class="btn-primary btn-cta">
-              DROP IN
-            </button>
+            <div class="hub-cta-row">
+              <button id="btn-play-downhill" type="button" class="btn-primary btn-cta">
+                DROP IN
+              </button>
+              <button id="btn-tutorial-downhill" type="button" class="btn-ghost btn-tut" aria-label="Play Downhill tutorial">
+                ? Tutorial
+              </button>
+            </div>
           </article>
         </div>
         <div class="carousel-footer">
@@ -225,6 +251,7 @@
       <p id="pause-status" class="dialog-inline-status" role="status" aria-live="polite"></p>
       <div class="dialog-actions">
         <button id="btn-resume" type="button" class="btn-primary" autofocus>Resume</button>
+        <button id="btn-pause-tutorial" type="button" class="btn-ghost">Replay Tutorial</button>
         <button id="btn-pause-restart" type="button" class="btn-ghost">Restart</button>
         <button id="btn-pause-hub" type="button" class="btn-ghost">Mode Hub</button>
       </div>

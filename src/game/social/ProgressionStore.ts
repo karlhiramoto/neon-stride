@@ -60,6 +60,7 @@ export interface SaveDataV1 {
     highestCombo: number;
   };
   achievements: AchievementId[];
+  tutorialsCompleted?: Partial<Record<GameModeId, boolean>>;
   settings: {
     mobileControl: MobileControlMode;
     tiltSensitivity: number;
@@ -219,6 +220,7 @@ export function createDefaultSave(): SaveDataV1 {
       highestCombo: 1,
     },
     achievements: [],
+    tutorialsCompleted: {},
     settings: {
       mobileControl: 'gesture',
       tiltSensitivity: 1.0,
@@ -228,8 +230,8 @@ export function createDefaultSave(): SaveDataV1 {
       haptics: true,
       bloomQuality: 'auto',
       reducedMotion: false,
-      figureRoutine: 'neon_disco',
-      figureDifficulty: 'freestyle',
+      figureRoutine: 'midnight_waltz',
+      figureDifficulty: 'showcase',
     },
   };
 }
@@ -314,6 +316,12 @@ function sanitizeSave(raw: unknown, nowUtc = getUtcDateKey()): SaveDataV1 | null
   const curStreak = Math.floor(finNum(st['currentDailyStreak'], 0));
   const longestStreak = Math.max(curStreak, Math.floor(finNum(st['longestDailyStreak'], 0)));
 
+  const rawTut = isPlainObject(obj['tutorialsCompleted']) ? obj['tutorialsCompleted'] : {};
+  const tutorialsCompleted: Partial<Record<GameModeId, boolean>> = {};
+  for (const m of ['cardio', 'figure', 'downhill'] as const) {
+    if (typeof rawTut[m] === 'boolean') tutorialsCompleted[m] = rawTut[m];
+  }
+
   return {
     schemaVersion: 1,
     credits: Math.floor(finNum(obj['credits'], def.credits, 0)),
@@ -376,6 +384,7 @@ function sanitizeSave(raw: unknown, nowUtc = getUtcDateKey()): SaveDataV1 | null
       highestCombo: Math.max(1, Math.floor(finNum(cs['highestCombo'], 1))),
     },
     achievements: [...achievements],
+    tutorialsCompleted,
     settings: {
       mobileControl:
         typeof set['mobileControl'] === 'string' && VALID_CONTROLS.has(set['mobileControl'])
@@ -400,11 +409,11 @@ function sanitizeSave(raw: unknown, nowUtc = getUtcDateKey()): SaveDataV1 | null
       figureRoutine:
         typeof set['figureRoutine'] === 'string' && VALID_ROUTINES.has(set['figureRoutine'])
           ? (set['figureRoutine'] as FigureRoutineId)
-          : 'neon_disco',
+          : 'midnight_waltz',
       figureDifficulty:
         typeof set['figureDifficulty'] === 'string' && VALID_DIFFS.has(set['figureDifficulty'])
           ? (set['figureDifficulty'] as FigureDifficultyId)
-          : 'freestyle',
+          : 'showcase',
     },
   };
 }
@@ -477,6 +486,16 @@ export class ProgressionStore {
       this.data = merged;
       this.persist();
     }
+  }
+
+  isTutorialCompleted(mode: GameModeId): boolean {
+    return Boolean(this.data.tutorialsCompleted?.[mode]);
+  }
+
+  markTutorialCompleted(mode: GameModeId): void {
+    if (!this.data.tutorialsCompleted) this.data.tutorialsCompleted = {};
+    this.data.tutorialsCompleted[mode] = true;
+    this.persist();
   }
 
   equipOrBuy(

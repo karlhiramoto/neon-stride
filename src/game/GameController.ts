@@ -39,6 +39,7 @@ import {
   TRAIL_CATALOG,
 } from './social/ProgressionStore';
 import { formatScorecardText, shareScorecardText } from './social/ShareCard';
+import { TutorialDirector } from './tutorial/TutorialDirector';
 import { closeDialogAnimated, enhanceDialog } from '../ui/DialogHelpers';
 import { initModeCarousel } from '../ui/ModeCarousel';
 import { RhythmTrackRenderer } from '../ui/RhythmTrackRenderer';
@@ -74,6 +75,7 @@ export interface AgentDebugAPI {
     elapsedSec: number;
   };
   startRun: (mode?: GameModeId, seed?: number, routineId?: FigureRoutineId, difficulty?: FigureDifficultyId) => void;
+  startTutorial: (mode?: GameModeId) => void;
   setAutopilot: (persona: BotPersonaId | null) => void;
   injectInput: (frame: Partial<InputFrame> | null) => void;
   stepFrames: (count: number) => void;
@@ -154,8 +156,17 @@ export class GameController {
   private readonly rhythmHudEl: HTMLElement | null;
   private readonly rhythmPadsEl: HTMLElement | null;
   private readonly rhythmRenderer: RhythmTrackRenderer | null;
-  private selectedFigureRoutine: FigureRoutineId = 'neon_disco';
-  private selectedFigureDifficulty: FigureDifficultyId = 'freestyle';
+  private readonly tutorial = new TutorialDirector();
+  private tutorialPrevLat = 0;
+  private tutorialLastStepIndex = -1;
+  private tutorialBannerEl: HTMLElement | null;
+  private tutorialStepBadgeEl: HTMLElement | null;
+  private tutorialTitleEl: HTMLElement | null;
+  private tutorialHintDesktopEl: HTMLElement | null;
+  private tutorialHintTouchEl: HTMLElement | null;
+  private tutorialProgressFillEl: HTMLElement | null;
+  private selectedFigureRoutine: FigureRoutineId = 'midnight_waltz';
+  private selectedFigureDifficulty: FigureDifficultyId = 'showcase';
   private activeFigureRoutine: FigureRoutineId | null = null;
   private activeFigureDifficulty: FigureDifficultyId | null = null;
   private readonly pauseDialog: HTMLDialogElement | null;
@@ -238,6 +249,12 @@ export class GameController {
     this.rhythmPadsEl = document.getElementById('rhythm-pads');
     const rhythmCanvas = document.getElementById('rhythm-canvas') as HTMLCanvasElement | null;
     this.rhythmRenderer = rhythmCanvas ? new RhythmTrackRenderer(rhythmCanvas) : null;
+    this.tutorialBannerEl = document.getElementById('tutorial-banner');
+    this.tutorialStepBadgeEl = document.getElementById('tutorial-step-badge');
+    this.tutorialTitleEl = document.getElementById('tutorial-title');
+    this.tutorialHintDesktopEl = document.getElementById('tutorial-hint-desktop');
+    this.tutorialHintTouchEl = document.getElementById('tutorial-hint-touch');
+    this.tutorialProgressFillEl = document.getElementById('tutorial-progress-fill');
     this.pauseDialog = document.getElementById('pause-dialog') as HTMLDialogElement | null;
     this.resultsDialog = document.getElementById('results-dialog') as HTMLDialogElement | null;
     this.garageDialog = document.getElementById('garage-dialog') as HTMLDialogElement | null;
@@ -375,7 +392,10 @@ export class GameController {
           elapsedSec: this.totalElapsedSec,
         }),
         startRun: (mode = 'cardio', seed = this.activeSeed, routineId, difficulty) => {
-          this.startRun(mode, seed, { routineId, difficulty });
+          this.startRun(mode, seed, { routineId, difficulty, skipTutorial: true });
+        },
+        startTutorial: (mode = 'cardio') => {
+          this.startTutorial(mode);
         },
         setAutopilot: (persona) => {
           if (!persona) {
@@ -507,6 +527,29 @@ export class GameController {
     document.getElementById('btn-play-downhill')?.addEventListener('click', () => {
       this.audio.unlock();
       this.startRun('downhill', this.isDailyMode ? getDailySeed('downhill') : this.activeSeed);
+    });
+    document.getElementById('btn-tutorial-cardio')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.startTutorial('cardio');
+    });
+    document.getElementById('btn-tutorial-figure')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.startTutorial('figure');
+    });
+    document.getElementById('btn-tutorial-downhill')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.startTutorial('downhill');
+    });
+    document.getElementById('btn-tutorial-skip')?.addEventListener('click', () => {
+      if (!this.tutorial.isActive()) return;
+      const m = this.mode.id;
+      this.tutorial.skip();
+      this.store.markTutorialCompleted(m);
+      this.startRun(m, this.activeSeed, { skipTutorial: true });
+    });
+    document.getElementById('btn-pause-tutorial')?.addEventListener('click', () => {
+      if (this.pauseDialog?.open) void closeDialogAnimated(this.pauseDialog);
+      this.startTutorial(this.mode.id);
     });
     const dailyBtn = document.getElementById('btn-daily-toggle');
     if (dailyBtn) {
@@ -738,6 +781,7 @@ export class GameController {
 
   private goToHub(): void {
     this.screen = 'hub';
+    this.tutorial.skip();
     this.scene.particles.clear();
     this.input.clearHeld();
     this.audio.setMusicTheme('default');
@@ -768,10 +812,19 @@ export class GameController {
     if (diffSel) diffSel.value = this.selectedFigureDifficulty;
   }
 
+  startTutorial(modeId: GameModeId): void {
+    this.startRun(modeId, this.activeSeed, { tutorial: true });
+  }
+
   startRun(
     modeId: GameModeId = 'cardio',
     seed = this.activeSeed,
-    opts?: { routineId?: FigureRoutineId; difficulty?: FigureDifficultyId },
+    opts?: {
+      routineId?: FigureRoutineId;
+      difficulty?: FigureDifficultyId;
+      tutorial?: boolean;
+      skipTutorial?: boolean;
+    },
   ): void {
     this.activeSeed = seed;
     this.lastResult = null;
@@ -782,6 +835,19 @@ export class GameController {
     if (this.resultsDialog?.open) {
       this.resultsDialog.removeAttribute('data-closing');
       this.resultsDialog.close();
+    }
+    const shouldRunTutorial =
+      Boolean(opts?.tutorial) ||
+      (!opts?.skipTutorial &&
+        !this.isDailyMode &&
+        !this.rivalGhost &&
+        !this.autopilot &&
+        !this.store.isTutorialCompleted(modeId));
+    if (shouldRunTutorial) {
+      this.tutorial.start(modeId);
+      this.tutorialLastStepIndex = -1;
+    } else {
+      this.tutorial.skip();
     }
     this.audio.resetSequencer();
     if (modeId === 'figure') {
@@ -803,16 +869,21 @@ export class GameController {
       this.activeFigureRoutine = routine;
       this.activeFigureDifficulty = diff;
       fig.configureRoutine(routine, diff);
+      fig.setTutorialPractice(shouldRunTutorial);
       this.mode = fig;
-      this.audio.setMusicTheme(routine);
+      this.audio.setMusicTheme(shouldRunTutorial ? 'midnight_waltz' : routine);
       this.rhythmRenderer?.reset();
     } else {
       this.activeFigureRoutine = null;
       this.activeFigureDifficulty = null;
       this.mode = modeId === 'downhill' ? new DownhillBombMode() : new SpeedCardioMode();
+      if (this.mode instanceof SpeedCardioMode) {
+        this.mode.setTutorialPractice(shouldRunTutorial);
+      }
       this.audio.setMusicTheme('default');
     }
     this.mode.init(this.activeSeed, this.tuning);
+    this.tutorialPrevLat = this.mode.skater.lateral;
     this.runUtcDate = getUtcDateKey();
     this.ghostRecorder.reset(modeId, this.activeSeed);
     this.lastGhostHash = '';
@@ -878,6 +949,11 @@ export class GameController {
       this.mode.id === 'figure' && (this.screen === 'playing' || this.screen === 'paused');
     if (this.rhythmHudEl) {
       this.rhythmHudEl.hidden = !showRhythm;
+    }
+    if (this.tutorialBannerEl) {
+      const tutOn = this.screen === 'playing' && this.tutorial.isActive();
+      this.tutorialBannerEl.hidden = !tutOn;
+      document.body.dataset['tutorial'] = tutOn ? 'true' : 'false';
     }
     if (this.padsEl) {
       const showPads =
@@ -954,7 +1030,40 @@ export class GameController {
     const out = this.mode.step(dt, inputFrame);
     const hud = this.mode.getHudState();
     const sk = this.mode.skater;
-    if (this.mode.spline) {
+    const isTutActive = this.tutorial.isActive();
+
+    if (isTutActive) {
+      // No-fail safety during guided practice drills (zero shield-outs, zero wipeout stun locks)
+      if (sk.wipeoutTimer > 0) {
+        sk.wipeoutTimer = 0;
+        sk.invulnTimer = 0.5;
+      }
+      const latDelta = sk.lateral - this.tutorialPrevLat;
+      this.tutorialPrevLat = sk.lateral;
+      const prevIdx = this.tutorial.getSnapshot().stepIndex;
+      this.tutorial.update({
+        dt,
+        skater: sk,
+        events: out.events,
+        releasedSnapBoost: out.releasedSnapBoost,
+        slalomHit: out.events.some((e) => e.type === 'slalom_gate'),
+        lateralDelta: latDelta,
+      });
+      const tutSnap = this.tutorial.getSnapshot();
+      if (tutSnap.stepIndex !== prevIdx || (tutSnap.celebrating && this.tutorialLastStepIndex !== 999)) {
+        this.audio.playSfx('perfect_push');
+        this.tutorialLastStepIndex = tutSnap.celebrating ? 999 : tutSnap.stepIndex;
+      }
+      if (tutSnap.finished && !tutSnap.skipped) {
+        this.store.markTutorialCompleted(this.mode.id);
+        this.startRun(this.mode.id, this.activeSeed, { skipTutorial: true });
+        return;
+      }
+      if (out.finished && this.mode.id !== 'figure') {
+        this.mode.init(this.activeSeed, this.tuning);
+        this.tutorialPrevLat = this.mode.skater.lateral;
+      }
+    } else if (this.mode.spline) {
       const frame = this.mode.spline.sample(sk.s);
       const wp = this.mode.spline.trackToWorld(sk.s, sk.lateral, sk.y);
       const yaw = -Math.atan2(frame.tangent.x, -frame.tangent.z);
@@ -1001,7 +1110,7 @@ export class GameController {
       }
     }
 
-    if (out.shieldHit) {
+    if (out.shieldHit && !isTutActive) {
       this.audio.playSfx('shield_hit');
       this.scene.cameraRig.triggerShake(0.42, 0.25);
       const wp = this.mode.spline?.trackToWorld(
@@ -1027,7 +1136,7 @@ export class GameController {
         9,
       );
     }
-    if (out.finished) {
+    if (out.finished && !isTutActive) {
       this.audio.playSfx('finish');
       this.lastResult = this.mode.buildResult();
       const scoreInt =
@@ -1425,6 +1534,26 @@ export class GameController {
           h.turnWarning.dir > 0 ? 'SLIDE RIGHT »»' : '«« SLIDE LEFT';
       } else {
         this.turnWarnEl.hidden = true;
+      }
+    }
+    if (this.tutorialBannerEl) {
+      const tut = this.tutorial.getSnapshot();
+      const showTut = this.screen === 'playing' && tut.active;
+      this.tutorialBannerEl.hidden = !showTut;
+      document.body.dataset['tutorial'] = showTut ? 'true' : 'false';
+      if (showTut) {
+        this.tutorialBannerEl.dataset['celebrating'] = tut.celebrating ? 'true' : 'false';
+        if (this.tutorialStepBadgeEl) {
+          this.tutorialStepBadgeEl.textContent = tut.celebrating
+            ? 'TUTORIAL COMPLETE'
+            : `PRACTICE · STEP ${tut.stepIndex + 1} / ${tut.stepCount}`;
+        }
+        if (this.tutorialTitleEl) this.tutorialTitleEl.textContent = tut.title;
+        if (this.tutorialHintDesktopEl) this.tutorialHintDesktopEl.textContent = tut.desktopHint;
+        if (this.tutorialHintTouchEl) this.tutorialHintTouchEl.textContent = tut.touchHint;
+        if (this.tutorialProgressFillEl) {
+          this.tutorialProgressFillEl.style.transform = `scaleX(${Math.max(0, Math.min(1, tut.progress01))})`;
+        }
       }
     }
   }

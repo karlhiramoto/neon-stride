@@ -1160,8 +1160,30 @@ dialog.modal-dialog.career-dialog[open]:where(:not([data-closing]))::backdrop {
   display: flex;
   flex-direction: column;
 }
-.hub-mode-card .btn-cta {
+.hub-cta-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
   margin-top: auto;
+}
+.hub-cta-row .btn-cta {
+  flex: 1 1 auto;
+  margin-top: 0;
+  padding: 0.78rem 0.9rem;
+}
+.btn-tut {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.68rem;
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  border-color: rgb(0 229 255 / 0.45);
+  color: #9ff7ff;
+}
+.btn-tut:focus-visible,
+.tutorial-skip-btn:focus-visible {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: 2px;
 }
 .hub-figure-selects {
   display: grid;
@@ -1324,10 +1346,119 @@ body[data-mode='figure'] .hud-bpm {
   }
 }
 
+/* Interactive In-Engine Tutorial Banner (live no-fail drills across all 3 modes) */
+.tutorial-banner {
+  position: fixed;
+  z-index: 11;
+  top: max(5.6rem, calc(env(safe-area-inset-top, 0px) + 5.1rem));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 27rem);
+  background: rgb(11 7 28 / 0.92);
+  border: 1.5px solid rgb(0 229 255 / 0.68);
+  border-radius: 14px;
+  padding: 0.6rem 0.85rem 0.68rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.tutorial-banner[hidden] {
+  display: none !important;
+}
+.tutorial-banner[data-celebrating='true'] {
+  border-color: var(--neon-lime);
+}
+.tutorial-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.tutorial-step-badge {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--neon-cyan);
+}
+.tutorial-skip-btn {
+  pointer-events: auto;
+  padding: 0.28rem 0.62rem;
+  font-size: 0.68rem;
+  min-block-size: 28px;
+}
+@media (pointer: coarse) {
+  .tutorial-skip-btn {
+    min-block-size: 44px;
+    padding: 0.35rem 0.78rem;
+  }
+}
+.tutorial-title {
+  margin: 0;
+  font-size: clamp(0.95rem, 0.85rem + 0.4vw, 1.12rem);
+  font-weight: 800;
+  color: #ffffff;
+}
+.tutorial-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #cfe6ff;
+  line-height: 1.3;
+}
+.tutorial-progress-track {
+  margin-top: 0.2rem;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+  overflow: hidden;
+}
+.tutorial-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--neon-cyan), var(--neon-lime));
+  transition: transform 140ms ease-out;
+}
+body[data-mode='figure'] .tutorial-banner {
+  top: max(4.75rem, calc(env(safe-area-inset-top, 0px) + 4.25rem));
+  left: max(0.85rem, env(safe-area-inset-left, 0px));
+  transform: none;
+  width: min(calc(100vw - min(280px, 27vw) - 2.6rem), 26rem);
+}
+body[data-tutorial='true'] .hud-callout {
+  top: calc(max(5.6rem, env(safe-area-inset-top, 0px) + 5.1rem) + 6.4rem);
+}
+body[data-tutorial='true'] .hud-turn-warning {
+  top: calc(max(5.6rem, env(safe-area-inset-top, 0px) + 5.1rem) + 8.8rem);
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  body[data-mode='figure'] .tutorial-banner {
+    top: calc(max(0.6rem, env(safe-area-inset-top, 0px)) + 7.2rem);
+    left: max(0.65rem, env(safe-area-inset-left, 0px));
+    right: max(0.65rem, env(safe-area-inset-right, 0px));
+    width: auto;
+    transform: none;
+  }
+  body[data-tutorial='true'][data-mode='figure'] .hud-callout {
+    top: calc(max(0.6rem, env(safe-area-inset-top, 0px)) + 14.5rem);
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  body[data-mode='figure'] .tutorial-banner {
+    top: max(4.25rem, calc(env(safe-area-inset-top, 0px) + 3.8rem));
+    left: max(0.75rem, env(safe-area-inset-left, 0px));
+    width: min(calc(100vw - min(228px, 31vw) - 2.2rem), 22rem);
+    padding: 0.45rem 0.65rem 0.5rem;
+  }
+}
+
 /* Compact Landscape Mobile (844x390): right-docked highway so skater stays 100% unobstructed */
 @media (max-height: 520px) and (orientation: landscape) {
   .rhythm-hud {
-    top: max(4.25rem, calc(env(safe-area-inset-top, 0px) + 3.85rem));
+    top: max(4.55rem, calc(env(safe-area-inset-top, 0px) + 4.05rem));
     left: auto;
     right: max(0.65rem, env(safe-area-inset-right, 0px));
     bottom: max(0.55rem, env(safe-area-inset-bottom, 0px));
@@ -1342,7 +1473,7 @@ body[data-mode='figure'] .hud-bpm {
   }
   .rhythm-pad {
     pointer-events: auto;
-    min-inline-size: 46px;
+    min-inline-size: 42px;
     min-block-size: 48px;
     padding: 0.2rem 0.15rem;
   }

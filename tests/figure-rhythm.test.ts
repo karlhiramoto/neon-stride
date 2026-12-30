@@ -6,6 +6,7 @@ import {
   FIGURE_DIFFICULTIES,
   FIGURE_ROUTINES,
   generateFigureChart,
+  generateFigureTutorialChart,
   getDailyFigureRoutine,
   sampleChoreoPath,
 } from '../src/game/modes/FigureChart';
@@ -201,5 +202,25 @@ describe('FigureFreestyleMode (Rhythm & Dance)', () => {
     mode.skater.elapsedSec = act3Jump.timeSec + 0.5;
     mode.step(FIXED_DT, EMPTY_INPUT);
     expect(mode.skater.wipeoutCount).toBe(wipesBeforeAct3 + 1);
+  });
+
+  it('uses 96/112/126 BPM industrial routines, zero wipeouts on Showcase, and valid tutorial chart', () => {
+    expect(FIGURE_ROUTINES.map((r) => r.bpm)).toEqual([96, 112, 126]);
+    const tutChart = generateFigureTutorialChart(DEFAULT_TUNING);
+    expect(tutChart.bpm).toBe(96);
+    expect(tutChart.notes.some((n) => n.kind === 'step')).toBe(true);
+    expect(tutChart.notes.some((n) => n.kind === 'hold')).toBe(true);
+    expect(tutChart.notes.some((n) => n.kind === 'jump')).toBe(true);
+    expect(tutChart.notes.some((n) => n.kind === 'spin_burst')).toBe(true);
+
+    const showcaseMode = new FigureFreestyleMode();
+    expect(showcaseMode.getRoutineId()).toBe('midnight_waltz');
+    expect(showcaseMode.getDifficulty()).toBe('showcase');
+    showcaseMode.init(42, DEFAULT_TUNING);
+    for (let i = 0; i < 60 * 73; i += 1) {
+      showcaseMode.step(FIXED_DT, EMPTY_INPUT);
+      if (showcaseMode.isFinished()) break;
+    }
+    expect(showcaseMode.skater.wipeoutCount).toBe(0);
   });
 });

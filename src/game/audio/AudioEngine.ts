@@ -61,70 +61,83 @@ const THEME_SEQUENCES: Record<MusicThemeId, ThemeSequenceData> = {
     arp: ARP_SEQ,
     pads: PAD_CHORDS,
   },
-  // Midnight Ice (116 BPM): Lush synthwave waltz ballad (Am -> F -> C -> G)
+  // Warehouse Pulse (96 BPM): Slow, dark F Phrygian industrial techno (F1 -> Gb1 -> F1 -> Eb1)
   midnight_waltz: {
     bass: [
-      55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, // A1
-      43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, // F1
-      65.41, 65.41, 65.41, 65.41, 65.41, 65.41, 65.41, 65.41, // C2
-      49.0, 49.0, 49.0, 49.0, 49.0, 49.0, 49.0, 49.0, // G1
+      43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 46.25, 43.65, // F1 -> Gb1 Phrygian tension
+      43.65, 43.65, 43.65, 43.65, 46.25, 43.65, 43.65, 43.65, // F1 hypnotic pulse
+      38.89, 38.89, 38.89, 38.89, 43.65, 38.89, 38.89, 38.89, // Eb1 heavy floor drop
+      46.25, 46.25, 46.25, 43.65, 43.65, 43.65, 38.89, 43.65, // Gb1 -> F1 industrial turnaround
     ],
     arp: [
-      220.0, 329.63, 440.0, 392.0, 329.63, 261.63, 329.63, 440.0,
-      174.61, 261.63, 349.23, 329.63, 261.63, 220.0, 261.63, 349.23,
-      261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 392.0, 523.25,
-      196.0, 246.94, 293.66, 392.0, 493.88, 392.0, 293.66, 246.94,
+      174.61, 185.0, 174.61, 261.63, 174.61, 185.0, 207.65, 174.61, // F Phrygian acid riff
+      174.61, 261.63, 185.0, 174.61, 207.65, 185.0, 174.61, 155.56,
+      155.56, 174.61, 155.56, 233.08, 174.61, 185.0, 174.61, 155.56,
+      185.0, 174.61, 261.63, 185.0, 207.65, 185.0, 174.61, 155.56,
     ],
     pads: [
-      { startStep: 0, freqs: [220.0, 261.63, 329.63] },
-      { startStep: 8, freqs: [174.61, 220.0, 261.63] },
-      { startStep: 16, freqs: [261.63, 329.63, 392.0] },
-      { startStep: 24, freqs: [196.0, 246.94, 293.66] },
+      { startStep: 0, freqs: [174.61, 261.63, 369.99] }, // Dark F Phrygian drone (F3, C4, Gb4)
+      { startStep: 16, freqs: [155.56, 233.08, 349.23] }, // Eb power drone (Eb3, Bb3, F4)
     ],
   },
-  // Neon Disco Jam (126 BPM): Tight punchy roller-disco groove (Fm -> Db -> Eb -> C)
+  // Berlin Strobe (112 BPM): Hypnotic D Phrygian club techno (D1 -> Eb1 -> A1 -> D1)
   neon_disco: {
     bass: [
-      43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, 43.65, // F1 tight sub foundation
-      34.65, 34.65, 34.65, 34.65, 34.65, 34.65, 34.65, 34.65, // Db1
-      38.89, 38.89, 38.89, 38.89, 38.89, 38.89, 38.89, 38.89, // Eb1
-      65.41, 65.41, 65.41, 65.41, 49.0, 49.0, 65.41, 49.0, // C2 syncopated turnaround
+      36.71, 36.71, 73.42, 36.71, 36.71, 36.71, 73.42, 36.71, // D1 rolling warehouse bass
+      38.89, 38.89, 77.78, 38.89, 36.71, 36.71, 73.42, 36.71, // Eb1 dark stab
+      55.0, 55.0, 55.0, 55.0, 48.99, 48.99, 55.0, 55.0, // A1 -> G1 tension
+      38.89, 38.89, 36.71, 36.71, 73.42, 36.71, 38.89, 36.71, // Eb1 -> D1 lock
     ],
     arp: [
-      174.61, 207.65, 261.63, 349.23, 261.63, 349.23, 415.3, 349.23,
-      138.59, 174.61, 207.65, 277.18, 207.65, 277.18, 349.23, 277.18,
-      155.56, 196.0, 233.08, 311.13, 233.08, 311.13, 392.0, 311.13,
-      196.0, 261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 261.63,
+      146.83, 155.56, 220.0, 146.83, 293.66, 220.0, 155.56, 146.83,
+      155.56, 233.08, 155.56, 293.66, 220.0, 155.56, 146.83, 220.0,
+      220.0, 233.08, 293.66, 220.0, 196.0, 220.0, 233.08, 196.0,
+      155.56, 146.83, 220.0, 293.66, 311.13, 293.66, 220.0, 155.56,
     ],
     pads: [
-      { startStep: 0, freqs: [174.61, 207.65, 261.63] },
-      { startStep: 8, freqs: [138.59, 174.61, 207.65] },
-      { startStep: 16, freqs: [155.56, 196.0, 233.08] },
-      { startStep: 24, freqs: [196.0, 261.63, 329.63] },
+      { startStep: 0, freqs: [146.83, 220.0, 311.13] }, // D Phrygian strobe drone
+      { startStep: 16, freqs: [196.0, 220.0, 293.66] }, // Suspended tension
     ],
   },
-  // Hyper Gala (138 BPM): Driving Olympic-gala anthem (Dm -> Bb -> C -> A)
+  // Reactor Core (126 BPM): Relentless C Phrygian industrial rave (C1 -> Db1 -> G1 -> C1)
   hyper_gala: {
     bass: [
-      36.71, 36.71, 73.42, 36.71, 36.71, 73.42, 36.71, 73.42, // D1 driving gallop
-      58.27, 58.27, 58.27, 58.27, 58.27, 58.27, 58.27, 58.27, // Bb1
-      65.41, 65.41, 65.41, 65.41, 65.41, 65.41, 65.41, 65.41, // C2
-      55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, 55.0, // A1 dominant lift
+      32.7, 65.41, 32.7, 65.41, 32.7, 32.7, 65.41, 34.65, // C1/C2 brutalist gallop
+      34.65, 69.3, 34.65, 32.7, 32.7, 65.41, 32.7, 65.41, // Db1 industrial grind
+      49.0, 49.0, 65.41, 49.0, 38.89, 38.89, 49.0, 38.89, // G1 -> Eb1 drop
+      34.65, 32.7, 65.41, 32.7, 34.65, 69.3, 32.7, 65.41, // Db1 -> C1 turbine
     ],
     arp: [
-      293.66, 349.23, 440.0, 587.33, 440.0, 349.23, 440.0, 523.25,
-      233.08, 293.66, 349.23, 466.16, 349.23, 293.66, 349.23, 466.16,
-      261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 392.0, 523.25,
-      220.0, 277.18, 329.63, 440.0, 554.37, 440.0, 329.63, 277.18,
+      130.81, 138.59, 196.0, 261.63, 196.0, 138.59, 130.81, 261.63,
+      138.59, 207.65, 277.18, 207.65, 196.0, 138.59, 130.81, 196.0,
+      196.0, 207.65, 261.63, 196.0, 155.56, 196.0, 261.63, 277.18,
+      261.63, 207.65, 196.0, 138.59, 130.81, 261.63, 277.18, 261.63,
     ],
     pads: [
-      { startStep: 0, freqs: [293.66, 349.23, 440.0] },
-      { startStep: 8, freqs: [233.08, 293.66, 349.23] },
-      { startStep: 16, freqs: [261.63, 329.63, 392.0] },
-      { startStep: 24, freqs: [220.0, 277.18, 329.63] },
+      { startStep: 0, freqs: [130.81, 196.0, 277.18] }, // C Phrygian industrial drone
+      { startStep: 16, freqs: [155.56, 196.0, 261.63] }, // C minor tension swell
     ],
   },
 };
+
+function isIndustrialTheme(theme: MusicThemeId): boolean {
+  return theme !== 'default';
+}
+
+const SAT_CURVE_CACHE = new WeakMap<BaseAudioContext, Float32Array<ArrayBuffer>>();
+
+function getSaturationCurve(ctx: BaseAudioContext): Float32Array<ArrayBuffer> {
+  const existing = SAT_CURVE_CACHE.get(ctx);
+  if (existing) return existing;
+  const n = 256;
+  const curve = new Float32Array(new ArrayBuffer(n * 4));
+  for (let i = 0; i < n; i += 1) {
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh(x * 2.6) / Math.tanh(2.6);
+  }
+  SAT_CURVE_CACHE.set(ctx, curve);
+  return curve;
+}
 
 function createNoiseBuffer(ctx: BaseAudioContext, durationSec: number): AudioBuffer {
   const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
@@ -702,6 +715,263 @@ function schedulePadChord(
   }
 }
 
+function scheduleIndustrialStep(
+  ctx: BaseAudioContext,
+  graph: MasterGraph,
+  noiseBuffer: AudioBuffer,
+  t: number,
+  step: number,
+  sixteenthSec: number,
+  layer: 1 | 2 | 3 | 4,
+  theme: MusicThemeId,
+): void {
+  const s32 = step % 32;
+  const seq = THEME_SEQUENCES[theme] ?? THEME_SEQUENCES.midnight_waltz;
+  const overdriveBoost = layer >= 4 ? 1.18 : 1.0;
+  const intensity = theme === 'hyper_gala' ? 1.0 : theme === 'neon_disco' ? 0.96 : 0.94;
+
+  // Brooding warehouse drone pad (>340 Hz stereo, deeply ducked on every kick)
+  const chord = seq.pads.find((c) => c.startStep === s32);
+  if (chord) {
+    schedulePadChord(ctx, graph.padBus, t, 16 * sixteenthSec, chord.freqs);
+  }
+
+  // Mono saturated 909-style industrial punch kick (4-on-the-floor)
+  if (s32 % 4 === 0) {
+    const kick = ctx.createOscillator();
+    const shaper = ctx.createWaveShaper();
+    const kg = ctx.createGain();
+    shaper.curve = getSaturationCurve(ctx);
+    kick.type = 'sine';
+    kick.frequency.setValueAtTime(168, t);
+    kick.frequency.exponentialRampToValueAtTime(38, t + 0.14);
+    kg.gain.setValueAtTime(0.46 * overdriveBoost * intensity, t);
+    kg.gain.exponentialRampToValueAtTime(0.001, t + Math.min(0.26, sixteenthSec * 2.1));
+    kick.connect(shaper);
+    shaper.connect(kg);
+    kg.connect(graph.musicBus);
+    kick.start(t);
+    kick.stop(t + Math.min(0.27, sixteenthSec * 2.2));
+    kick.onended = () => {
+      kick.disconnect();
+      shaper.disconnect();
+      kg.disconnect();
+    };
+
+    // Deep Berlin sidechain pump on drone pad
+    graph.padDuck.gain.cancelScheduledValues(t);
+    graph.padDuck.gain.setTargetAtTime(0.24, t, 0.0012);
+    graph.padDuck.gain.setTargetAtTime(1.0, t + 0.012, 0.11);
+  }
+
+  // Strictly mono offbeat industrial sub rumble (fills space between kicks cleanly)
+  if (s32 % 4 === 2) {
+    const rumble = ctx.createBufferSource();
+    rumble.buffer = noiseBuffer;
+    const rLp = ctx.createBiquadFilter();
+    rLp.type = 'lowpass';
+    rLp.frequency.setValueAtTime(118, t);
+    rLp.Q.setValueAtTime(1.8, t);
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.001, t);
+    rg.gain.linearRampToValueAtTime(0.32 * intensity, t + sixteenthSec * 0.45);
+    rg.gain.exponentialRampToValueAtTime(0.001, t + sixteenthSec * 1.85);
+    rumble.connect(rLp);
+    rLp.connect(rg);
+    rg.connect(graph.musicBus);
+    rumble.start(t, (s32 % 6) * 0.19, sixteenthSec * 1.9);
+    rumble.onended = () => {
+      rumble.disconnect();
+      rLp.disconnect();
+      rg.disconnect();
+    };
+  }
+
+  // Dark resonant Phrygian acid saw bass (strictly mono centered)
+  const bassFreq = seq.bass[s32] ?? 43.65;
+  const bassOsc = ctx.createOscillator();
+  const bassFilter = ctx.createBiquadFilter();
+  const bassGain = ctx.createGain();
+  bassOsc.type = 'sawtooth';
+  const accentStep = s32 % 4 === 2 || s32 % 8 === 6;
+  bassOsc.frequency.setValueAtTime(bassFreq * (accentStep && layer >= 3 ? 2 : 1), t);
+  bassFilter.type = 'lowpass';
+  bassFilter.Q.setValueAtTime(accentStep ? 5.6 : 4.2, t);
+  bassFilter.frequency.setValueAtTime(accentStep ? (layer >= 4 ? 1280 : 940) : 520, t);
+  bassFilter.frequency.exponentialRampToValueAtTime(165, t + sixteenthSec * 0.9);
+  const bassAmp = (accentStep ? 0.25 : 0.17) * overdriveBoost * intensity;
+  bassGain.gain.setValueAtTime(bassAmp, t);
+  bassGain.gain.exponentialRampToValueAtTime(0.001, t + sixteenthSec * 0.97);
+  bassOsc.connect(bassFilter);
+  bassFilter.connect(bassGain);
+  bassGain.connect(graph.musicBus);
+  bassOsc.start(t);
+  bassOsc.stop(t + sixteenthSec);
+  bassOsc.onended = () => {
+    bassOsc.disconnect();
+    bassFilter.disconnect();
+    bassGain.disconnect();
+  };
+
+  // Inharmonic metallic warehouse anvil/clang on beats 2 & 4 + syncopation
+  const isClang = s32 === 4 || s32 === 12 || s32 === 20 || s32 === 28 || (layer >= 3 && (s32 === 14 || s32 === 30));
+  if (layer >= 2 && isClang) {
+    const isMain = s32 % 8 === 4;
+    const carrier = ctx.createOscillator();
+    const mod = ctx.createOscillator();
+    const modG = ctx.createGain();
+    const bp = ctx.createBiquadFilter();
+    const cg = ctx.createGain();
+    const pan = ctx.createStereoPanner();
+    carrier.type = 'square';
+    mod.type = 'triangle';
+    carrier.frequency.setValueAtTime(isMain ? 318 : 492, t);
+    mod.frequency.setValueAtTime(isMain ? 789 : 1143, t);
+    modG.gain.setValueAtTime(isMain ? 620 : 480, t);
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(isMain ? 1650 : 2850, t);
+    bp.Q.setValueAtTime(3.2, t);
+    cg.gain.setValueAtTime((isMain ? 0.26 : 0.14) * intensity, t);
+    cg.gain.exponentialRampToValueAtTime(0.001, t + (isMain ? 0.19 : 0.11));
+    pan.pan.setValueAtTime(s32 % 16 < 8 ? -0.34 : 0.34, t);
+    mod.connect(modG);
+    modG.connect(carrier.frequency);
+    carrier.connect(bp);
+    bp.connect(cg);
+    cg.connect(pan);
+    pan.connect(graph.musicBus);
+    mod.start(t);
+    carrier.start(t);
+    const stopDur = isMain ? 0.21 : 0.12;
+    mod.stop(t + stopDur);
+    carrier.stop(t + stopDur);
+    carrier.onended = () => {
+      carrier.disconnect();
+      mod.disconnect();
+      modG.disconnect();
+      bp.disconnect();
+      cg.disconnect();
+      pan.disconnect();
+    };
+
+    // Tight gated noise crack for backbeat snap
+    if (isMain) {
+      const snNoise = ctx.createBufferSource();
+      snNoise.buffer = noiseBuffer;
+      const snHp = ctx.createBiquadFilter();
+      snHp.type = 'highpass';
+      snHp.frequency.setValueAtTime(2200, t);
+      const snG = ctx.createGain();
+      snG.gain.setValueAtTime(0.32 * intensity, t);
+      snG.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      snNoise.connect(snHp);
+      snHp.connect(snG);
+      snG.connect(graph.musicBus);
+      snNoise.start(t, (s32 % 5) * 0.11, 0.15);
+      snNoise.onended = () => {
+        snNoise.disconnect();
+        snHp.disconnect();
+        snG.disconnect();
+      };
+    }
+  }
+
+  // Crisp offbeat industrial open hat & driving 16th shaker
+  if (layer >= 2) {
+    const isOffbeatOpen = s32 % 4 === 2;
+    const hatNoise = ctx.createBufferSource();
+    hatNoise.buffer = noiseBuffer;
+    const hHp = ctx.createBiquadFilter();
+    hHp.type = 'highpass';
+    hHp.frequency.setValueAtTime(isOffbeatOpen ? 6800 : 9400, t);
+    const hPan = ctx.createStereoPanner();
+    hPan.pan.setValueAtTime(s32 % 2 === 0 ? -0.44 : 0.44, t);
+    const hG = ctx.createGain();
+    const hAmp = (isOffbeatOpen ? 0.34 : 0.18) * (layer >= 4 ? 1.18 : 1.0);
+    hG.gain.setValueAtTime(hAmp, t);
+    hG.gain.exponentialRampToValueAtTime(0.001, t + (isOffbeatOpen ? 0.11 : 0.036));
+    hatNoise.connect(hHp);
+    hHp.connect(hG);
+    hG.connect(hPan);
+    hPan.connect(graph.musicBus);
+    hatNoise.start(t, (s32 % 7) * 0.09, isOffbeatOpen ? 0.12 : 0.045);
+    hatNoise.onended = () => {
+      hatNoise.disconnect();
+      hHp.disconnect();
+      hG.disconnect();
+      hPan.disconnect();
+    };
+  }
+
+  // Layer 3+: Sharp metallic FM tick pattern
+  if (layer >= 3 && s32 % 2 === 1) {
+    const carrier = ctx.createOscillator();
+    const mod = ctx.createOscillator();
+    const modG = ctx.createGain();
+    const hp = ctx.createBiquadFilter();
+    const fg = ctx.createGain();
+    const pan = ctx.createStereoPanner();
+    carrier.type = 'square';
+    mod.type = 'square';
+    carrier.frequency.setValueAtTime(s32 % 4 === 3 ? 6120 : 8470, t);
+    mod.frequency.setValueAtTime(s32 % 4 === 3 ? 3890 : 5110, t);
+    modG.gain.setValueAtTime(1120, t);
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1500, t);
+    fg.gain.setValueAtTime(s32 % 4 === 3 ? 0.07 : 0.046, t);
+    fg.gain.exponentialRampToValueAtTime(0.001, t + 0.038);
+    pan.pan.setValueAtTime(s32 % 4 === 3 ? 0.42 : -0.42, t);
+    mod.connect(modG);
+    modG.connect(carrier.frequency);
+    carrier.connect(hp);
+    hp.connect(fg);
+    fg.connect(pan);
+    pan.connect(graph.musicBus);
+    mod.start(t);
+    carrier.start(t);
+    mod.stop(t + 0.042);
+    carrier.stop(t + 0.042);
+    carrier.onended = () => {
+      carrier.disconnect();
+      mod.disconnect();
+      modG.disconnect();
+      hp.disconnect();
+      fg.disconnect();
+      pan.disconnect();
+    };
+  }
+
+  // Layer 4: Dark industrial resonant acid lead sequence
+  if (layer >= 4) {
+    const arpFreq = seq.arp[s32] ?? 174.61;
+    const lead = ctx.createOscillator();
+    const lf = ctx.createBiquadFilter();
+    const lg = ctx.createGain();
+    const pan = ctx.createStereoPanner();
+    lead.type = 'sawtooth';
+    lead.frequency.setValueAtTime(arpFreq * 2, t);
+    lf.type = 'lowpass';
+    lf.Q.setValueAtTime(6.0, t);
+    lf.frequency.setValueAtTime(3800, t);
+    lf.frequency.exponentialRampToValueAtTime(760, t + sixteenthSec * 0.88);
+    lg.gain.setValueAtTime(0.24 * intensity, t);
+    lg.gain.exponentialRampToValueAtTime(0.002, t + sixteenthSec * 0.9);
+    pan.pan.setValueAtTime(s32 % 2 === 0 ? -0.55 : 0.55, t);
+    lead.connect(lf);
+    lf.connect(lg);
+    lg.connect(pan);
+    pan.connect(graph.musicBus);
+    lead.start(t);
+    lead.stop(t + sixteenthSec * 0.94);
+    lead.onended = () => {
+      lead.disconnect();
+      lf.disconnect();
+      lg.disconnect();
+      pan.disconnect();
+    };
+  }
+}
+
 function scheduleSynthStep(
   ctx: BaseAudioContext,
   graph: MasterGraph,
@@ -712,6 +982,10 @@ function scheduleSynthStep(
   layer: 1 | 2 | 3 | 4,
   theme: MusicThemeId = 'default',
 ): void {
+  if (isIndustrialTheme(theme)) {
+    scheduleIndustrialStep(ctx, graph, noiseBuffer, t, step, sixteenthSec, layer, theme);
+    return;
+  }
   const s32 = step % 32;
   const seq = THEME_SEQUENCES[theme] ?? THEME_SEQUENCES.default;
 
