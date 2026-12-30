@@ -30,7 +30,12 @@ export type AchievementId =
   | 'sub_two_downhill'
   | 'daily_streak_3';
 
-export type FigureRoutineId = 'midnight_waltz' | 'neon_disco' | 'hyper_gala';
+export type FigureRoutineId =
+  | 'midnight_waltz'
+  | 'neon_disco'
+  | 'hyper_gala'
+  | 'dance_party'
+  | 'ciclos_infinitos';
 
 export type FigureDifficultyId = 'showcase' | 'freestyle' | 'championship';
 

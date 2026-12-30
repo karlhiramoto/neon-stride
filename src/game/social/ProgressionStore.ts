@@ -128,7 +128,13 @@ const VALID_ACHIEVEMENTS = new Set<string>(ACHIEVEMENT_CATALOG.map((i) => i.id))
 const VALID_CONTROLS = new Set<string>(['gesture', 'tilt', 'pads']);
 const VALID_BLOOM = new Set<string>(['auto', 'high', 'low', 'off']);
 const VALID_GRADES = new Set<string>(['S+', 'S', 'A', 'B', 'C']);
-const VALID_ROUTINES = new Set<string>(['midnight_waltz', 'neon_disco', 'hyper_gala']);
+const VALID_ROUTINES = new Set<string>([
+  'midnight_waltz',
+  'neon_disco',
+  'hyper_gala',
+  'dance_party',
+  'ciclos_infinitos',
+]);
 const VALID_DIFFS = new Set<string>(['showcase', 'freestyle', 'championship']);
 
 export function getUtcDateKey(date = new Date()): string {
@@ -342,7 +348,13 @@ function sanitizeSave(raw: unknown, nowUtc = getUtcDateKey()): SaveDataV1 | null
           const rawRb = isPlainObject(pbF['routineBests']) ? pbF['routineBests'] : null;
           if (!rawRb) return {};
           const routineBests: NonNullable<SaveDataV1['personalBests']['figure']['routineBests']> = {};
-          for (const rid of ['midnight_waltz', 'neon_disco', 'hyper_gala'] as const) {
+          for (const rid of [
+            'midnight_waltz',
+            'neon_disco',
+            'hyper_gala',
+            'dance_party',
+            'ciclos_infinitos',
+          ] as const) {
             const entry = rawRb[rid];
             if (!isPlainObject(entry)) continue;
             routineBests[rid] = {

@@ -29,6 +29,7 @@ import {
   type GeneratedFigureChart,
   type RhythmNote,
 } from './FigureChart';
+import { sampleBeatPhaseAt } from './FigureTrackMaps';
 import type {
   FigureRhythmJudgmentHud,
   FigureRhythmNoteRender,
@@ -183,6 +184,27 @@ export class FigureFreestyleMode implements MiniGameMode {
 
   getDifficulty(): FigureDifficultyId {
     return this.difficulty;
+  }
+
+  /**
+   * Phase-locks song elapsed time smoothly to Web Audio's real MP3 playback clock
+   * so notes, measure lines, and dance moves never drift from the music.
+   */
+  syncAudioTime(audioTimeSec: number | null): void {
+    if (audioTimeSec === null || !Number.isFinite(audioTimeSec) || audioTimeSec < 0 || this.finished) {
+      return;
+    }
+    const clamped = clamp(audioTimeSec, 0, Math.max(0, this.chart.durationSec - 0.02));
+    // Ignore tiny backward wrap jumps in tutorial loop so wrap reset runs cleanly in step()
+    if (this.tutorialPractice && this.skater.elapsedSec > this.chart.durationSec - 1.5 && clamped < 2.0) {
+      return;
+    }
+    const err = clamped - this.skater.elapsedSec;
+    if (Math.abs(err) > 0.08) {
+      this.skater.elapsedSec = clamped;
+    } else {
+      this.skater.elapsedSec += err * 0.25;
+    }
   }
 
   private getLookaheadSec(): number {
@@ -462,10 +484,6 @@ export class FigureFreestyleMode implements MiniGameMode {
     };
     events.push(ev);
     this.pushCallout(ev);
-  }
-
-  private getBeatDuration(): number {
-    return this.chart.beatDurationSec;
   }
 
   step(dt: number, input: InputFrame): ModeStepEvents {
@@ -1004,9 +1022,9 @@ export class FigureFreestyleMode implements MiniGameMode {
   getObservation(): PlaytestObservation {
     const t = this.skater.elapsedSec;
     const windows = this.getTimingWindows();
-    const beatDur = this.getBeatDuration();
-    const pos = t % beatDur;
-    const beatDeltaSec = Math.min(pos, beatDur - pos);
+    const beatSample = sampleBeatPhaseAt(this.chart.beatTimesSec, t, this.chart.beatDurationSec);
+    const beatDur = beatSample.beatDurSec;
+    const beatDeltaSec = Math.min(beatSample.beatPhase * beatDur, (1 - beatSample.beatPhase) * beatDur);
     const activeBurst = this.getActiveSpinBurst();
 
     const nextCues: FigureRhythmCueObs[] = [];
@@ -1082,6 +1100,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     const actIndex: 0 | 1 | 2 = progress01 < 0.35 ? 0 : progress01 < 0.7 ? 1 : 2;
     const lookahead = this.getLookaheadSec();
     const routine = getFigureRoutineDef(this.routineId);
+    const beatSample = sampleBeatPhaseAt(this.chart.beatTimesSec, t, this.chart.beatDurationSec);
     const activeBurst = this.getActiveSpinBurst();
 
     const visibleNotes: FigureRhythmNoteRender[] = [];
@@ -1133,6 +1152,8 @@ export class FigureFreestyleMode implements MiniGameMode {
         songTimeSec: t,
         durationSec: this.chart.durationSec,
         beatDurationSec: this.chart.beatDurationSec,
+        beatTimesSec: this.chart.beatTimesSec,
+        beatPhase: beatSample.beatPhase,
         lookaheadSec: lookahead,
         visibleNotes,
         laneHeld: [...this.lastLaneHeld] as [boolean, boolean, boolean, boolean],
@@ -1161,7 +1182,7 @@ export class FigureFreestyleMode implements MiniGameMode {
     const progress01 = clamp(t / Math.max(1, this.chart.durationSec), 0, 1);
     const actIndex: 0 | 1 | 2 = progress01 < 0.35 ? 0 : progress01 < 0.7 ? 1 : 2;
     const routine = getFigureRoutineDef(this.routineId);
-    const beatDur = this.chart.beatDurationSec;
+    const beatSample = sampleBeatPhaseAt(this.chart.beatTimesSec, t, this.chart.beatDurationSec);
 
     const cueMarkers: FigureStageCueMarker[] = [];
     for (const rn of this.runtimeNotes) {
@@ -1241,7 +1262,7 @@ export class FigureFreestyleMode implements MiniGameMode {
       obstacles: [],
       rinkElements,
       skidMarks: this.skidMarks.map((m) => ({ ...m })),
-      beatPhase: (t % beatDur) / beatDur,
+      beatPhase: beatSample.beatPhase,
       waveIndex: actIndex,
       figureStage: {
         routineId: this.routineId,

@@ -14,9 +14,11 @@ import { InputManager } from './input/InputManager';
 import { DownhillBombMode } from './modes/DownhillBombMode';
 import {
   getDailyFigureRoutine,
+  getFigureRoutineDef,
   isValidFigureDifficultyId,
   isValidFigureRoutineId,
 } from './modes/FigureChart';
+import { FIGURE_TRACK_MAPS } from './modes/FigureTrackMaps';
 import { FigureFreestyleMode, formatNextRank } from './modes/FigureFreestyleMode';
 import type { MiniGameMode, ModeHudSnapshot } from './modes/MiniGameMode';
 import { SpeedCardioMode } from './modes/SpeedCardioMode';
@@ -517,6 +519,7 @@ export class GameController {
       if (!isValidFigureRoutineId(routineSel.value)) return;
       this.selectedFigureRoutine = routineSel.value;
       this.store.updateSettings({ figureRoutine: routineSel.value });
+      void this.audio.preloadFigureTrack(routineSel.value, this.getFigureTrackUrl(routineSel.value));
     });
     const diffSel = document.getElementById('sel-figure-diff') as HTMLSelectElement | null;
     diffSel?.addEventListener('change', () => {
@@ -779,11 +782,19 @@ export class GameController {
     });
   }
 
+  private getFigureTrackUrl(routineId: FigureRoutineId): string {
+    const map = FIGURE_TRACK_MAPS[routineId] ?? FIGURE_TRACK_MAPS.midnight_waltz;
+    const base = import.meta.env.BASE_URL || '/';
+    const norm = base.endsWith('/') ? base : `${base}/`;
+    return `${norm}audio/${map.audioFile}`;
+  }
+
   private goToHub(): void {
     this.screen = 'hub';
     this.tutorial.skip();
     this.scene.particles.clear();
     this.input.clearHeld();
+    this.audio.stopFigureTrack();
     this.audio.setMusicTheme('default');
     this.rhythmRenderer?.reset();
     this.activeFigureRoutine = null;
@@ -871,11 +882,22 @@ export class GameController {
       fig.configureRoutine(routine, diff);
       fig.setTutorialPractice(shouldRunTutorial);
       this.mode = fig;
-      this.audio.setMusicTheme(shouldRunTutorial ? 'midnight_waltz' : routine);
+      const trackId: FigureRoutineId = shouldRunTutorial ? 'midnight_waltz' : routine;
+      const routineDef = getFigureRoutineDef(trackId);
+      this.audio.setMusicTheme(trackId);
+      this.audio.startFigureTrack(trackId, this.getFigureTrackUrl(trackId), {
+        offsetSec: 0,
+        loop: shouldRunTutorial,
+        loopEndSec: shouldRunTutorial ? 24 : undefined,
+        fadeOutStartSec: shouldRunTutorial ? undefined : Math.max(0, routineDef.durationSec - 2.5),
+        fadeOutDurSec: shouldRunTutorial ? 0 : 2.5,
+        getOffsetSec: () => (this.mode instanceof FigureFreestyleMode ? this.mode.skater.elapsedSec : 0),
+      });
       this.rhythmRenderer?.reset();
     } else {
       this.activeFigureRoutine = null;
       this.activeFigureDifficulty = null;
+      this.audio.stopFigureTrack();
       this.mode = modeId === 'downhill' ? new DownhillBombMode() : new SpeedCardioMode();
       if (this.mode instanceof SpeedCardioMode) {
         this.mode.setTutorialPractice(shouldRunTutorial);
@@ -931,12 +953,16 @@ export class GameController {
     this.screen = paused ? 'paused' : 'playing';
     this.input.clearHeld();
     if (paused) {
+      this.audio.pauseFigureTrack();
       if (this.pauseDialog) {
         this.pauseDialog.removeAttribute('data-closing');
         if (!this.pauseDialog.open) this.pauseDialog.showModal();
       }
-    } else if (this.pauseDialog?.open) {
-      void closeDialogAnimated(this.pauseDialog);
+    } else {
+      this.audio.resumeFigureTrack();
+      if (this.pauseDialog?.open) {
+        void closeDialogAnimated(this.pauseDialog);
+      }
     }
     this.syncOverlays();
   }
@@ -1026,6 +1052,9 @@ export class GameController {
       return;
     }
 
+    if (this.mode instanceof FigureFreestyleMode) {
+      this.mode.syncAudioTime(this.audio.getFigureTrackTimeSec());
+    }
     const inputFrame = this.sampleInput();
     const out = this.mode.step(dt, inputFrame);
     const hud = this.mode.getHudState();
@@ -1174,6 +1203,7 @@ export class GameController {
       const resStatus = document.getElementById('results-status');
       if (resStatus) resStatus.textContent = '';
       this.screen = 'results';
+      this.audio.stopFigureTrack();
       this.scene.particles.clear();
       this.input.clearHeld();
       this.renderResults();

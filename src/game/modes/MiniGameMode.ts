@@ -46,6 +46,8 @@ export interface FigureRhythmHudState {
   songTimeSec: number;
   durationSec: number;
   beatDurationSec: number;
+  beatTimesSec?: readonly number[];
+  beatPhase?: number;
   lookaheadSec: number;
   visibleNotes: FigureRhythmNoteRender[];
   laneHeld: [boolean, boolean, boolean, boolean];

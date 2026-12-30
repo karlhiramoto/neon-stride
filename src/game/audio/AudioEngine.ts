@@ -118,6 +118,31 @@ const THEME_SEQUENCES: Record<MusicThemeId, ThemeSequenceData> = {
       { startStep: 16, freqs: [155.56, 196.0, 261.63] }, // C minor tension swell
     ],
   },
+  // Dance Party procedural fallback (when offline/headless before MP3 loads)
+  dance_party: {
+    bass: [
+      55.0, 55.0, 110.0, 55.0, 55.0, 55.0, 110.0, 55.0,
+      43.65, 43.65, 87.31, 43.65, 49.0, 49.0, 98.0, 49.0,
+      65.41, 65.41, 130.81, 65.41, 49.0, 49.0, 98.0, 49.0,
+      43.65, 43.65, 87.31, 43.65, 49.0, 49.0, 98.0, 49.0,
+    ],
+    arp: ARP_SEQ,
+    pads: PAD_CHORDS,
+  },
+  // Ciclos Infinitos procedural fallback (when offline/headless before MP3 loads)
+  ciclos_infinitos: {
+    bass: [
+      36.71, 36.71, 73.42, 36.71, 36.71, 36.71, 73.42, 36.71,
+      38.89, 38.89, 77.78, 38.89, 36.71, 36.71, 73.42, 36.71,
+      55.0, 55.0, 55.0, 55.0, 48.99, 48.99, 55.0, 55.0,
+      38.89, 38.89, 36.71, 36.71, 73.42, 36.71, 38.89, 36.71,
+    ],
+    arp: ARP_SEQ,
+    pads: [
+      { startStep: 0, freqs: [146.83, 220.0, 311.13] },
+      { startStep: 16, freqs: [196.0, 220.0, 293.66] },
+    ],
+  },
 };
 
 function isIndustrialTheme(theme: MusicThemeId): boolean {
@@ -310,6 +335,23 @@ export class AudioEngine {
   private skateStyle: SkateStyleId = 'urban_inline';
   private musicTheme: MusicThemeId = 'default';
 
+  // Real-music MP3 buffer player for Figure & Freestyle Jam
+  private readonly figureBuffers = new Map<FigureRoutineId, AudioBuffer>();
+  private readonly figureLoading = new Map<FigureRoutineId, Promise<AudioBuffer | null>>();
+  private figureSrc: AudioBufferSourceNode | null = null;
+  private figureGain: GainNode | null = null;
+  private activeFigureTrackId: FigureRoutineId | null = null;
+  private activeFigureTrackUrl: string | null = null;
+  private figureTrackStartCtxTime = 0;
+  private figureTrackStartOffsetSec = 0;
+  private figureTrackPausedOffsetSec = 0;
+  private figureTrackPaused = false;
+  private figureTrackLoop = false;
+  private figureTrackLoopEndSec = 0;
+  private figureTrackFadeOutStartSec = 0;
+  private figureTrackFadeOutDurSec = 0;
+  private figureTrackToken = 0;
+
   unlock(): void {
     if (typeof window === 'undefined') return;
     if (this.unlocked) {
@@ -405,6 +447,219 @@ export class AudioEngine {
     this.resetSequencer();
   }
 
+  private teardownFigureSource(fadeSec = 0.05): void {
+    const src = this.figureSrc;
+    const gain = this.figureGain;
+    this.figureSrc = null;
+    this.figureGain = null;
+    if (!src) {
+      try {
+        gain?.disconnect();
+      } catch {
+        // Ignore already-disconnected gain node
+      }
+      return;
+    }
+    try {
+      if (gain && this.ctx && fadeSec > 0) {
+        const now = this.ctx.currentTime;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(gain.gain.value, now);
+        gain.gain.linearRampToValueAtTime(0, now + fadeSec);
+        src.stop(now + fadeSec + 0.01);
+      } else {
+        src.stop();
+      }
+    } catch {
+      // Ignore already-stopped source
+    }
+    src.onended = () => {
+      try {
+        src.disconnect();
+        gain?.disconnect();
+      } catch {
+        // Ignore already-disconnected nodes
+      }
+    };
+  }
+
+  private spawnFigureSource(buffer: AudioBuffer, offsetSec: number): void {
+    if (!this.ctx || !this.graph) return;
+    this.teardownFigureSource(0.03);
+    const maxStart = Math.max(0, buffer.duration - 0.05);
+    const safeOffset = this.figureTrackLoop && this.figureTrackLoopEndSec > 0.2
+      ? ((offsetSec % this.figureTrackLoopEndSec) + this.figureTrackLoopEndSec) % this.figureTrackLoopEndSec
+      : Math.max(0, Math.min(maxStart, offsetSec));
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    if (this.figureTrackLoop && this.figureTrackLoopEndSec > 0.5) {
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = Math.min(buffer.duration, this.figureTrackLoopEndSec);
+    }
+
+    const gain = this.ctx.createGain();
+    const now = this.ctx.currentTime;
+    // Slight trim so commercial mastered MP3s blend cleanly with procedural SFX chimes
+    const targetGain = 0.78;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(targetGain, now + 0.06);
+
+    if (!this.figureTrackLoop && this.figureTrackFadeOutDurSec > 0.05 && this.figureTrackFadeOutStartSec > safeOffset) {
+      const fadeStartCtx = now + (this.figureTrackFadeOutStartSec - safeOffset);
+      const fadeEndCtx = fadeStartCtx + this.figureTrackFadeOutDurSec;
+      gain.gain.setValueAtTime(targetGain, fadeStartCtx);
+      gain.gain.linearRampToValueAtTime(0.0001, fadeEndCtx);
+    }
+
+    src.connect(gain);
+    gain.connect(this.graph.musicBus);
+    src.onended = () => {
+      if (this.figureSrc === src) {
+        this.figureSrc = null;
+        this.figureGain = null;
+      }
+      try {
+        src.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore already-disconnected nodes
+      }
+    };
+    src.start(now, safeOffset);
+    this.figureSrc = src;
+    this.figureGain = gain;
+    this.figureTrackStartCtxTime = now;
+    this.figureTrackStartOffsetSec = safeOffset;
+    this.figureTrackPaused = false;
+  }
+
+  private loadFigureBuffer(id: FigureRoutineId, url: string): Promise<AudioBuffer | null> {
+    const cached = this.figureBuffers.get(id);
+    if (cached) return Promise.resolve(cached);
+    const inflight = this.figureLoading.get(id);
+    if (inflight) return inflight;
+    if (!this.ctx || typeof fetch === 'undefined') return Promise.resolve(null);
+
+    const ctxRef = this.ctx;
+    const p = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+        return res.arrayBuffer();
+      })
+      .then((ab) => ctxRef.decodeAudioData(ab))
+      .then((buf) => {
+        this.figureBuffers.set(id, buf);
+        this.figureLoading.delete(id);
+        return buf;
+      })
+      .catch(() => {
+        this.figureLoading.delete(id);
+        return null;
+      });
+    this.figureLoading.set(id, p);
+    return p;
+  }
+
+  async preloadFigureTrack(id: FigureRoutineId, url: string): Promise<boolean> {
+    const buf = await this.loadFigureBuffer(id, url);
+    return buf !== null;
+  }
+
+  startFigureTrack(
+    id: FigureRoutineId,
+    url: string,
+    opts?: {
+      offsetSec?: number;
+      loop?: boolean;
+      loopEndSec?: number;
+      fadeOutStartSec?: number;
+      fadeOutDurSec?: number;
+      getOffsetSec?: () => number;
+    },
+  ): void {
+    const token = ++this.figureTrackToken;
+    this.activeFigureTrackId = id;
+    this.activeFigureTrackUrl = url;
+    this.figureTrackLoop = Boolean(opts?.loop);
+    this.figureTrackLoopEndSec = opts?.loopEndSec ?? 0;
+    this.figureTrackFadeOutStartSec = opts?.fadeOutStartSec ?? 0;
+    this.figureTrackFadeOutDurSec = opts?.fadeOutDurSec ?? 0;
+    this.figureTrackPaused = false;
+    this.figureTrackPausedOffsetSec = opts?.offsetSec ?? 0;
+
+    if (!this.ctx || !this.graph) return;
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+
+    const cached = this.figureBuffers.get(id);
+    if (cached) {
+      this.spawnFigureSource(cached, opts?.offsetSec ?? 0);
+      return;
+    }
+
+    this.teardownFigureSource(0.03);
+    void this.loadFigureBuffer(id, url).then((buf) => {
+      if (!buf || token !== this.figureTrackToken || this.figureTrackPaused) return;
+      if (this.activeFigureTrackId !== id) return;
+      const liveOffset = opts?.getOffsetSec ? opts.getOffsetSec() : (opts?.offsetSec ?? 0);
+      this.spawnFigureSource(buf, liveOffset);
+    });
+  }
+
+  pauseFigureTrack(): void {
+    if (!this.activeFigureTrackId || this.figureTrackPaused) return;
+    const t = this.getFigureTrackTimeSec();
+    if (t !== null) this.figureTrackPausedOffsetSec = t;
+    this.figureTrackPaused = true;
+    this.teardownFigureSource(0.04);
+  }
+
+  resumeFigureTrack(): void {
+    if (!this.activeFigureTrackId || !this.activeFigureTrackUrl || !this.figureTrackPaused) return;
+    this.figureTrackPaused = false;
+    const buf = this.figureBuffers.get(this.activeFigureTrackId);
+    if (buf) {
+      this.spawnFigureSource(buf, this.figureTrackPausedOffsetSec);
+    } else {
+      const id = this.activeFigureTrackId;
+      const url = this.activeFigureTrackUrl;
+      const token = ++this.figureTrackToken;
+      void this.loadFigureBuffer(id, url).then((loaded) => {
+        if (!loaded || token !== this.figureTrackToken || this.figureTrackPaused) return;
+        this.spawnFigureSource(loaded, this.figureTrackPausedOffsetSec);
+      });
+    }
+  }
+
+  stopFigureTrack(): void {
+    this.figureTrackToken += 1;
+    this.activeFigureTrackId = null;
+    this.activeFigureTrackUrl = null;
+    this.figureTrackPaused = false;
+    this.figureTrackPausedOffsetSec = 0;
+    this.figureTrackLoop = false;
+    this.figureTrackLoopEndSec = 0;
+    this.figureTrackFadeOutStartSec = 0;
+    this.figureTrackFadeOutDurSec = 0;
+    this.teardownFigureSource(0.05);
+  }
+
+  isFigureTrackPlaying(): boolean {
+    return this.figureSrc !== null && !this.figureTrackPaused;
+  }
+
+  getFigureTrackTimeSec(): number | null {
+    if (!this.ctx || !this.figureSrc || this.figureTrackPaused) return null;
+    const raw = Math.max(0, this.ctx.currentTime - this.figureTrackStartCtxTime + this.figureTrackStartOffsetSec);
+    if (this.figureTrackLoop && this.figureTrackLoopEndSec > 0.5) {
+      return raw % this.figureTrackLoopEndSec;
+    }
+    return raw;
+  }
+
   update(params: {
     dt: number;
     playing: boolean;
@@ -451,6 +706,12 @@ export class AudioEngine {
       return;
     }
     this.graph.musicBus.gain.setTargetAtTime(0.92, now, 0.03);
+
+    // When a real FMA MP3 is playing for Figure mode, skip the procedural synth sequencer
+    if (this.isFigureTrackPlaying()) {
+      this.nextStepTime = now + 0.04;
+      return;
+    }
 
     const sixteenthSec = 60 / this.bpm / 4;
     if (this.nextStepTime < now - 0.015 || this.nextStepTime > now + 0.4) {
@@ -615,6 +876,9 @@ export class AudioEngine {
   }
 
   dispose(): void {
+    this.stopFigureTrack();
+    this.figureBuffers.clear();
+    this.figureLoading.clear();
     try {
       this.rollSrc?.stop();
       this.slideSrc?.stop();
