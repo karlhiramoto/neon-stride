@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { TrackSpline } from '../core/TrackSpline';
-import type { PaletteId, SkateStyleId, SkaterState, TrailStyleId } from '../core/types';
+import { FIXED_DT, type PaletteId, type SkateStyleId, type SkaterState, type TrailStyleId } from '../core/types';
 import type { ModeObstacleRender, ModeRenderSnapshot } from '../modes/MiniGameMode';
 import { CameraRig } from './CameraRig';
 import { ParticleSystem } from './ParticleSystem';
@@ -1500,26 +1500,28 @@ export class SynthwaveScene {
       this.skaterMesh.root.position.set(0, 0, 0);
       this.skaterMesh.root.rotation.set(0, 0, 0);
       this.skaterMesh.setGroundSlope(0, 0);
-      // Drive clean wide inverted-V showcase stride (sin(pi/2)=1.0) without mutating trail buffers!
+      // Drive athletic mid-push inline showcase pose (uL ≈ 0.58: bent glide right knee, lateral left push) without mutating trails
       this.skaterMesh.updatePose(
         {
           ...skater,
           pose: 'stride',
           y: 0,
-          speed: 14,
+          speed: 20,
           grounded: true,
           ducking: false,
           powersliding: false,
           flowActive: false,
           wipeoutTimer: 0,
-          leanAngle: 0.14,
+          leanAngle: 0.08,
           airSpinRad: 0,
           totalAirSpinDeg: 0,
-          stridePhase: Math.PI * 0.5,
+          stridePhase: Math.PI * 1.16,
           slideCharge: 0,
         },
         0.35,
         false,
+        FIXED_DT,
+        true,
       );
       this.horizonGroup.position.set(0, 0, 0);
       this.groundMesh.position.y = -0.02;
@@ -1544,7 +1546,7 @@ export class SynthwaveScene {
       this.skaterMesh.root.position.set(skater.x, skater.y, skater.z);
       this.skaterMesh.root.rotation.set(0, -skater.heading, 0);
       this.skaterMesh.setGroundSlope(0, 0);
-      this.skaterMesh.updatePose(skater, snapshot.beatPhase);
+      this.skaterMesh.updatePose(skater, snapshot.beatPhase, true, dt);
       // Showcase iconic synthwave sun & mountains behind the arena skyline
       this.horizonGroup.position.set(0, -1.6, -135);
       this.groundMesh.position.y = -3.4;
@@ -1600,7 +1602,7 @@ export class SynthwaveScene {
       const yaw = Math.atan2(trackFrame.tangent.x, -trackFrame.tangent.z);
       this.skaterMesh.root.rotation.set(0, -yaw, 0);
       this.skaterMesh.setGroundSlope(trackFrame.slope, trackFrame.bankAngle);
-      this.skaterMesh.updatePose(skater, snapshot.beatPhase);
+      this.skaterMesh.updatePose(skater, snapshot.beatPhase, true, dt);
 
       // Anchor horizon 1:1 horizontally & vertically; sink canyon floor & mountains TOGETHER on steep downhill descents
       this.horizonGroup.position.set(wp.x, wp.y, wp.z);
@@ -1725,7 +1727,7 @@ export class SynthwaveScene {
       const baseScale = snapshot.mode === 'figure' ? 0.55 : 1.0;
       this.ghostMesh.setGhostOpacityScale((snapshot.mode === 'figure' ? tProx : 0.22 + 0.78 * tProx) * baseScale);
       if (params.ghostState.pose !== undefined) {
-        this.ghostMesh.applyPoseCode(params.ghostState.pose);
+        this.ghostMesh.applyPoseCode(params.ghostState.pose, elapsedSec * 5.8);
       }
     } else {
       this.ghostMesh.root.visible = false;

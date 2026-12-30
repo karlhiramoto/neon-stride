@@ -1,10 +1,26 @@
 import * as THREE from 'three';
-import type {
-  PaletteId,
-  SkateStyleId,
-  SkaterState,
-  TrailStyleId,
+import {
+  FIXED_DT,
+  type PaletteId,
+  type SkateStyleId,
+  type SkaterState,
+  type TrailStyleId,
 } from '../core/types';
+import {
+  RIG_ANKLE_HEIGHT,
+  RIG_FOREARM_LEN,
+  RIG_HIP_X,
+  RIG_HIP_Y,
+  RIG_SHIN_LEN,
+  RIG_THIGH_LEN,
+  RIG_UPPER_ARM_LEN,
+  computeGhostPose,
+  computeSkaterPose,
+  createNeutralRigPose,
+  dampSkaterRigPose,
+  groundPose,
+  type SkaterRigPose,
+} from './SkatingKinematics';
 
 export interface PaletteColors {
   primary: number;
@@ -102,12 +118,25 @@ export class SkaterMesh {
   readonly root = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly torso = new THREE.Group();
-  private readonly leftLeg = new THREE.Group();
-  private readonly rightLeg = new THREE.Group();
+  private readonly leftHip = new THREE.Group();
+  private readonly leftKnee = new THREE.Group();
+  private readonly leftAnkle = new THREE.Group();
+  private readonly rightHip = new THREE.Group();
+  private readonly rightKnee = new THREE.Group();
+  private readonly rightAnkle = new THREE.Group();
   private readonly leftArm = new THREE.Group();
+  private readonly leftElbow = new THREE.Group();
   private readonly rightArm = new THREE.Group();
+  private readonly rightElbow = new THREE.Group();
   private leftSkateGroup: THREE.Group;
   private rightSkateGroup: THREE.Group;
+  private readonly currentPose = createNeutralRigPose();
+  private readonly targetPose = createNeutralRigPose();
+  private visualStridePhase = 0;
+  private lastRawStridePhase = 0;
+  private lastStrideSide: SkaterState['strideSide'] = 1;
+  private hasStrideSample = false;
+  private pushBurst = 0;
   private readonly chargeRing: THREE.Mesh;
   private readonly shadow: THREE.Mesh | null = null;
   private readonly shadowMat: THREE.MeshBasicMaterial | null = null;
@@ -228,45 +257,88 @@ export class SkaterMesh {
     this.torso.position.set(0, 0.92, 0);
     this.body.add(this.torso);
 
-    // Arms
-    const armGeom = new THREE.BoxGeometry(0.14, 0.5, 0.14);
-    const lArmMesh = new THREE.Mesh(armGeom, this.darkMat);
-    lArmMesh.position.set(0, -0.22, 0);
-    this.leftArm.add(lArmMesh);
-    const lCuff = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.16), this.secondaryMat);
-    lCuff.position.set(0, -0.4, 0);
-    this.leftArm.add(lCuff);
+    // Articulated arms (shoulder -> elbow) with glowing cuffs
+    const upperArmGeom = new THREE.BoxGeometry(0.13, 0.27, 0.13);
+    const forearmGeom = new THREE.BoxGeometry(0.12, 0.26, 0.12);
+    const cuffGeom = new THREE.BoxGeometry(0.145, 0.075, 0.145);
+
+    const lUpperArm = new THREE.Mesh(upperArmGeom, this.darkMat);
+    lUpperArm.position.set(0, -RIG_UPPER_ARM_LEN * 0.5, 0);
+    this.leftArm.add(lUpperArm);
+    const lForearm = new THREE.Mesh(forearmGeom, this.darkMat);
+    lForearm.position.set(0, -RIG_FOREARM_LEN * 0.5, 0);
+    this.leftElbow.add(lForearm);
+    const lCuff = new THREE.Mesh(cuffGeom, this.secondaryMat);
+    lCuff.position.set(0, -0.2, 0);
+    this.leftElbow.add(lCuff);
+    this.leftElbow.position.set(0, -RIG_UPPER_ARM_LEN, 0);
+    this.leftArm.add(this.leftElbow);
     this.leftArm.position.set(-0.31, 0.5, 0);
     this.torso.add(this.leftArm);
 
-    const rArmMesh = new THREE.Mesh(armGeom, this.darkMat);
-    rArmMesh.position.set(0, -0.22, 0);
-    this.rightArm.add(rArmMesh);
-    const rCuff = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.16), this.secondaryMat);
-    rCuff.position.set(0, -0.4, 0);
-    this.rightArm.add(rCuff);
+    const rUpperArm = new THREE.Mesh(upperArmGeom, this.darkMat);
+    rUpperArm.position.set(0, -RIG_UPPER_ARM_LEN * 0.5, 0);
+    this.rightArm.add(rUpperArm);
+    const rForearm = new THREE.Mesh(forearmGeom, this.darkMat);
+    rForearm.position.set(0, -RIG_FOREARM_LEN * 0.5, 0);
+    this.rightElbow.add(rForearm);
+    const rCuff = new THREE.Mesh(cuffGeom, this.secondaryMat);
+    rCuff.position.set(0, -0.2, 0);
+    this.rightElbow.add(rCuff);
+    this.rightElbow.position.set(0, -RIG_UPPER_ARM_LEN, 0);
+    this.rightArm.add(this.rightElbow);
     this.rightArm.position.set(0.31, 0.5, 0);
     this.torso.add(this.rightArm);
 
-    // Legs + swappable skates
-    const legGeom = new THREE.BoxGeometry(0.16, 0.56, 0.18);
-    const lLegMesh = new THREE.Mesh(legGeom, this.darkMat);
-    lLegMesh.position.set(0, -0.28, 0);
-    this.leftLeg.add(lLegMesh);
-    this.leftLeg.position.set(-0.14, 0.9, 0);
-    this.leftSkateGroup = buildSkateGeometry(this.skateStyle, this.primaryMat, this.darkMat);
-    this.leftSkateGroup.position.set(0, -0.9, 0);
-    this.leftLeg.add(this.leftSkateGroup);
-    this.body.add(this.leftLeg);
+    // Articulated 3-joint legs (hip -> knee -> ankle -> skate) with cyber knee guards
+    const thighGeom = new THREE.BoxGeometry(0.165, 0.33, 0.185);
+    const shinGeom = new THREE.BoxGeometry(0.145, 0.29, 0.16);
+    const kneeCapGeom = new THREE.BoxGeometry(0.155, 0.11, 0.16);
+    const kneeBandGeom = new THREE.BoxGeometry(0.175, 0.045, 0.185);
 
-    const rLegMesh = new THREE.Mesh(legGeom, this.darkMat);
-    rLegMesh.position.set(0, -0.28, 0);
-    this.rightLeg.add(rLegMesh);
-    this.rightLeg.position.set(0.14, 0.9, 0);
+    this.leftHip.position.set(-RIG_HIP_X, RIG_HIP_Y, 0);
+    this.leftHip.rotation.order = 'ZXY';
+    const lThigh = new THREE.Mesh(thighGeom, this.darkMat);
+    lThigh.position.set(0, -RIG_THIGH_LEN * 0.5, 0);
+    this.leftHip.add(lThigh);
+    this.leftKnee.position.set(0, -RIG_THIGH_LEN, 0);
+    const lKneeCap = new THREE.Mesh(kneeCapGeom, this.darkMat);
+    lKneeCap.position.set(0, 0, -0.01);
+    const lKneeBand = new THREE.Mesh(kneeBandGeom, this.secondaryMat);
+    lKneeBand.position.set(0, 0.01, -0.005);
+    const lShin = new THREE.Mesh(shinGeom, this.darkMat);
+    lShin.position.set(0, -RIG_SHIN_LEN * 0.5, 0);
+    this.leftKnee.add(lKneeCap, lKneeBand, lShin);
+    this.leftAnkle.position.set(0, -RIG_SHIN_LEN, 0);
+    this.leftAnkle.rotation.order = 'ZXY';
+    this.leftSkateGroup = buildSkateGeometry(this.skateStyle, this.primaryMat, this.darkMat);
+    this.leftSkateGroup.position.set(0, -RIG_ANKLE_HEIGHT, 0);
+    this.leftAnkle.add(this.leftSkateGroup);
+    this.leftKnee.add(this.leftAnkle);
+    this.leftHip.add(this.leftKnee);
+    this.body.add(this.leftHip);
+
+    this.rightHip.position.set(RIG_HIP_X, RIG_HIP_Y, 0);
+    this.rightHip.rotation.order = 'ZXY';
+    const rThigh = new THREE.Mesh(thighGeom, this.darkMat);
+    rThigh.position.set(0, -RIG_THIGH_LEN * 0.5, 0);
+    this.rightHip.add(rThigh);
+    this.rightKnee.position.set(0, -RIG_THIGH_LEN, 0);
+    const rKneeCap = new THREE.Mesh(kneeCapGeom, this.darkMat);
+    rKneeCap.position.set(0, 0, -0.01);
+    const rKneeBand = new THREE.Mesh(kneeBandGeom, this.secondaryMat);
+    rKneeBand.position.set(0, 0.01, -0.005);
+    const rShin = new THREE.Mesh(shinGeom, this.darkMat);
+    rShin.position.set(0, -RIG_SHIN_LEN * 0.5, 0);
+    this.rightKnee.add(rKneeCap, rKneeBand, rShin);
+    this.rightAnkle.position.set(0, -RIG_SHIN_LEN, 0);
+    this.rightAnkle.rotation.order = 'ZXY';
     this.rightSkateGroup = buildSkateGeometry(this.skateStyle, this.primaryMat, this.darkMat);
-    this.rightSkateGroup.position.set(0, -0.9, 0);
-    this.rightLeg.add(this.rightSkateGroup);
-    this.body.add(this.rightLeg);
+    this.rightSkateGroup.position.set(0, -RIG_ANKLE_HEIGHT, 0);
+    this.rightAnkle.add(this.rightSkateGroup);
+    this.rightKnee.add(this.rightAnkle);
+    this.rightHip.add(this.rightKnee);
+    this.body.add(this.rightHip);
 
     this.root.add(this.body);
 
@@ -356,14 +428,14 @@ export class SkaterMesh {
       this.skateStyle = skate;
       this.disposeGroupGeometries(this.leftSkateGroup);
       this.disposeGroupGeometries(this.rightSkateGroup);
-      this.leftLeg.remove(this.leftSkateGroup);
-      this.rightLeg.remove(this.rightSkateGroup);
+      this.leftAnkle.remove(this.leftSkateGroup);
+      this.rightAnkle.remove(this.rightSkateGroup);
       this.leftSkateGroup = buildSkateGeometry(skate, this.primaryMat, this.darkMat);
-      this.leftSkateGroup.position.set(0, -0.9, 0);
+      this.leftSkateGroup.position.set(0, -RIG_ANKLE_HEIGHT, 0);
       this.rightSkateGroup = buildSkateGeometry(skate, this.primaryMat, this.darkMat);
-      this.rightSkateGroup.position.set(0, -0.9, 0);
-      this.leftLeg.add(this.leftSkateGroup);
-      this.rightLeg.add(this.rightSkateGroup);
+      this.rightSkateGroup.position.set(0, -RIG_ANKLE_HEIGHT, 0);
+      this.leftAnkle.add(this.leftSkateGroup);
+      this.rightAnkle.add(this.rightSkateGroup);
     }
   }
 
@@ -405,213 +477,74 @@ export class SkaterMesh {
     }
   }
 
-  applyPoseCode(poseCode: number): void {
-    let bodyY = 0;
-    let torsoPitch = 0.2;
-    let bodyYaw = 0;
-    switch (poseCode) {
-      case 5: // powerslide
-        bodyYaw = -0.95;
-        torsoPitch = 0.34;
-        bodyY = -0.18;
-        break;
-      case 6: // duck
-        torsoPitch = 0.92;
-        bodyY = -0.44;
-        break;
-      case 3: // jump
-        torsoPitch = 0.1;
-        break;
-      case 4: // spin
-        torsoPitch = 0.04;
-        break;
-      case 7: // wipeout
-        torsoPitch = -0.5;
-        bodyY = -0.28;
-        break;
-      default:
-        break;
-    }
-    this.body.position.y = bodyY;
-    this.body.rotation.set(0, bodyYaw, 0);
-    this.torso.rotation.x = torsoPitch;
+  private applyRigPose(pose: Readonly<SkaterRigPose>): void {
+    this.body.position.set(pose.pelvisX, pose.pelvisY, 0);
+    this.body.rotation.set(0, pose.bodyYaw, pose.bodyRoll);
+    this.torso.rotation.set(pose.torsoPitch, pose.torsoYaw, pose.torsoRoll);
+
+    this.leftHip.rotation.set(pose.leftLeg.hipX, pose.leftLeg.hipY, pose.leftLeg.hipZ);
+    this.leftKnee.rotation.set(pose.leftLeg.kneeX, 0, 0);
+    this.leftAnkle.rotation.set(pose.leftLeg.ankleX, 0, pose.leftLeg.ankleZ);
+
+    this.rightHip.rotation.set(pose.rightLeg.hipX, pose.rightLeg.hipY, pose.rightLeg.hipZ);
+    this.rightKnee.rotation.set(pose.rightLeg.kneeX, 0, 0);
+    this.rightAnkle.rotation.set(pose.rightLeg.ankleX, 0, pose.rightLeg.ankleZ);
+
+    this.leftArm.rotation.set(pose.leftArm.shoulderX, 0, pose.leftArm.shoulderZ);
+    this.leftElbow.rotation.set(pose.leftArm.elbowX, 0, 0);
+    this.rightArm.rotation.set(pose.rightArm.shoulderX, 0, pose.rightArm.shoulderZ);
+    this.rightElbow.rotation.set(pose.rightArm.elbowX, 0, 0);
   }
 
-  updatePose(skater: SkaterState, beatPhase: number, updateTrails = true): void {
-    const stride = Math.sin(skater.stridePhase);
-    let bodyY = 0;
-    let torsoPitch = 0.2;
-    let bodyYaw = 0;
-    let bodyRoll = skater.leanAngle;
+  applyPoseCode(poseCode: number, stridePhase = 0): void {
+    computeGhostPose(poseCode, stridePhase, this.targetPose);
+    this.applyRigPose(this.targetPose);
+  }
 
-    // Reset default limb rotations
-    let lLegX = stride * 0.45;
-    let rLegX = -stride * 0.45;
-    let lArmX = -stride * 0.55;
-    let rArmX = stride * 0.55;
-    let lArmZ = -0.18;
-    let rArmZ = 0.18;
+  updatePose(
+    skater: SkaterState,
+    beatPhase: number,
+    updateTrails = true,
+    dt = FIXED_DT,
+    snap = false,
+  ): void {
+    const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : FIXED_DT;
 
-    if (skater.mode === 'rink' && skater.danceMove) {
-      const beatBounce = Math.sin(beatPhase * Math.PI);
-      const beatSway = Math.sin(beatPhase * Math.PI * 2);
-      switch (skater.danceMove) {
-        case 'edge_left':
-        case 'edge_right': {
-          const dir = skater.danceMove === 'edge_left' ? -1 : 1;
-          bodyRoll = dir * (0.42 + beatBounce * 0.08);
-          bodyYaw = -dir * 0.28 + beatSway * 0.06;
-          torsoPitch = 0.24 + beatBounce * 0.05;
-          bodyY = -0.06 - beatBounce * 0.06;
-          lLegX = dir < 0 ? 0.25 : -0.58;
-          rLegX = dir < 0 ? -0.58 : 0.25;
-          lArmX = -0.25 - beatBounce * 0.14;
-          rArmX = -0.15 + beatBounce * 0.14;
-          lArmZ = -1.18 - beatBounce * 0.12;
-          rArmZ = 1.18 + beatBounce * 0.12;
-          break;
-        }
-        case 'spiral':
-          // Iconic arabesque spiral: near-horizontal torso, lifted trailing leg, outstretched wings
-          torsoPitch = 1.08 + beatBounce * 0.04;
-          bodyY = 0.02 - beatBounce * 0.04;
-          lLegX = 0.08;
-          rLegX = 1.25 + beatBounce * 0.08;
-          lArmX = 0.35;
-          rArmX = 0.35;
-          lArmZ = -1.32 - beatBounce * 0.1;
-          rArmZ = 1.32 + beatBounce * 0.1;
-          break;
-        case 'hydroblade':
-          // Dramatic low ice-skimming hydroblade carve
-          bodyYaw = -0.82 + beatSway * 0.05;
-          torsoPitch = 0.72 + beatBounce * 0.04;
-          bodyRoll = 0.48 + beatBounce * 0.05;
-          bodyY = -0.44 - beatBounce * 0.04;
-          lLegX = 0.75;
-          rLegX = -0.82;
-          lArmX = 0.85;
-          rArmX = -0.4;
-          lArmZ = -0.95;
-          rArmZ = 1.05;
-          break;
-        case 'axel_jump':
-          bodyYaw = skater.airSpinRad;
-          torsoPitch = 0.06;
-          lLegX = -0.18;
-          rLegX = -0.92;
-          lArmX = -0.2;
-          rArmX = -0.2;
-          lArmZ = -0.1;
-          rArmZ = 0.1;
-          break;
-        case 'spotlight_spin': {
-          bodyYaw = skater.elapsedSec * (5.5 + skater.spinRpm * 0.06);
-          const overhead = skater.spinRpm >= 220;
-          torsoPitch = overhead ? 0.04 : 0.18;
-          lLegX = -0.05;
-          rLegX = overhead ? -0.95 : -0.58;
-          lArmX = overhead ? -2.75 : -0.35;
-          rArmX = overhead ? -2.75 : -0.35;
-          lArmZ = overhead ? -0.18 : -0.78;
-          rArmZ = overhead ? 0.18 : 0.78;
-          break;
-        }
-        case 'finale_pose':
-          // Heroic Golden Finale salute lunge at center ice
-          bodyYaw = 0.35;
-          torsoPitch = -0.16;
-          bodyRoll = 0.08;
-          bodyY = -0.2;
-          lLegX = -0.48;
-          rLegX = 0.65;
-          lArmX = -2.8;
-          rArmX = 0.35;
-          lArmZ = -0.28;
-          rArmZ = 1.25;
-          break;
-        case 'stumble':
-          bodyRoll = Math.sin(skater.elapsedSec * 24) * 0.55;
-          torsoPitch = 0.32;
-          bodyY = -0.14;
-          lArmZ = -1.15;
-          rArmZ = 1.15;
-          break;
-        case 'glide':
-        default:
-          // Rhythmic knee bounce, shoulder sway & arm groove synced to the real beat!
-          torsoPitch = 0.16 + beatBounce * 0.06;
-          bodyY = -beatBounce * 0.08;
-          bodyRoll = skater.leanAngle + beatSway * 0.09;
-          bodyYaw = beatSway * 0.08;
-          lArmX = -0.18 + beatSway * 0.24;
-          rArmX = -0.18 - beatSway * 0.24;
-          lArmZ = -0.56 - beatBounce * 0.18;
-          rArmZ = 0.56 + beatBounce * 0.18;
-          break;
-      }
+    // Smoothly absorb pushTap (+PI) stride jumps into an explosive visual power-push surge
+    if (snap || !this.hasStrideSample) {
+      this.visualStridePhase = skater.stridePhase;
+      this.lastRawStridePhase = skater.stridePhase;
+      this.lastStrideSide = skater.strideSide;
+      this.hasStrideSample = true;
+      this.pushBurst = 0;
     } else {
-      switch (skater.pose) {
-        case 'powerslide':
-          bodyYaw = -skater.powerslideDir * 1.18;
-          torsoPitch = 0.34;
-          bodyY = -0.18;
-          lLegX = 0.45;
-          rLegX = -0.35;
-          lArmX = -0.25;
-          rArmX = 0.25;
-          lArmZ = -0.75;
-          rArmZ = 0.75;
-          break;
-        case 'duck':
-          torsoPitch = 0.92;
-          bodyY = -0.44;
-          lLegX = 0.35;
-          rLegX = -0.35;
-          lArmX = 0.9;
-          rArmX = 0.9;
-          break;
-        case 'jump':
-          torsoPitch = 0.1;
-          lLegX = -0.65;
-          rLegX = -0.45;
-          lArmZ = -0.85;
-          rArmZ = 0.85;
-          break;
-        case 'spin':
-          bodyYaw = skater.airSpinRad;
-          torsoPitch = 0.04;
-          lLegX = -0.25;
-          rLegX = -0.85;
-          lArmZ = -0.12;
-          rArmZ = 0.12;
-          break;
-        case 'wipeout':
-          bodyRoll = Math.sin(skater.elapsedSec * 16) * 1.1;
-          torsoPitch = -0.5;
-          bodyY = -0.28;
-          lArmZ = -1.2;
-          rArmZ = 1.2;
-          break;
-        case 'carve':
-          torsoPitch = 0.3;
-          bodyY = -0.05;
-          lArmZ = -0.4;
-          rArmZ = 0.4;
-          break;
-        case 'stride':
-        default:
-          break;
+      const rawDelta = skater.stridePhase - this.lastRawStridePhase;
+      // strideSide flips only on pushTap, so long frame skips are never mistaken for a push
+      const pushed = skater.strideSide !== this.lastStrideSide;
+      this.lastRawStridePhase = skater.stridePhase;
+      this.lastStrideSide = skater.strideSide;
+      if (rawDelta < 0) {
+        // Phase only runs backwards when a new run resets the skater
+        this.visualStridePhase = skater.stridePhase;
+        this.pushBurst = 0;
+      } else if (pushed) {
+        this.pushBurst = 1.0;
+        this.visualStridePhase += Math.max(0, rawDelta - Math.PI) + 0.55;
+      } else {
+        this.visualStridePhase += rawDelta;
       }
+      this.pushBurst = Math.max(0, this.pushBurst - safeDt * 2.8);
     }
 
-    this.body.position.y = bodyY;
-    this.body.rotation.set(0, bodyYaw, bodyRoll);
-    this.torso.rotation.x = torsoPitch;
-    this.leftLeg.rotation.x = lLegX;
-    this.rightLeg.rotation.x = rLegX;
-    this.leftArm.rotation.set(lArmX, 0, lArmZ);
-    this.rightArm.rotation.set(rArmX, 0, rArmZ);
+    computeSkaterPose(skater, beatPhase, this.visualStridePhase, this.pushBurst, this.targetPose);
+    const directYaw =
+      skater.pose === 'spin' ||
+      skater.danceMove === 'axel_jump' ||
+      skater.danceMove === 'spotlight_spin';
+    dampSkaterRigPose(this.currentPose, this.targetPose, safeDt, snap, directYaw);
+    // Blending joint angles and pelvis height separately drifts off the ground, so solve contact again
+    if (skater.grounded) groundPose(this.currentPose);
+    this.applyRigPose(this.currentPose);
 
     // Update diegetic ring beneath skater (landing alignment / slide charge / flow / beat pulse)
     if (!this.isGhost) {
@@ -676,12 +609,16 @@ export class SkaterMesh {
         this.shadowMat.opacity = 0.42 * heightFade;
       }
 
-      // Update world-space wheel ribbon trails in place (zero per-frame alloc)
+      // Update 3D world-space wheel ribbon trails from actual articulated skates (zero per-frame alloc)
       if (updateTrails) {
-        this.scratchFootL.set(-0.18, 0.06, 0.12);
-        this.scratchFootR.set(0.18, 0.06, 0.12);
-        this.root.localToWorld(this.scratchFootL);
-        this.root.localToWorld(this.scratchFootR);
+        this.root.updateMatrixWorld(true);
+        this.scratchFootL.set(0, 0.055, 0.06);
+        this.scratchFootR.set(0, 0.055, 0.06);
+        this.leftSkateGroup.localToWorld(this.scratchFootL);
+        this.rightSkateGroup.localToWorld(this.scratchFootR);
+        const minY = this.root.position.y - skater.y + 0.05;
+        if (this.scratchFootL.y < minY) this.scratchFootL.y = minY;
+        if (this.scratchFootR.y < minY) this.scratchFootR.y = minY;
 
         const recycledL = this.trailPointsL.pop();
         if (recycledL) {
