@@ -251,9 +251,10 @@ function rawChoreoPoint(
   const rx = Math.max(4, hw - 3.6);
   const rz = Math.max(3.5, hl - 3.1);
 
+  const finaleStartU = Math.max(0.87, 1 - 10.0 / Math.max(20, durationSec));
   const actIndex: 0 | 1 | 2 = u < 0.35 ? 0 : u < 0.70 ? 1 : 2;
   let zoneKind: 'flow' | 'spotlight' | 'finale' = 'flow';
-  if (u >= 0.88) zoneKind = 'finale';
+  if (u >= finaleStartU) zoneKind = 'finale';
   else if ((u >= 0.48 && u <= 0.57) || (u >= 0.77 && u <= 0.85)) zoneKind = 'spotlight';
 
   // Scale rink loop phase proportionally for full 3-4 min songs so auto-glide stays lively
@@ -313,7 +314,6 @@ function rawChoreoPoint(
 
   // Graceful spiraling finish directly onto center ice (0, 0) for the Golden Finale Pose
   // Scaled to wall-clock seconds so 4-minute songs don't park at center ice for 5+ seconds.
-  const finaleStartU = Math.max(0.87, 1 - 10.0 / Math.max(20, durationSec));
   const finaleHoldU = Math.max(finaleStartU + 0.01, Math.min(0.996, 1 - 1.5 / Math.max(20, durationSec)));
   if (u > finaleStartU) {
     const finT = smoothstep((u - finaleStartU) / (finaleHoldU - finaleStartU));
