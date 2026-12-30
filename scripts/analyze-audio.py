@@ -108,18 +108,26 @@ def analyze(path: Path) -> dict:
         else:
             silent_run = 0
 
-    # Honest loop-seam diagnostics
-    seam_delta = abs(left[0] - left[-1])
+    # Honest dual-channel (worst of L/R) loop-seam diagnostics
+    seam_delta_l = abs(left[0] - left[-1])
+    seam_delta_r = abs(right[0] - right[-1])
+    seam_delta = max(seam_delta_l, seam_delta_r)
     if n >= 2:
-        diffs = sorted(abs(left[i + 1] - left[i]) for i in range(min(n - 1, 20000)))
-        median_diff = max(1e-6, diffs[len(diffs) // 2])
+        diffs_l = sorted(abs(left[i + 1] - left[i]) for i in range(min(n - 1, 20000)))
+        diffs_r = sorted(abs(right[i + 1] - right[i]) for i in range(min(n - 1, 20000)))
+        med_l = max(1e-6, diffs_l[len(diffs_l) // 2])
+        med_r = max(1e-6, diffs_r[len(diffs_r) // 2])
+        slope_ratio = max(seam_delta_l / med_l, seam_delta_r / med_r)
     else:
-        median_diff = 1e-6
-    slope_ratio = seam_delta / median_diff
-    tail_win = max(1, int(sr * 0.02))
-    head_rms = math.sqrt(sum(x * x for x in left[:tail_win]) / tail_win)
-    tail_rms = math.sqrt(sum(x * x for x in left[-tail_win:]) / tail_win)
-    boundary_dip_db = 20.0 * math.log10(max(1e-6, tail_rms) / max(1e-6, head_rms))
+        slope_ratio = 0.0
+    tail_win = max(1, min(n, int(sr * 0.02)))
+    head_rms_l = math.sqrt(sum(x * x for x in left[:tail_win]) / tail_win)
+    tail_rms_l = math.sqrt(sum(x * x for x in left[-tail_win:]) / tail_win)
+    head_rms_r = math.sqrt(sum(x * x for x in right[:tail_win]) / tail_win)
+    tail_rms_r = math.sqrt(sum(x * x for x in right[-tail_win:]) / tail_win)
+    dip_l = 20.0 * math.log10(max(1e-6, tail_rms_l) / max(1e-6, head_rms_l))
+    dip_r = 20.0 * math.log10(max(1e-6, tail_rms_r) / max(1e-6, head_rms_r))
+    boundary_dip_db = min(dip_l, dip_r)
 
     return {
         "file": path.name,

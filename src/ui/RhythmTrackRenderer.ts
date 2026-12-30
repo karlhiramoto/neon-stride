@@ -86,7 +86,7 @@ export class RhythmTrackRenderer {
           : state.lastJudgment.label === 'great'
             ? '#00e5ff'
             : state.lastJudgment.label === 'good'
-              ? '#39ff88'
+              ? '#b28cff'
               : '#ff3b5c';
       if (!reducedMotion) {
         this.ripples.push({
@@ -121,7 +121,7 @@ export class RhythmTrackRenderer {
 
     const compact = h < 220;
     const hitY = h - (compact ? 22 : 34);
-    const topY = compact ? 10 : 28;
+    const topY = compact ? 8 : 10;
     const travelPx = Math.max(40, hitY - topY);
     const lookahead = Math.max(0.6, state.lookaheadSec);
     const laneW = w / 4;
@@ -172,11 +172,6 @@ export class RhythmTrackRenderer {
       ctx.lineTo(w, by);
       ctx.stroke();
     }
-
-    // Outer glowing highway borders
-    ctx.strokeStyle = 'rgba(0, 229, 255, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(1, 1, w - 2, h - 2);
 
     // Hit line & receptor rings
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
@@ -314,10 +309,15 @@ export class RhythmTrackRenderer {
       ctx.restore();
     }
 
-    // End scrolling lane clip before drawing header & judgment badge
+    // End scrolling lane clip before drawing outer border, banner & judgment pill
     ctx.restore();
 
-    // Active Spotlight Spin Burst banner
+    // Outer glowing highway border (drawn unclipped so top edge is crisp)
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w - 2, h - 2);
+
+    // Active Spotlight Spin Burst banner (no persistent title banner — maximizes note lookahead!)
     if (state.activeSpinBurst) {
       const b = state.activeSpinBurst;
       ctx.save();
@@ -328,17 +328,6 @@ export class RhythmTrackRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`TAP ANY! ${b.tapsDone}/${b.targetTaps}`, w * 0.5, compact ? 13 : 15);
-      ctx.restore();
-    } else if (!compact) {
-      // Clean routine header bar with solid backing so notes never collide behind text
-      ctx.save();
-      ctx.fillStyle = 'rgba(9, 5, 26, 0.92)';
-      ctx.fillRect(2, 2, w - 4, topY - 2);
-      ctx.fillStyle = 'rgba(220, 232, 255, 0.85)';
-      ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`${state.routineLabel.toUpperCase()} · ${state.difficulty.toUpperCase()}`, w * 0.5, topY * 0.5);
       ctx.restore();
     }
 

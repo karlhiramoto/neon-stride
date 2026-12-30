@@ -1114,10 +1114,10 @@ dialog.modal-dialog.career-dialog {
   max-width: none;
   max-height: 86dvh;
   overflow-y: auto;
-  background: rgb(11 7 28 / 0.96);
+  background: rgb(11 7 28 / 0.99);
 }
 dialog.modal-dialog.career-dialog[open]:where(:not([data-closing]))::backdrop {
-  background-color: rgb(4 2 12 / 0.86);
+  background-color: rgb(4 2 12 / 0.94);
 }
 .career-body {
   display: grid;
@@ -1190,8 +1190,17 @@ dialog.modal-dialog.career-dialog[open]:where(:not([data-closing]))::backdrop {
   margin-bottom: 0.5rem;
 }
 body[data-mode='figure'] .hud-speed-row .hud-unit,
-body[data-mode='figure'] #hud-speed {
+body[data-mode='figure'] #hud-speed,
+body[data-mode='figure'] #hud-slide-label,
+body[data-mode='figure'] .hud-gauge-box .hud-bar {
   display: none;
+}
+body[data-mode='figure'] .hud-gauge-box {
+  min-width: auto;
+  justify-content: center;
+}
+body[data-mode='figure'] .hud-speed-row {
+  margin-bottom: 0;
 }
 body[data-mode='figure'] .hud-bpm {
   margin-left: 0;
@@ -1249,7 +1258,7 @@ body[data-mode='figure'] .hud-bpm {
 .rhythm-pad-0 { border-color: rgb(0 229 255 / 0.65); color: #7ff4ff; }
 .rhythm-pad-1 { border-color: rgb(255 184 0 / 0.68); color: #ffe08a; }
 .rhythm-pad-2 { border-color: rgb(255 43 214 / 0.68); color: #ff99ee; }
-.rhythm-pad-3 { border-color: rgb(57 255 136 / 0.68); color: #9effc3; }
+.rhythm-pad-3 { border-color: rgb(178 140 255 / 0.72); color: #d6c2ff; }
 .rhythm-pad[data-pressed='true'] {
   transform: scale(0.94);
   background: rgb(255 255 255 / 0.24);
@@ -1339,7 +1348,7 @@ body[data-mode='figure'] .hud-bpm {
     gap: 0.45rem;
   }
   body[data-mode='figure'] .hud-gauge-box {
-    min-width: 8.0rem;
+    min-width: auto;
   }
   body[data-mode='figure'] .hud-flow-box {
     min-width: 7.5rem;
